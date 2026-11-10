@@ -1,4 +1,5 @@
 import { type Context, Hono } from 'hono';
+import { refuseBlocked } from '../lib/blocks';
 import { type AppEnv, requireAdmin, requireAnonId, requireAnonIdOrAdmin } from '../lib/context';
 import { encodeCursor } from '../lib/cursor';
 import { ApiError } from '../lib/errors';
@@ -63,7 +64,7 @@ feedback.get('/:number', async (c) => {
 
 // Comments and replies (routes/comments.ts).
 feedback.get('/:number/comments', (c) => listComments(c, readNumber(c.req.param('number'))));
-feedback.post('/:number/comments', requireAnonIdOrAdmin, commentRateLimit, (c) =>
+feedback.post('/:number/comments', requireAnonIdOrAdmin, refuseBlocked, commentRateLimit, (c) =>
   createComment(c, readNumber(c.req.param('number'))),
 );
 
@@ -153,7 +154,7 @@ function readNumber(value: string | undefined): number {
 // Create. The number is the app's next one; taking it, saving the post and
 // its "created" timeline event run in one batch, which D1 runs as one
 // transaction (https://developers.cloudflare.com/d1/worker-api/d1-database/#batch).
-feedback.post('/', requireAnonId, writeRateLimit, async (c) => {
+feedback.post('/', requireAnonId, refuseBlocked, writeRateLimit, async (c) => {
   const post = await readCreateBody(c.req.raw);
   const lang = readLang(c.req.query('lang'));
 
@@ -168,8 +169,8 @@ feedback.post('/', requireAnonId, writeRateLimit, async (c) => {
       .prepare(
         `INSERT INTO feedback (app_id, number, type, text, lang, author_id,
            created_at, updated_at, last_activity_at,
-           screen_path, steps_json, description, os_version, app_version, device_model)
-         SELECT id, next_number, ?2, ?3, ?4, ?5, ?6, ?6, ?6, ?7, ?8, ?9, ?10, ?11, ?12
+           screen_path, steps_json, description, os_version, app_version, device_model, is_admin)
+         SELECT id, next_number, ?2, ?3, ?4, ?5, ?6, ?6, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13
          FROM apps WHERE id = ?1`,
       )
       .bind(
@@ -185,6 +186,7 @@ feedback.post('/', requireAnonId, writeRateLimit, async (c) => {
         post.osVersion,
         post.appVersion,
         post.deviceModel,
+        c.get('isAdmin') ? 1 : 0,
       ),
     db.prepare('UPDATE apps SET next_number = next_number + 1 WHERE id = ?1').bind(appId),
     db

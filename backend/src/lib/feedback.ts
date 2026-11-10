@@ -6,7 +6,7 @@
 export const FEEDBACK_SELECT = `
   f.id, f.number, f.type, f.text, f.lang, f.status, f.cost_cents, f.github_url,
   f.screen_path, f.steps_json, f.description, f.os_version, f.app_version, f.device_model,
-  f.reaction_count, f.comment_count, f.created_at, f.updated_at,
+  f.reaction_count, f.comment_count, f.created_at, f.updated_at, f.is_admin,
   CASE WHEN ?1 IS NOT NULL AND f.author_id = ?1 THEN 1 ELSE 0 END AS is_mine,
   EXISTS (SELECT 1 FROM reactions r WHERE r.feedback_id = f.id AND r.anon_id = ?1) AS reacted`;
 
@@ -29,6 +29,7 @@ export type FeedbackRow = {
   comment_count: number;
   created_at: number;
   updated_at: number;
+  is_admin: number;
   is_mine: number;
   reacted: number;
 };
@@ -53,6 +54,7 @@ export function toFeedbackJson(row: FeedbackRow) {
     commentCount: row.comment_count,
     reacted: row.reacted === 1,
     isMine: row.is_mine === 1,
+    isAdmin: row.is_admin === 1,
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
   };

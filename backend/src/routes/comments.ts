@@ -1,4 +1,5 @@
 import { type Context, Hono } from 'hono';
+import { refuseBlocked } from '../lib/blocks';
 import { type AppEnv, requireAnonIdOrAdmin } from '../lib/context';
 import { type Cursor, decodeCursor, encodeCursor } from '../lib/cursor';
 import { ApiError } from '../lib/errors';
@@ -250,7 +251,7 @@ function readParentId(value: unknown): number | null {
 /** `/comments/:id`: edit and delete your own comment, or any comment as the admin. */
 export const comments = new Hono<AppEnv>();
 
-type OwnComment = { id: number; feedback_id: number; parent_id: number | null; text: string };
+export type OwnComment = { id: number; feedback_id: number; parent_id: number | null; text: string };
 
 /**
  * The caller's own, not deleted comment in this app; for the admin, any.
@@ -274,7 +275,7 @@ async function ownComment(c: Context<AppEnv>): Promise<OwnComment> {
 }
 
 // Edit. Saving the same text changes nothing, so it isn't marked edited.
-comments.patch('/:id', requireAnonIdOrAdmin, commentRateLimit, async (c) => {
+comments.patch('/:id', requireAnonIdOrAdmin, refuseBlocked, commentRateLimit, async (c) => {
   const text = readText((await readJsonBody(c.req.raw)).text);
   const own = await ownComment(c);
   const db = c.env.DB;
@@ -304,20 +305,39 @@ comments.delete('/:id', requireAnonIdOrAdmin, commentRateLimit, async (c) => {
   const own = await ownComment(c);
   const db = c.env.DB;
   const anonId = c.get('anonId');
-  const isAdmin = c.get('isAdmin') ? 1 : 0;
-  const now = Date.now();
-
   const results = await db.batch([
+    ...deleteCommentStatements(db, own, anonId, c.get('isAdmin')),
+    db.prepare(`SELECT ${FEEDBACK_SELECT} FROM feedback f WHERE f.id = ?2`).bind(anonId, own.feedback_id),
+  ]);
+
+  const item = results.at(-1)?.results[0] as FeedbackRow | undefined;
+  if (!item) throw new ApiError('not_found', 'Feedback not found', 404);
+  return c.json({ feedback: toFeedbackJson(item) });
+});
+
+/**
+ * Deletes [own] and recounts its feedback's comments. A top-level comment
+ * with replies stays as an empty placeholder; a placeholder parent goes once
+ * its last reply is gone. Also used when the admin blocks a comment.
+ */
+export function deleteCommentStatements(
+  db: D1Database,
+  own: OwnComment,
+  anonId: string | null,
+  isAdmin: boolean,
+): D1PreparedStatement[] {
+  const admin = isAdmin ? 1 : 0;
+  return [
     db
       .prepare(
         `UPDATE comments SET text = '', deleted_at = ?3, author_id = NULL
          WHERE id = ?1 AND (?4 = 1 OR author_id = ?2) AND EXISTS (SELECT 1 FROM comments r WHERE r.parent_id = ?1)`,
       )
-      .bind(own.id, anonId, now, isAdmin),
+      .bind(own.id, anonId, Date.now(), admin),
     // Still not deleted only when the statement above did not keep it.
     db
       .prepare('DELETE FROM comments WHERE id = ?1 AND (?3 = 1 OR author_id = ?2) AND deleted_at IS NULL')
-      .bind(own.id, anonId, isAdmin),
+      .bind(own.id, anonId, admin),
     db
       .prepare(
         `DELETE FROM comments WHERE id = ?1 AND deleted_at IS NOT NULL
@@ -325,10 +345,5 @@ comments.delete('/:id', requireAnonIdOrAdmin, commentRateLimit, async (c) => {
       )
       .bind(own.parent_id),
     db.prepare(`${RECOUNT} WHERE id = ?1`).bind(own.feedback_id),
-    db.prepare(`SELECT ${FEEDBACK_SELECT} FROM feedback f WHERE f.id = ?2`).bind(anonId, own.feedback_id),
-  ]);
-
-  const item = results[4]?.results[0] as FeedbackRow | undefined;
-  if (!item) throw new ApiError('not_found', 'Feedback not found', 404);
-  return c.json({ feedback: toFeedbackJson(item) });
-});
+  ];
+}

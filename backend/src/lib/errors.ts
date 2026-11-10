@@ -5,6 +5,7 @@ export type ErrorCode =
   | 'bad_request'
   | 'unauthorized'
   | 'forbidden'
+  | 'blocked'
   | 'not_found'
   | 'rate_limited'
   | 'server_error';
