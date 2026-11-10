@@ -69,9 +69,13 @@ cp wrangler.example.jsonc wrangler.jsonc
 # Create the database. Add --jurisdiction eu to keep the data in the EU
 # (it can only be set when the database is created).
 npx wrangler d1 create community
+
+# Create the index for similar feedback search. bge-m3 vectors have 1024
+# dimensions; both values can only be set when the index is created.
+npx wrangler vectorize create community-feedback --dimensions=1024 --metric=cosine
 ```
 
-In `wrangler.jsonc`, set `name` (your Worker's name) and put the `database_name` and `database_id` that `d1 create` printed into `d1_databases`. Then:
+In `wrangler.jsonc`, set `name` (your Worker's name), put the `database_name` and `database_id` that `d1 create` printed into `d1_databases`, and the index name into `vectorize[0].index_name`. Workers AI needs no setup; it is billed to your account per use. Then:
 
 ```bash
 npx wrangler d1 migrations apply community --remote
@@ -85,22 +89,30 @@ npm run deploy      # prints https://<name>.<your-subdomain>.workers.dev
 
 Use that URL as `backendUrl` in the app. Check it with `GET /v1/health`.
 
+New feedback goes into the index as it is posted. Feedback that is already in the database (from an older version, an import, or `seed/dev.sql`) needs one run of:
+
+```bash
+npm run backfill    # embeds all feedback into the index; safe to run again
+```
+
+It uses your `wrangler.jsonc` and `wrangler login`. New vectors can take a minute to show up in searches.
+
 `seed/dev.sql` fills a database with invented sample data for development. It deletes everything first, so never run it on a database in use.
 
-Each rate limit's `namespace_id` must be unique within your Cloudflare account; change them if another Worker already uses 1001–1006.
+Each rate limit's `namespace_id` must be unique within your Cloudflare account; change them if another Worker already uses 1001–1007.
 
 ### Develop
 
 ```bash
-npm run typecheck   # TypeScript, src and tests
+npm run typecheck   # TypeScript, src, tests and scripts
 npm test            # Vitest in the Workers runtime, on wrangler.example.jsonc
 npm run dev         # local Worker on http://localhost:8787
 npm run deploy      # deploy with your wrangler.jsonc
 ```
 
-Change bindings or limits in both `wrangler.example.jsonc` and your `wrangler.jsonc`: the tests stop with an error when the two differ in anything but the Worker name and the database. Run `npm run cf-typegen` after such a change and commit the updated `worker-configuration.d.ts`.
+Change bindings or limits in both `wrangler.example.jsonc` and your `wrangler.jsonc`: the tests stop with an error when the two differ in anything but the Worker name, the database and the index. The tests replace Workers AI and Vectorize with a fake (`test/fakes/ai-vectorize-worker.js`), so they need no Cloudflare account. Run `npm run cf-typegen` after such a change and commit the updated `worker-configuration.d.ts`.
 
-Writes are rate-limited per anonymous ID and per IP with the Workers Rate Limiting binding: posts 10 per minute per ID and 60 per IP, hearts 30 per minute per ID and 120 per IP, comments 10 per minute per ID and 60 per IP, each counted apart so hearts or comments never block a post. The limits are set in `ratelimits` in the wrangler config.
+Writes are rate-limited per anonymous ID and per IP with the Workers Rate Limiting binding: posts 10 per minute per ID and 60 per IP, hearts 30 per minute per ID and 120 per IP, comments 10 per minute per ID and 60 per IP, each counted apart so hearts or comments never block a post. Similar searches are limited to 60 per minute per IP. The limits are set in `ratelimits` in the wrangler config.
 
 ### Endpoints
 
@@ -112,6 +124,7 @@ Feedback routes need `X-App-Id`; writes also need `X-Anon-Id`.
 | GET | `/v1/feedback` | 20 items and a `nextCursor`. Optional: `sort` (`newest`, `oldest`, `reactions`, `comments`), `type` and `status` (comma lists), `q` (words in the text, or a number such as `21` or `#21`), `cursor` |
 | POST | `/v1/feedback` | Creates feedback, returns the item |
 | PUT / DELETE | `/v1/feedback/:number/reaction` | Heart on / off, returns the item |
+| POST | `/v1/similar` | `{"text": "..."}` (15 to 2000 characters) → `{"items": [...]}`: up to 5 feedback items of the same app with a similar meaning, in any language, best first. The text is never stored or logged |
 
 Errors always use this shape:
 
