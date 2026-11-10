@@ -68,6 +68,11 @@ class FakeBackend {
     requests.add(request);
     final queue = _byPath['${request.method} ${request.url.path}'];
     if (queue != null && queue.isNotEmpty) return queue.removeAt(0)(request);
+    // Typing 15+ characters on New Feedback searches similar feedback.
+    // Unless a test queues an answer for it, it finds none.
+    if (request.method == 'POST' && request.url.path == '/v1/similar') {
+      return http.Response(jsonEncode({'items': <Object>[]}), 200);
+    }
     return _responses.removeAt(0)(request);
   });
 

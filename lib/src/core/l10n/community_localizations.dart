@@ -83,6 +83,7 @@ class CommunityLocalizations {
     required this.selectScreen,
     required this.stepHint,
     required this.problemDescriptionHint,
+    required this.similarFeedback,
     required this.deviceOs,
     required this.deviceApp,
     required this.devicePhone,
@@ -262,6 +263,9 @@ class CommunityLocalizations {
 
   /// In the optional "what went wrong" field.
   final String problemDescriptionHint;
+
+  /// Heading of the similar feedback list under the New Feedback fields.
+  final String similarFeedback;
 
   /// Labels of the read-only device boxes.
   final String deviceOs;

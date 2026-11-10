@@ -172,14 +172,16 @@ class FeedbackRepository {
     final number = item.number;
     if (_pendingReactions.containsKey(number)) return;
     _pendingReactions[number] = on;
-    unawaited(_replaceItem(number, (current) => _withReaction(current, on)));
+    // The fallbacks publish the change also for feedback that is in no list
+    // yet, such as a similar feedback match.
+    unawaited(_replaceItem(number, (current) => _withReaction(current, on), fallback: _withReaction(item, on)));
     try {
       final path = '/feedback/$number/reaction';
       final json = on ? await _api.putJson(path) : await _api.deleteJson(path);
       final fresh = _read(() => FeedbackItem.fromJson(json));
-      await _replaceItem(number, (_) => fresh, persist: true);
+      await _replaceItem(number, (_) => fresh, persist: true, fallback: fresh);
     } on AppError {
-      await _replaceItem(number, (current) => _withReaction(current, !on), persist: true);
+      await _replaceItem(number, (current) => _withReaction(current, !on), persist: true, fallback: item);
       rethrow;
     } finally {
       _pendingReactions.remove(number);
@@ -215,6 +217,22 @@ class FeedbackRepository {
     await _addToTop(item);
     if (!_createdController.isClosed) _createdController.add(item);
     return item;
+  }
+
+  /// Feedback of this app with a meaning close to [text], in any language,
+  /// best first (at most 5). For the list under the New Feedback fields.
+  ///
+  /// [text] is not posted yet: it is sent only for this search, never cached
+  /// or logged. Not cached: every search asks the server.
+  Future<List<FeedbackItem>> findSimilar(String text) async {
+    final json = await _api.postJson('/similar', {'text': text});
+    final items = readResponse(
+      () => [
+        for (final item in json['items'] as List<dynamic>) FeedbackItem.fromJson(item as Map<String, dynamic>),
+      ],
+      what: 'similar feedback',
+    );
+    return _withPendingReactions(FeedbackPage(items: items)).items;
   }
 
   /// Drops every cached list, for example when the app ID changes.

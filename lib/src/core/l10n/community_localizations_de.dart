@@ -92,6 +92,7 @@ class CommunityLocalizationsDe extends CommunityLocalizations {
         selectScreen: 'Bildschirm wählen',
         stepHint: 'Schritt, um das Problem nachzustellen',
         problemDescriptionHint: 'Was ist schiefgelaufen?',
+        similarFeedback: 'ähnliches Feedback',
         deviceOs: 'OS',
         deviceApp: 'App',
         devicePhone: 'Telefon',

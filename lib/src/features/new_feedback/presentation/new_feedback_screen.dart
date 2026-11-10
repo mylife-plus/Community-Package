@@ -18,6 +18,7 @@ import '../domain/screen_tree.dart';
 import 'new_feedback_controller.dart';
 import 'problem_fields.dart';
 import 'screen_picker_sheet.dart';
+import 'similar_feedback_list.dart';
 
 /// New Feedback: choose a topic, write the text (or, for a Problem, pick
 /// the screen and list the steps), submit.
@@ -127,7 +128,11 @@ class _Form extends StatelessWidget {
                               onTap: () => gate.openRules(context),
                             ),
                           ),
-                          // Similar feedback (S9) goes here.
+                          SimilarFeedbackList(
+                            items: controller.similar,
+                            onOpen: (item) => _openSimilar(context, item),
+                            onReact: (item) => _react(context, item),
+                          ),
                         ],
                       ),
                     ),
@@ -227,6 +232,32 @@ class _Form extends StatelessWidget {
         // Not shown: a Problem has its own fields.
         return l.topicHint;
     }
+  }
+
+  /// Opens a similar feedback on top; the form stays as it is underneath.
+  ///
+  /// Unfocuses the focused field itself, not the route's scope: unfocusing
+  /// the scope (`FocusScope.of(context).unfocus()`) clears only the history
+  /// of the scope above it, so the field stays this route's focused child,
+  /// and the Navigator gives it focus back when the detail screen pops. The
+  /// keyboard then opened again and the form scrolled to the field. See
+  /// UnfocusDisposition.scope in flutter/lib/src/widgets/focus_manager.dart.
+  void _openSimilar(BuildContext context, FeedbackItem item) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    CommunityNavigator.openFeedbackDetail(context, item.number);
+  }
+
+  /// A heart needs the privacy notice once, not the rules.
+  Future<void> _react(BuildContext context, FeedbackItem item) async {
+    if (!await gate.ensureIdentity(context)) return;
+    final error = await controller.toggleReaction(item);
+    if (error == null || !context.mounted) return;
+    final l = CommunityLocalizations.of(context);
+    showCommunitySnackBar(
+      context,
+      error.type == AppErrorType.rateLimited ? l.errorTooManyHearts : errorMessage(l, error),
+      bottomClearance: CommunityFormActions.snackBarClearance(context),
+    );
   }
 
   /// Back arrow, ✗ and system back: asks before any input is lost.

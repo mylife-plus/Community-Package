@@ -163,7 +163,10 @@ void main() {
     expect(rules, findsOneWidget);
     await tapAndSettle(tester, find.text('agree'));
 
-    final post = backend.requests.first;
+    // Typing searched similar feedback before the user agreed: no ID sent.
+    final search = backend.requests.firstWhere((r) => r.url.path == '/v1/similar');
+    expect(search.headers.containsKey('X-Anon-Id'), isFalse);
+    final post = backend.requests.firstWhere((r) => r.url.path == '/v1/feedback');
     expect(post.method, 'POST');
     expect(post.headers['X-Anon-Id'], FakeAnonIdSource.createdId);
     expect(jsonDecode(post.body), {'type': 'improvement', 'text': 'Totals per shelf'});

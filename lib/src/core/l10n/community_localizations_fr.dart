@@ -93,6 +93,7 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
         selectScreen: 'choisir un écran',
         stepHint: 'Étape pour reproduire le problème',
         problemDescriptionHint: "Qu'est-ce qui n'a pas marché ?",
+        similarFeedback: 'Feedback similaire',
         deviceOs: 'OS',
         deviceApp: 'App',
         devicePhone: 'Téléphone',

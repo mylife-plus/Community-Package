@@ -90,6 +90,7 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         selectScreen: 'select a screen',
         stepHint: 'Step to reproduce the Problem',
         problemDescriptionHint: 'What went wrong?',
+        similarFeedback: 'similar Feedback',
         deviceOs: 'OS',
         deviceApp: 'App',
         devicePhone: 'Phone',

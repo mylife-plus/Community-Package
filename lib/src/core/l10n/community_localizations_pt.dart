@@ -92,6 +92,7 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
         selectScreen: 'escolher um ecrã',
         stepHint: 'Passo para reproduzir o problema',
         problemDescriptionHint: 'O que correu mal?',
+        similarFeedback: 'Feedback semelhante',
         deviceOs: 'SO',
         deviceApp: 'App',
         devicePhone: 'Telefone',

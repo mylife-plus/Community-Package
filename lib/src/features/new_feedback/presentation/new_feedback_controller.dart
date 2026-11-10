@@ -48,10 +48,20 @@ class NewFeedbackController extends GetxController {
 
   static const types = [FeedbackType.improvement, FeedbackType.problem, FeedbackType.idea];
 
+  /// Similar feedback is searched once the text has this many characters
+  /// (the backend's minimum too) and the user paused typing for
+  /// [similarDelay].
+  static const similarMinLength = 15;
+  static const similarDelay = Duration(milliseconds: 500);
+
   final FeedbackRepository _feedback;
   final IdentityRepository _identity;
   final DeviceDetailsSource? _deviceDetailsSource;
   StreamSubscription<Identity>? _identitySubscription;
+  StreamSubscription<FeedbackItem>? _itemSubscription;
+  Timer? _similarTimer;
+  Future<List<FeedbackItem>>? _similarRequest;
+  String? _similarText;
   Future<DeviceDetails>? _deviceDetailsRead;
   bool _closed = false;
 
@@ -87,6 +97,10 @@ class NewFeedbackController extends GetxController {
   /// Null while they are read.
   DeviceDetails? deviceDetails;
 
+  /// Existing feedback with a similar meaning, best first. Empty until the
+  /// text is long enough, and when the search finds nothing or fails.
+  List<FeedbackItem> similar = const [];
+
   bool get submitting => submitState == LoadingState.loading;
 
   bool get asksScreen => screens.isNotEmpty;
@@ -119,9 +133,10 @@ class NewFeedbackController extends GetxController {
   void onInit() {
     super.onInit();
     _addStep();
-    textController.addListener(_refresh);
-    descriptionController.addListener(_refresh);
+    textController.addListener(_onTextChanged);
+    descriptionController.addListener(_onTextChanged);
     _identitySubscription = _identity.identityStream.listen(_onIdentity);
+    _itemSubscription = _feedback.itemStream.listen(_onItem);
     unawaited(_loadIdentity());
     unawaited(_loadDeviceDetails());
   }
@@ -129,7 +144,10 @@ class NewFeedbackController extends GetxController {
   @override
   void onClose() {
     _closed = true;
+    _similarTimer?.cancel();
+    _similarRequest = null;
     _identitySubscription?.cancel();
+    _itemSubscription?.cancel();
     textController.dispose();
     descriptionController.dispose();
     super.onClose();
@@ -140,6 +158,8 @@ class NewFeedbackController extends GetxController {
     type = value;
     menuOpen = false;
     _refresh(force: true);
+    // A Problem searches with its steps, the others with their text.
+    _scheduleSimilar();
   }
 
   void openMenu() {
@@ -170,6 +190,7 @@ class NewFeedbackController extends GetxController {
       _addStep();
     }
     _refresh();
+    _scheduleSimilar();
   }
 
   /// The user left the step [id]. An emptied step is removed, unless it is
@@ -235,6 +256,79 @@ class NewFeedbackController extends GetxController {
       description: askProblemDescription && description.isNotEmpty ? description : null,
       device: await _loadDeviceDetails(),
     );
+  }
+
+  /// Hearts a similar feedback, or takes the heart back. The list shows it
+  /// at once; on failure it goes back and the error is returned.
+  Future<AppError?> toggleReaction(FeedbackItem item) async {
+    try {
+      await _feedback.setReaction(item, on: !item.reacted);
+      return null;
+    } on AppError catch (e) {
+      return e;
+    }
+  }
+
+  /// What the similar search looks for: the text, or for a Problem its
+  /// description and numbered steps, the way the backend saves a Problem's
+  /// text.
+  String get similarSearchText {
+    if (type != FeedbackType.problem) return textController.text.trim();
+    final numbered = [
+      for (final (i, step) in filledSteps.indexed) '${i + 1}. $step',
+    ].join('\n');
+    final description = askProblemDescription ? descriptionController.text.trim() : '';
+    if (numbered.isEmpty) return description;
+    return description.isEmpty ? numbered : '$description\n\n$numbered';
+  }
+
+  void _onTextChanged() {
+    _refresh();
+    _scheduleSimilar();
+  }
+
+  /// Searches again [similarDelay] after the last change. Too short a text
+  /// clears the list at once.
+  void _scheduleSimilar() {
+    if (_closed) return;
+    final text = similarSearchText;
+    if (text == _similarText) return;
+    _similarText = text;
+    _similarTimer?.cancel();
+    if (text.characters.length < similarMinLength) {
+      _similarRequest = null;
+      _showSimilar(const []);
+      return;
+    }
+    _similarTimer = Timer(similarDelay, () => unawaited(_searchSimilar(text)));
+  }
+
+  Future<void> _searchSimilar(String text) async {
+    final request = _feedback.findSimilar(text);
+    _similarRequest = request;
+    List<FeedbackItem> found;
+    try {
+      found = await request;
+    } on AppError {
+      // The list is only a hint: a failed search just shows none.
+      found = const [];
+    }
+    // Only the latest search counts; the text changed meanwhile otherwise.
+    if (_closed || !identical(_similarRequest, request)) return;
+    _showSimilar(found);
+  }
+
+  void _showSimilar(List<FeedbackItem> items) {
+    if (_closed || (items.isEmpty && similar.isEmpty)) return;
+    similar = List.unmodifiable(items);
+    _refresh(force: true);
+  }
+
+  /// A heart or a new comment count, from any screen.
+  void _onItem(FeedbackItem item) {
+    if (_closed || !similar.any((i) => i.number == item.number)) return;
+    similar = List.unmodifiable([for (final i in similar) i.number == item.number ? item : i]);
+    _refresh(force: true);
   }
 
   void _addStep() => _steps.add(ProblemStep(_nextStepId++, ''));
