@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/read_response.dart';
 import '../../core/errors/app_error.dart';
+import '../models/block_info.dart';
 import '../models/comment_query.dart';
 import '../models/feedback_comment.dart';
 import '../models/feedback_item.dart';
@@ -141,6 +142,32 @@ class CommentRepository {
   Future<void> deleteComment(int number, FeedbackComment comment) async {
     final json = await _api.deleteJson('/comments/${comment.id}');
     await _updateFeedback(json);
+    _removeFromLists(number, comment);
+  }
+
+  /// Admin: blocks the author of [comment] on feedback [number] from posting
+  /// in this app for [days] days because of [reason], and deletes the
+  /// comment like [deleteComment] does. Throws [AppError]; a comment
+  /// without an author gives [AppErrorType.badRequest] with `details.field`
+  /// `author`.
+  Future<void> blockAuthor(
+    int number,
+    FeedbackComment comment, {
+    required BlockReason reason,
+    required int days,
+  }) async {
+    final json = await _api.postJson('/admin/blocks', {
+      'commentId': comment.id,
+      'reason': blockReasonValue(reason),
+      'days': days,
+    });
+    if (json['feedback'] != null) await _updateFeedback(json);
+    _removeFromLists(number, comment);
+  }
+
+  /// [comment] gone from every cached list of [number]: a thread with
+  /// replies stays as a "Comment deleted" placeholder, as on the server.
+  void _removeFromLists(int number, FeedbackComment comment) {
     _updateEveryList(number, (thread) {
       if (thread.id == comment.id) {
         if (thread.replies.isEmpty) return null;

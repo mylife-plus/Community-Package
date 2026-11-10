@@ -17,7 +17,8 @@ enum AppErrorType {
   /// comment.
   forbidden,
 
-  /// The user is blocked from posting on this item.
+  /// The admin blocked the user from posting in this app for a while.
+  /// `details` say why, until when and what was blocked (`BlockInfo`).
   blocked,
 
   /// The item no longer exists.

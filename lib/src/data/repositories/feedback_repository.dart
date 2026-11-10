@@ -8,6 +8,7 @@ import '../../core/api/read_response.dart';
 import '../../core/cache/prefs_cache.dart';
 import '../../core/errors/app_error.dart';
 import '../../core/identity/device_details.dart';
+import '../models/block_info.dart';
 import '../models/feedback_item.dart';
 import '../models/feedback_query.dart';
 import '../models/timeline_event.dart';
@@ -264,6 +265,19 @@ class FeedbackRepository {
   /// of every list in memory and on disk. Throws [AppError].
   Future<void> deleteFeedback(int number) async {
     await _api.deleteJson('/feedback/$number');
+    await _removeItem(number);
+  }
+
+  /// Admin: blocks the author of feedback [number] from posting in this app
+  /// for [days] days because of [reason], and deletes the feedback. Throws
+  /// [AppError]; a feedback without an author gives
+  /// [AppErrorType.badRequest] with `details.field` `author`.
+  Future<void> blockAuthor(int number, {required BlockReason reason, required int days}) async {
+    await _api.postJson('/admin/blocks', {
+      'feedbackNumber': number,
+      'reason': blockReasonValue(reason),
+      'days': days,
+    });
     await _removeItem(number);
   }
 

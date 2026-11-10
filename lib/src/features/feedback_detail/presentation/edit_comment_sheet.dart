@@ -25,13 +25,22 @@ class DeleteCommentEdit extends EditCommentResult {
   const DeleteCommentEdit();
 }
 
+/// Block the author and delete the comment (admin); the Violation popup
+/// asks for the rule and the days next.
+class BlockCommentAuthorEdit extends EditCommentResult {
+  const BlockCommentAuthorEdit();
+}
+
 /// "edit Comment" (Settings-12): the comment's text in a field, then ✗,
 /// a red 🗑 and ✓. 🗑 asks before deleting, saying whether replies stay.
+/// With [canBlock] (the admin, on someone else's comment) a 🚫 blocks the
+/// author.
 class EditCommentSheet extends StatefulWidget {
-  const EditCommentSheet({super.key, required this.comment, required this.maxLength});
+  const EditCommentSheet({super.key, required this.comment, required this.maxLength, this.canBlock = false});
 
   final FeedbackComment comment;
   final int maxLength;
+  final bool canBlock;
 
   @override
   State<EditCommentSheet> createState() => _EditCommentSheetState();
@@ -111,6 +120,8 @@ class _EditCommentSheetState extends State<EditCommentSheet> {
                       deleteLabel: l.delete,
                       onCancel: () => closePopup(context),
                       onDelete: _delete,
+                      blockLabel: l.blockUser,
+                      onBlock: widget.canBlock ? () => closePopup(context, const BlockCommentAuthorEdit()) : null,
                       onSubmit: value.text.trim().isEmpty ? null : _save,
                     ),
                   ],

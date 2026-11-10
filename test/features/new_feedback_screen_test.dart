@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:community_package/community_package.dart';
 import 'package:community_package/src/core/di/community_dependencies.dart';
 import 'package:community_package/src/core/identity/admin_token_store.dart';
+import 'package:community_package/src/core/widgets/blocked_popup.dart';
 import 'package:community_package/src/data/repositories/identity_repository.dart';
 import 'package:community_package/src/features/feedback_list/presentation/feedback_list_screen.dart';
 import 'package:community_package/src/features/new_feedback/presentation/new_feedback_screen.dart';
@@ -227,6 +228,35 @@ void main() {
     await tapAndSettle(tester, submit);
 
     expect(find.text('Too many posts. Try again soon.'), findsOneWidget);
+    expect(formScreens, findsOneWidget);
+    expect(find.text('Totals'), findsOneWidget);
+    expect(submitEnabled(tester), isTrue);
+  });
+
+  testWidgets('a blocked user sees why in a popup, and the form stays', (tester) async {
+    await openFromSettings(tester, agreed: true);
+    await fillForm(tester, text: 'Totals');
+    backend.fail(
+      status: 403,
+      code: 'blocked',
+      details: {
+        'reason': 'unrelated',
+        'until': '2026-11-17T09:30:00.000Z',
+        'targetType': 'feedback',
+        'targetText': 'Buy my stuff',
+        'feedbackNumber': 7,
+      },
+    );
+
+    await tapAndSettle(tester, submit);
+
+    expect(find.byType(BlockedPopup), findsOneWidget);
+    expect(find.text('Unrelated content'), findsOneWidget);
+    expect(find.text('Your feedback #7'), findsOneWidget);
+    expect(find.text('Buy my stuff'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+
+    await tapAndSettle(tester, find.text('close'));
     expect(formScreens, findsOneWidget);
     expect(find.text('Totals'), findsOneWidget);
     expect(submitEnabled(tester), isTrue);

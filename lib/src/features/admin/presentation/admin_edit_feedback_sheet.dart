@@ -32,6 +32,12 @@ class DeleteFeedbackEdit extends AdminEditResult {
   const DeleteFeedbackEdit();
 }
 
+/// Block the author and delete the feedback; the Violation popup asks for
+/// the rule and the days next.
+class BlockAuthorEdit extends AdminEditResult {
+  const BlockAuthorEdit();
+}
+
 /// Highest cost the backend accepts: USD 1,000,000.
 const maxCostCents = 100000000;
 
@@ -59,8 +65,9 @@ bool isGithubUrl(String text) {
 }
 
 /// "edit Feedback" for the admin (Settings-9, Settings-13): the card, then
-/// Progress, Cost and the GitHub issue link, and ✗, a red 🗑 and ✓. The 🗑
-/// shows for every feedback, also one with a status, and asks first.
+/// Progress, Cost and the GitHub issue link, and ✗, 🚫, a red 🗑 and ✓. The
+/// 🗑 shows for every feedback, also one with a status, and asks first. 🚫
+/// blocks the author (Violation popup, Settings-10).
 class AdminEditFeedbackSheet extends StatefulWidget {
   const AdminEditFeedbackSheet({super.key, required this.item});
 
@@ -227,6 +234,11 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
                   deleteLabel: l.delete,
                   onCancel: () => closePopup(context),
                   onDelete: _delete,
+                  blockLabel: l.blockUser,
+                  // Not on the admin's own feedback, from this phone or posted as admin.
+                  onBlock: widget.item.isMine || widget.item.isAdmin
+                      ? null
+                      : () => closePopup(context, const BlockAuthorEdit()),
                   onSubmit: _save,
                 ),
               ],

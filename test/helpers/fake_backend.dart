@@ -36,10 +36,20 @@ class FakeBackend {
     return http.Response(jsonEncode(json), status);
   });
 
-  void failAt(String method, String path, {int status = 500, String code = 'server_error'}) =>
-      _queue(method, path).add(
-        (_) => http.Response(jsonEncode({'error': {'code': code, 'message': 'x'}}), status),
-      );
+  void failAt(
+    String method,
+    String path, {
+    int status = 500,
+    String code = 'server_error',
+    Map<String, dynamic>? details,
+  }) => _queue(method, path).add(
+    (_) => http.Response(
+      jsonEncode({
+        'error': {'code': code, 'message': 'x', if (details != null) 'details': details},
+      }),
+      status,
+    ),
+  );
 
   /// The next `[method] [path]` request finds no connection.
   void offlineAt(String method, String path) =>

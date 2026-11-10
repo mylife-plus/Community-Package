@@ -161,6 +161,23 @@ class CommunityLocalizations {
     required this.timelineCreated,
     required this.timelineEdited,
     required this.openGithubIssue,
+    required this.blockUser,
+    required this.violationTitle,
+    required this.selectViolation,
+    required this.blockUserFor,
+    required this.violationPrivateInfo,
+    required this.violationUnrelated,
+    required this.violationHate,
+    required this.pickViolation,
+    required this.userBlocked,
+    required this.blockNoAuthor,
+    required this.blockedTitle,
+    required this.blockedReason,
+    required this.blockedUntil,
+    required this.daysUnit,
+    required this.invalidBlockDays,
+    required this.blockedFeedback,
+    required this.blockedComment,
   });
 
   /// Add to the host app's `localizationsDelegates`.
@@ -439,6 +456,33 @@ class CommunityLocalizations {
   final String timelineCreated;
   final String timelineEdited;
   final String openGithubIssue;
+
+  /// Admin: the 🚫 in the edit sheets, and the Violation popup (Settings-10).
+  final String blockUser;
+  final String violationTitle;
+  final String selectViolation;
+  final String blockUserFor;
+
+  /// After the number of days, for example the "d" of "7 d".
+  final String daysUnit;
+  final String invalidBlockDays;
+
+  /// The rules a block can name, as violations.
+  final String violationPrivateInfo;
+  final String violationUnrelated;
+  final String violationHate;
+  final String pickViolation;
+  final String userBlocked;
+
+  /// The admin tried to block content without an author (unlinked).
+  final String blockNoAuthor;
+
+  /// The popup a blocked user sees when posting.
+  final String blockedTitle;
+  final String blockedReason;
+  final String blockedUntil;
+  final String Function(int number) blockedFeedback;
+  final String Function(int number) blockedComment;
 }
 
 class _CommunityLocalizationsDelegate extends LocalizationsDelegate<CommunityLocalizations> {

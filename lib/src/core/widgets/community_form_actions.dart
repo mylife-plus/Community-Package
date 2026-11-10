@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import '../theme/community_tokens.dart';
 
 /// The ✗ (cancel) and ✓ (submit) buttons at the bottom of a form, with an
-/// optional red 🗑 (delete) between them (Settings-12).
+/// optional red 🗑 (delete) between them (Settings-12), and for the admin an
+/// optional 🚫 (block the author) before the 🗑.
 /// A null [onSubmit] shows the ✓ dimmed and ignores taps.
 class CommunityFormActions extends StatelessWidget {
   const CommunityFormActions({
@@ -16,7 +17,13 @@ class CommunityFormActions extends StatelessWidget {
     required this.onSubmit,
     this.deleteLabel,
     this.onDelete,
+    this.blockLabel,
+    this.onBlock,
   });
+
+  /// Gap between the 🚫 and the 🗑: smaller than [CommunityTokens.deleteButtonGap],
+  /// so all four buttons fit on a 320 px wide phone.
+  static const blockButtonGap = 16.0;
 
   /// Not tuned yet: how faint the ✓ is while the form can't be sent.
   static const disabledOpacity = 0.35;
@@ -41,11 +48,16 @@ class CommunityFormActions extends StatelessWidget {
   final String? deleteLabel;
   final VoidCallback? onDelete;
 
+  /// The 🚫 before the 🗑 (admin). Hidden when null.
+  final String? blockLabel;
+  final VoidCallback? onBlock;
+
   @override
   Widget build(BuildContext context) {
     final error = Theme.of(context).colorScheme.error;
     final submit = CommunityColors.of(context).submit;
     final onDelete = this.onDelete;
+    final onBlock = this.onBlock;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -54,13 +66,17 @@ class CommunityFormActions extends StatelessWidget {
           onPressed: onCancel,
           icon: CustomPaint(size: const Size(20, 20), painter: _CrossPainter(error)),
         ),
-        if (onDelete == null)
-          const SizedBox(width: CommunityTokens.actionButtonGap)
-        else ...[
+        if (onBlock != null) ...[
           const SizedBox(width: CommunityTokens.deleteButtonGap),
+          _BlockButton(label: blockLabel ?? '', onPressed: onBlock),
+          if (onDelete == null) const SizedBox(width: CommunityTokens.deleteButtonGap),
+        ],
+        if (onDelete != null) ...[
+          SizedBox(width: onBlock == null ? CommunityTokens.deleteButtonGap : blockButtonGap),
           _DeleteButton(label: deleteLabel ?? '', onPressed: onDelete),
           const SizedBox(width: CommunityTokens.deleteButtonGap),
         ],
+        if (onBlock == null && onDelete == null) const SizedBox(width: CommunityTokens.actionButtonGap),
         _ActionButton(
           label: submitLabel,
           onPressed: onSubmit,
@@ -132,6 +148,40 @@ class _DeleteButton extends StatelessWidget {
             child: SizedBox.fromSize(
               size: CommunityTokens.deleteButtonSize,
               child: Icon(Icons.delete_outline, size: 24, color: scheme.onError),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The admin's 🚫: as small as the 🗑, on the surface, with the mark in the
+/// theme's error colour, so it doesn't read as a second delete.
+class _BlockButton extends StatelessWidget {
+  const _BlockButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: label,
+        child: Material(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(CommunityTokens.actionButtonRadius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox.fromSize(
+              size: CommunityTokens.deleteButtonSize,
+              child: Icon(Icons.block, size: 24, color: scheme.error),
             ),
           ),
         ),

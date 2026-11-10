@@ -170,6 +170,23 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
         timelineCreated: 'Feedback criado',
         timelineEdited: 'Feedback editado',
         openGithubIssue: 'Abrir issue no GitHub',
+        blockUser: 'bloquear utilizador',
+        violationTitle: 'Infração',
+        selectViolation: 'escolher infração',
+        blockUserFor: 'bloquear utilizador durante',
+        violationPrivateInfo: 'Informação privada',
+        violationUnrelated: 'Conteúdo não relacionado',
+        violationHate: 'Assédio ou discurso de ódio',
+        pickViolation: 'Escolha uma infração.',
+        userBlocked: 'Utilizador bloqueado e conteúdo apagado.',
+        blockNoAuthor: 'Este conteúdo não tem um autor que possa ser bloqueado.',
+        blockedTitle: 'Está bloqueado',
+        blockedReason: 'Regra violada',
+        blockedUntil: 'Bloqueado até',
+        daysUnit: 'd',
+        invalidBlockDays: 'Introduza 1 a 365 dias.',
+        blockedFeedback: _blockedFeedback,
+        blockedComment: _blockedComment,
       );
 
   static String _minutesAgo(int n) => 'há $n min';
@@ -185,4 +202,6 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
   static String _errorTooLong(int max) => 'Demasiado longo. Use no máximo $max caracteres.';
   static String _appVersionShort(String version) => 'App $version';
   static String _showReplies(int n) => n == 1 ? 'Mostrar 1 resposta' : 'Mostrar $n respostas';
+  static String _blockedFeedback(int number) => 'O seu feedback #$number';
+  static String _blockedComment(int number) => 'O seu comentário em #$number';
 }

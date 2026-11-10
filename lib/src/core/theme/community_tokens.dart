@@ -102,6 +102,7 @@ class CommunityColors {
     required this.reacted,
     required this.submit,
     required this.admin,
+    required this.blockUser,
   });
 
   static const _dark = CommunityColors._(
@@ -112,6 +113,7 @@ class CommunityColors {
     reacted: Color(0xFFFF0000),
     submit: Color(0xFF4BE000),
     admin: Color(0xFF30D5D5),
+    blockUser: Color(0xFFFF8400),
   );
 
   static const _light = CommunityColors._(
@@ -122,6 +124,7 @@ class CommunityColors {
     reacted: Color(0xFFD00000),
     submit: Color(0xFF2E8B00),
     admin: Color(0xFF00838F),
+    blockUser: Color(0xFFB35C00),
   );
 
   static CommunityColors of(BuildContext context) =>
@@ -146,6 +149,10 @@ class CommunityColors {
   /// The "Admin" label on comments: Figma's cyan on dark (Settings-8,
   /// estimated from the export), a darker cyan on light.
   final Color admin;
+
+  /// The person icon of "block User for" in the Violation popup
+  /// (Settings-10: #FF8400 on dark, a darker orange on light).
+  final Color blockUser;
 
   /// Card and chip borders: Figma's #404040 on black is white at 25%.
   static Color border(BuildContext context) =>

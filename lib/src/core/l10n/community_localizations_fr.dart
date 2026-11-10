@@ -171,6 +171,23 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
         timelineCreated: 'Feedback créé',
         timelineEdited: 'Feedback modifié',
         openGithubIssue: 'Ouvrir l’issue GitHub',
+        blockUser: 'bloquer l’utilisateur',
+        violationTitle: 'Infraction',
+        selectViolation: 'choisir une infraction',
+        blockUserFor: 'bloquer l’utilisateur pendant',
+        violationPrivateInfo: 'Informations privées',
+        violationUnrelated: 'Contenu hors sujet',
+        violationHate: 'Harcèlement ou discours haineux',
+        pickViolation: 'Choisissez une infraction.',
+        userBlocked: 'Utilisateur bloqué et contenu supprimé.',
+        blockNoAuthor: 'Ce contenu n’a pas d’auteur à bloquer.',
+        blockedTitle: 'Vous êtes bloqué',
+        blockedReason: 'Règle enfreinte',
+        blockedUntil: 'Bloqué jusqu’au',
+        daysUnit: 'j',
+        invalidBlockDays: 'Saisissez 1 à 365\u00A0jours.',
+        blockedFeedback: _blockedFeedback,
+        blockedComment: _blockedComment,
       );
 
   // French puts a no-break space (U+00A0) before ? ! : so the sign never
@@ -189,4 +206,6 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
   static String _appVersionShort(String version) => 'App $version';
   static String _showReplies(int n) =>
       n == 1 ? 'Afficher 1 réponse' : 'Afficher $n réponses';
+  static String _blockedFeedback(int number) => 'Votre feedback #$number';
+  static String _blockedComment(int number) => 'Votre commentaire sur #$number';
 }

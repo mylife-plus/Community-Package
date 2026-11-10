@@ -30,6 +30,7 @@ _FeedbackItem _$FeedbackItemFromJson(Map<String, dynamic> json) =>
       commentCount: (json['commentCount'] as num?)?.toInt() ?? 0,
       reacted: json['reacted'] as bool? ?? false,
       isMine: json['isMine'] as bool? ?? false,
+      isAdmin: json['isAdmin'] as bool? ?? false,
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: DateTime.parse(json['updatedAt'] as String),
     );
@@ -53,6 +54,7 @@ Map<String, dynamic> _$FeedbackItemToJson(_FeedbackItem instance) =>
       'commentCount': instance.commentCount,
       'reacted': instance.reacted,
       'isMine': instance.isMine,
+      'isAdmin': instance.isAdmin,
       'createdAt': instance.createdAt.toIso8601String(),
       'updatedAt': instance.updatedAt.toIso8601String(),
     };

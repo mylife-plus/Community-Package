@@ -1,3 +1,4 @@
+import '../../data/models/block_info.dart';
 import '../../data/models/comment_query.dart';
 import '../../data/models/feedback_item.dart';
 import '../../data/models/feedback_query.dart';
@@ -38,11 +39,13 @@ String errorMessage(CommunityLocalizations l, AppError error) {
       return l.errorRateLimited;
     case AppErrorType.badRequest:
       final max = error.details?['maxLength'];
-      return max is int ? l.errorTooLong(max) : l.errorGeneric;
+      if (max is int) return l.errorTooLong(max);
+      return error.details?['field'] == 'author' ? l.blockNoAuthor : l.errorGeneric;
     case AppErrorType.unauthorized:
       return l.adminLoginExpired;
-    case AppErrorType.forbidden:
     case AppErrorType.blocked:
+      return l.blockedTitle;
+    case AppErrorType.forbidden:
     case AppErrorType.notFound:
       return l.errorGeneric;
   }
@@ -118,5 +121,17 @@ String commentFilterLabel(CommunityLocalizations l, CommentFilter filter) {
       return l.filterMine;
     case CommentFilter.admin:
       return l.filterAdmin;
+  }
+}
+
+/// The name of the rule [reason] names, for example "Unrelated content".
+String blockReasonLabel(CommunityLocalizations l, BlockReason reason) {
+  switch (reason) {
+    case BlockReason.privateInfo:
+      return l.violationPrivateInfo;
+    case BlockReason.unrelated:
+      return l.violationUnrelated;
+    case BlockReason.hate:
+      return l.violationHate;
   }
 }

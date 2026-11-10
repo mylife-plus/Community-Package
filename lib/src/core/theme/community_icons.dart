@@ -14,8 +14,13 @@ abstract final class CommunityIcons {
 
   /// GitHub's mark, from Primer Octicons (MIT): mark-github-16.
   static const github = 'assets/icons/github.svg';
+
+  /// The Violation popup's field icons (Settings-10): an octagon with "!"
+  /// and a person, 1.5 px line icons drawn from the export.
+  static const person = 'assets/icons/person.svg';
   static const search = 'assets/icons/search.svg';
   static const sort = 'assets/icons/sort.svg';
+  static const violation = 'assets/icons/violation.svg';
 
-  static const all = [add, arrowLeft, arrowRight, filter, github, search, sort];
+  static const all = [add, arrowLeft, arrowRight, filter, github, person, search, sort, violation];
 }

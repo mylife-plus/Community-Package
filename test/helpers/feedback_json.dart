@@ -8,6 +8,8 @@ Map<String, dynamic> feedbackJson(
   int commentCount = 0,
   int? costCents,
   String? githubUrl,
+  bool isMine = false,
+  bool isAdmin = false,
 }) => {
   'number': number,
   'type': type,
@@ -25,7 +27,8 @@ Map<String, dynamic> feedbackJson(
   'reactionCount': reactionCount,
   'commentCount': commentCount,
   'reacted': reacted,
-  'isMine': false,
+  'isMine': isMine,
+  'isAdmin': isAdmin,
   'createdAt': '2026-11-0${number % 9 + 1}T10:00:00.000Z',
   'updatedAt': '2026-11-0${number % 9 + 1}T10:00:00.000Z',
 };

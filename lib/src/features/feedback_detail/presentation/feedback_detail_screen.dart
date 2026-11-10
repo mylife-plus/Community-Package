@@ -9,6 +9,7 @@ import '../../../core/state/loading_state.dart';
 import '../../../core/theme/community_icons.dart';
 import '../../../core/theme/community_tokens.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/blocked_popup.dart';
 import '../../../core/widgets/comment_query_menus.dart';
 import '../../../core/widgets/community_app_bar.dart';
 import '../../../core/widgets/community_list_toolbar.dart';
@@ -22,6 +23,7 @@ import '../../../core/widgets/feedback_card_skeleton.dart';
 import '../../../data/models/comment_query.dart';
 import '../../../data/models/feedback_comment.dart';
 import '../../admin/presentation/admin_edit_feedback_sheet.dart';
+import '../../admin/presentation/block_user_dialog.dart';
 import '../../privacy/presentation/post_gate.dart';
 import 'comment_field.dart';
 import 'comment_thread.dart';
@@ -148,7 +150,7 @@ class FeedbackDetailScreen extends StatelessWidget {
     showCommunitySheet<void>(context, builder: (_) => TimelineSheet(load: controller.loadTimeline));
   }
 
-  /// The admin's ✏️: status, cost, GitHub link, or delete.
+  /// The admin's ✏️: status, cost, GitHub link, delete, or block the author.
   Future<void> _editAsAdmin(BuildContext context, FeedbackDetailController controller) async {
     final item = controller.item;
     if (item == null) return;
@@ -169,6 +171,16 @@ class FeedbackDetailScreen extends StatelessWidget {
           await runWithLoading(context, controller.deleteFeedback);
           if (!context.mounted) return;
           showCommunitySnackBar(context, l.feedbackDeleted);
+          CommunityNavigator.back(context);
+        case BlockAuthorEdit():
+          final choice = await showBlockUserDialog(context);
+          if (choice == null || !context.mounted) return;
+          await runWithLoading(
+            context,
+            () => controller.blockFeedbackAuthor(reason: choice.reason, days: choice.days),
+          );
+          if (!context.mounted) return;
+          showCommunitySnackBar(context, l.userBlocked);
           CommunityNavigator.back(context);
       }
     } on AppError catch (e) {
@@ -197,21 +209,32 @@ class FeedbackDetailScreen extends StatelessWidget {
   Future<void> _sendComment(BuildContext context, FeedbackDetailController controller) async {
     if (!await _canComment(context, controller) || !context.mounted) return;
     final error = await runWithLoading(context, controller.sendComment);
-    if (error != null && context.mounted) _showError(context, error);
+    if (error != null && context.mounted) await _report(context, error);
   }
 
   Future<void> _sendReply(BuildContext context, FeedbackDetailController controller, FeedbackComment thread) async {
     if (!await _canComment(context, controller) || !context.mounted) return;
     final error = await runWithLoading(context, () => controller.sendReply(thread));
-    if (error != null && context.mounted) _showError(context, error);
+    if (error != null && context.mounted) await _report(context, error);
   }
 
+  /// The ✏️ on a comment: edit or delete it; the admin can also block the
+  /// author of someone else's comment.
   Future<void> _edit(BuildContext context, FeedbackDetailController controller, FeedbackComment comment) async {
     final result = await showCommunitySheet<EditCommentResult>(
       context,
-      builder: (_) => EditCommentSheet(comment: comment, maxLength: FeedbackDetailController.maxCommentLength),
+      builder: (_) => EditCommentSheet(
+        comment: comment,
+        maxLength: FeedbackDetailController.maxCommentLength,
+        canBlock: controller.isAdmin && !comment.isAdmin && !comment.isMine,
+      ),
     );
     if (result == null || !context.mounted) return;
+    BlockChoice? block;
+    if (result is BlockCommentAuthorEdit) {
+      block = await showBlockUserDialog(context);
+      if (block == null || !context.mounted) return;
+    }
     try {
       await runWithLoading(context, () async {
         switch (result) {
@@ -219,14 +242,25 @@ class FeedbackDetailScreen extends StatelessWidget {
             await controller.editComment(comment, text);
           case DeleteCommentEdit():
             await controller.deleteComment(comment);
+          case BlockCommentAuthorEdit():
+            await controller.blockCommentAuthor(comment, reason: block!.reason, days: block.days);
         }
       });
+      if (block != null && context.mounted) {
+        showCommunitySnackBar(context, CommunityLocalizations.of(context).userBlocked);
+      }
     } on AppError catch (e) {
       if (!context.mounted) return;
-      _showError(context, e);
+      await _report(context, e);
       // Someone (or the admin) removed it meanwhile: show the list as it is.
       if (e.type == AppErrorType.notFound) controller.refreshAll();
     }
+  }
+
+  /// The blocked popup when the user is blocked, otherwise a snackbar.
+  static Future<void> _report(BuildContext context, AppError error) async {
+    if (await showBlockedPopupFor(context, error)) return;
+    if (context.mounted) _showError(context, error);
   }
 
   static void _showError(BuildContext context, AppError error) {

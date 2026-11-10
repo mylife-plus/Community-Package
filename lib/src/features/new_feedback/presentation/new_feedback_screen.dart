@@ -6,6 +6,7 @@ import '../../../core/l10n/community_localizations.dart';
 import '../../../core/navigation/community_navigator.dart';
 import '../../../core/theme/community_tokens.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/blocked_popup.dart';
 import '../../../core/widgets/community_app_bar.dart';
 import '../../../core/widgets/community_form_actions.dart';
 import '../../../core/widgets/community_popups.dart';
@@ -292,7 +293,8 @@ class _Form extends StatelessWidget {
       showCommunitySnackBar(context, l.postedAs(item.number));
       CommunityNavigator.showFeedbackListAfterPost(context);
     } on AppError catch (e) {
-      if (!context.mounted) return;
+      // A blocked user sees why; the form stays filled.
+      if (!context.mounted || await showBlockedPopupFor(context, e) || !context.mounted) return;
       showCommunitySnackBar(
         context,
         errorMessage(l, e),

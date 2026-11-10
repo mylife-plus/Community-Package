@@ -47,6 +47,9 @@ abstract class FeedbackItem with _$FeedbackItem {
 
     /// The current user wrote it.
     @Default(false) bool isMine,
+
+    /// Posted while signed in as the admin. The admin can't block it.
+    @Default(false) bool isAdmin,
     required DateTime createdAt,
     required DateTime updatedAt,
   }) = _FeedbackItem;

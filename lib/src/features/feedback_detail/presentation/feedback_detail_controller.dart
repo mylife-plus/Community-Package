@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import '../../../core/errors/app_error.dart';
 import '../../../core/state/loading_state.dart';
+import '../../../data/models/block_info.dart';
 import '../../../data/models/comment_query.dart';
 import '../../../data/models/feedback_comment.dart';
 import '../../../data/models/feedback_item.dart';
@@ -335,6 +336,16 @@ class FeedbackDetailController extends GetxController {
 
   /// Admin: deletes the feedback with its comments. Throws [AppError].
   Future<void> deleteFeedback() => _feedback.deleteFeedback(number);
+
+  /// Admin: blocks the author of this feedback from posting in this app and
+  /// deletes the feedback.
+  Future<void> blockFeedbackAuthor({required BlockReason reason, required int days}) =>
+      _feedback.blockAuthor(number, reason: reason, days: days);
+
+  /// Admin: blocks the author of [comment] from posting in this app and
+  /// deletes the comment.
+  Future<void> blockCommentAuthor(FeedbackComment comment, {required BlockReason reason, required int days}) =>
+      _comments.blockAuthor(number, comment, reason: reason, days: days);
 
   /// The feedback's history, for the Timeline sheet. Throws [AppError].
   Future<List<TimelineEvent>> loadTimeline() => _feedback.getTimeline(number);
