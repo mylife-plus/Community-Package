@@ -84,10 +84,15 @@ npx wrangler d1 migrations apply community --remote
 npx wrangler d1 execute community --remote \
   --command "INSERT INTO apps (id, name) VALUES ('myapp', 'My App')"
 
+# The admin login (see "Admin" below). Each command asks for the value.
+npx wrangler secret put ADMIN_EMAIL
+npx wrangler secret put ADMIN_PASSWORD
+npx wrangler secret put JWT_SECRET    # a long random value: openssl rand -base64 64
+
 npm run deploy      # prints https://<name>.<your-subdomain>.workers.dev
 ```
 
-Use that URL as `backendUrl` in the app. Check it with `GET /v1/health`.
+Use that URL as `backendUrl` in the app. Check it with `GET /v1/health`. The deploy stops with an error while one of the three secrets is missing.
 
 New feedback goes into the index as it is posted. Feedback that is already in the database (from an older version, an import, or `seed/dev.sql`) needs one run of:
 
@@ -99,7 +104,23 @@ It uses your `wrangler.jsonc` and `wrangler login`. New vectors can take a minut
 
 `seed/dev.sql` fills a database with invented sample data for development. It deletes everything first, so never run it on a database in use.
 
-Each rate limit's `namespace_id` must be unique within your Cloudflare account; change them if another Worker already uses 1001–1007.
+Each rate limit's `namespace_id` must be unique within your Cloudflare account; change them if another Worker already uses 1001–1008.
+
+### Admin
+
+There is one admin account, the same for every app on the backend. In an app, a long-press on the Community App title opens the admin login. Once signed in, the admin can set the progress status, the cost and the GitHub issue link of any feedback, delete any feedback, and edit or delete any comment. Comments the admin writes show an "Admin" label.
+
+- The email and password are the Worker secrets `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Change either in the Cloudflare dashboard (Workers & Pages → your Worker → Settings → Variables and Secrets) or with `npx wrangler secret put`. The email is not case-sensitive; the password is.
+- The admin stays signed in on a phone until logging out there (long-press the title again). The login does not expire on its own.
+- Changing the email or the password signs the admin out on every phone. Changing `JWT_SECRET` does the same.
+- Logins are limited to 5 per minute per IP.
+- For `npm run dev`, put the three values in `backend/.dev.vars` (git-ignored):
+
+  ```
+  ADMIN_EMAIL=admin@example.com
+  ADMIN_PASSWORD=<a password>
+  JWT_SECRET=<openssl rand -base64 64>
+  ```
 
 ### Develop
 
@@ -112,18 +133,26 @@ npm run deploy      # deploy with your wrangler.jsonc
 
 Change bindings or limits in both `wrangler.example.jsonc` and your `wrangler.jsonc`: the tests stop with an error when the two differ in anything but the Worker name, the database and the index. The tests replace Workers AI and Vectorize with a fake (`test/fakes/ai-vectorize-worker.js`), so they need no Cloudflare account. Run `npm run cf-typegen` after such a change and commit the updated `worker-configuration.d.ts`.
 
-Writes are rate-limited per anonymous ID and per IP with the Workers Rate Limiting binding: posts 10 per minute per ID and 60 per IP, hearts 30 per minute per ID and 120 per IP, comments 10 per minute per ID and 60 per IP, each counted apart so hearts or comments never block a post. Similar searches are limited to 60 per minute per IP. The limits are set in `ratelimits` in the wrangler config.
+Writes are rate-limited per anonymous ID and per IP with the Workers Rate Limiting binding: posts 10 per minute per ID and 60 per IP, hearts 30 per minute per ID and 120 per IP, comments 10 per minute per ID and 60 per IP, each counted apart so hearts or comments never block a post. Similar searches are limited to 60 per minute per IP, admin logins to 5 per minute per IP. The limits are set in `ratelimits` in the wrangler config.
+
+The tests use made-up admin secrets from `vitest.config.ts`, not `.dev.vars`.
 
 ### Endpoints
 
-Feedback routes need `X-App-Id`; writes also need `X-Anon-Id`.
+Feedback routes need `X-App-Id`; writes also need `X-Anon-Id`. Admin requests send `Authorization: Bearer <token>` from `/v1/admin/login`; the admin may comment without `X-Anon-Id`. A missing, wrong or outdated token answers 401 `unauthorized`.
 
 | Method | Path | Result |
 |---|---|---|
 | GET | `/v1/health` | `{"status":"ok","db":"ok"}` when the Worker can reach D1 |
 | GET | `/v1/feedback` | 20 items and a `nextCursor`. Optional: `sort` (`newest`, `oldest`, `reactions`, `comments`), `type` and `status` (comma lists), `q` (words in the text, or a number such as `21` or `#21`), `cursor` |
 | POST | `/v1/feedback` | Creates feedback, returns the item. Text and a Problem's description: up to 100 characters; steps: up to 500 each |
+| DELETE | `/v1/feedback/:number` | Admin: deletes the feedback with its comments, hearts and timeline |
 | PUT / DELETE | `/v1/feedback/:number/reaction` | Heart on / off, returns the item |
+| GET | `/v1/feedback/:number/timeline` | `{"items": [{"kind", "at"}]}`, oldest first. Kinds: `created`, `edited`, `planned`, `in_progress`, `done` |
+| GET / POST | `/v1/feedback/:number/comments` | Comments with their replies / a new comment or reply (`parentId`), up to 100 characters |
+| PATCH / DELETE | `/v1/comments/:id` | Edit / delete your own comment; the admin, any comment |
+| POST | `/v1/admin/login` | `{"email", "password"}` → `{"token"}`. Needs no `X-App-Id` |
+| PATCH | `/v1/admin/feedback/:number` | Admin: any of `status` (`planned`, `in_progress`, `done`), `costCents` (0 to 100000000) and `githubUrl` (a `https://github.com/` link); `null` clears one. A new status is added to the timeline |
 | POST | `/v1/similar` | `{"text": "..."}` (15 to 2000 characters) → `{"items": [...]}`: up to 5 feedback items of the same app with a similar meaning, in any language, best first. The text is never stored or logged |
 
 Errors always use this shape:
