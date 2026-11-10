@@ -1,7 +1,13 @@
 import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 
-export type ErrorCode = 'bad_request' | 'forbidden' | 'not_found' | 'rate_limited' | 'server_error';
+export type ErrorCode =
+  | 'bad_request'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'not_found'
+  | 'rate_limited'
+  | 'server_error';
 
 /** An error the API returns to the client as `{ error: { code, message, details } }`. */
 export class ApiError extends Error {

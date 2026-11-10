@@ -1,4 +1,5 @@
 import { createMiddleware } from 'hono/factory';
+import { readAdmin } from './admin';
 import { ApiError } from './errors';
 
 /** Hono environment for routes that belong to one app. */
@@ -9,6 +10,8 @@ export type AppEnv = {
     appId: string;
     /** From the optional `X-Anon-Id` header, lowercased. */
     anonId: string | null;
+    /** True when the request carries a valid admin token (lib/admin.ts). */
+    isAdmin: boolean;
   };
 };
 
@@ -37,6 +40,7 @@ export const appContext = createMiddleware<AppEnv>(async (c, next) => {
 
   c.set('appId', appId);
   c.set('anonId', rawAnonId || null);
+  c.set('isAdmin', await readAdmin(c.env, c.req.header('Authorization')));
   await next();
 });
 
@@ -44,6 +48,22 @@ export const appContext = createMiddleware<AppEnv>(async (c, next) => {
 export const requireAnonId = createMiddleware<AppEnv>(async (c, next) => {
   if (!c.get('anonId')) {
     throw new ApiError('bad_request', 'Missing X-Anon-Id header', 400);
+  }
+  await next();
+});
+
+/** For comments: the user must have an anonymous ID, unless the admin writes. */
+export const requireAnonIdOrAdmin = createMiddleware<AppEnv>(async (c, next) => {
+  if (!c.get('anonId') && !c.get('isAdmin')) {
+    throw new ApiError('bad_request', 'Missing X-Anon-Id header', 400);
+  }
+  await next();
+});
+
+/** Admin only. */
+export const requireAdmin = createMiddleware<AppEnv>(async (c, next) => {
+  if (!c.get('isAdmin')) {
+    throw new ApiError('unauthorized', 'Admin login required', 401);
   }
   await next();
 });

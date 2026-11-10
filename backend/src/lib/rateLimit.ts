@@ -53,3 +53,12 @@ export const similarRateLimit = createMiddleware<AppEnv>(async (c, next) => {
   }
   await next();
 });
+
+/** Admin logins per IP. There is one admin, so a handful a minute is plenty. */
+export const adminLoginRateLimit = createMiddleware<{ Bindings: Env }>(async (c, next) => {
+  const ip = c.req.header('CF-Connecting-IP');
+  if (ip && !(await c.env.ADMIN_LOGIN_LIMIT_IP.limit({ key: `ip:${ip}` })).success) {
+    throw new ApiError('rate_limited', 'Too many login attempts, try again soon', 429);
+  }
+  await next();
+});

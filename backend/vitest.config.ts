@@ -51,6 +51,8 @@ function testConfigPath(): string {
   const config = readConfig(template);
   delete config.ai;
   delete config.vectorize;
+  // The admin secrets come from the bindings below, not from .dev.vars.
+  delete config.secrets;
   config.main = path.join(import.meta.dirname, config.main);
   for (const db of config.d1_databases ?? []) db.migrations_dir = path.join(import.meta.dirname, db.migrations_dir);
   const dir = path.join(import.meta.dirname, '.wrangler', 'test');
@@ -70,8 +72,14 @@ export default defineConfig({
         // test/fakes/ai-vectorize-worker.js instead, so they need no account.
         remoteBindings: false,
         miniflare: {
-          // Test-only binding, read by test/apply-migrations.ts.
-          bindings: { TEST_MIGRATIONS: migrations },
+          bindings: {
+            // Test-only binding, read by test/apply-migrations.ts.
+            TEST_MIGRATIONS: migrations,
+            // Made-up admin secrets for the tests (test/admin.test.ts).
+            ADMIN_EMAIL: 'admin@example.com',
+            ADMIN_PASSWORD: 'test-password',
+            JWT_SECRET: 'test-jwt-secret-that-is-long-enough-for-hs256',
+          },
           serviceBindings: {
             AI: { name: 'fake-bindings', entrypoint: 'FakeAi' },
             VECTORIZE: { name: 'fake-bindings', entrypoint: 'FakeVectorize' },

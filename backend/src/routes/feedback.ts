@@ -1,11 +1,11 @@
 import { type Context, Hono } from 'hono';
-import { type AppEnv, requireAnonId } from '../lib/context';
+import { type AppEnv, requireAdmin, requireAnonId, requireAnonIdOrAdmin } from '../lib/context';
 import { encodeCursor } from '../lib/cursor';
 import { ApiError } from '../lib/errors';
 import { FEEDBACK_SELECT, type FeedbackRow, toFeedbackJson } from '../lib/feedback';
 import { cursorAfter, listSql, readListQuery } from '../lib/listQuery';
 import { commentRateLimit, reactionRateLimit, writeRateLimit } from '../lib/rateLimit';
-import { indexFeedback } from '../lib/similar';
+import { indexFeedback, removeFeedback } from '../lib/similar';
 import { MAX_TEXT_LENGTH, graphemeCount, readJsonBody, readLang, readPathId, readText } from '../lib/text';
 import { createComment, listComments } from './comments';
 
@@ -63,9 +63,44 @@ feedback.get('/:number', async (c) => {
 
 // Comments and replies (routes/comments.ts).
 feedback.get('/:number/comments', (c) => listComments(c, readNumber(c.req.param('number'))));
-feedback.post('/:number/comments', requireAnonId, commentRateLimit, (c) =>
+feedback.post('/:number/comments', requireAnonIdOrAdmin, commentRateLimit, (c) =>
   createComment(c, readNumber(c.req.param('number'))),
 );
+
+// The feedback's history, oldest first: created, edited and each status set.
+feedback.get('/:number/timeline', async (c) => {
+  const number = readNumber(c.req.param('number'));
+  const db = c.env.DB;
+  const [found, events] = await db.batch([
+    db.prepare('SELECT 1 AS found FROM feedback WHERE app_id = ?1 AND number = ?2').bind(c.get('appId'), number),
+    db
+      .prepare(
+        `SELECT e.kind, e.at FROM feedback_events e JOIN feedback f ON f.id = e.feedback_id
+         WHERE f.app_id = ?1 AND f.number = ?2 ORDER BY e.at ASC, e.id ASC`,
+      )
+      .bind(c.get('appId'), number),
+  ]);
+  if (!found?.results[0]) throw new ApiError('not_found', 'Feedback not found', 404);
+  const items = (events?.results ?? []) as { kind: string; at: number }[];
+  return c.json({ items: items.map((e) => ({ kind: e.kind, at: new Date(e.at).toISOString() })) });
+});
+
+// Delete, admin only for now (the author's own delete comes with editing).
+// Comments, hearts, timeline and read marks go with it (ON DELETE CASCADE;
+// D1 enforces foreign keys: https://developers.cloudflare.com/d1/sql-api/foreign-keys/).
+feedback.delete('/:number', requireAdmin, async (c) => {
+  const number = readNumber(c.req.param('number'));
+  const row = await c.env.DB.prepare('DELETE FROM feedback WHERE app_id = ?1 AND number = ?2 RETURNING id')
+    .bind(c.get('appId'), number)
+    .first<{ id: number }>();
+  if (!row) throw new ApiError('not_found', 'Feedback not found', 404);
+  c.executionCtx.waitUntil(
+    removeFeedback(c.env, [row.id]).catch((err) =>
+      console.error('similar: removing failed', { id: row.id, error: err instanceof Error ? err.message : String(err) }),
+    ),
+  );
+  return c.json({ number });
+});
 
 // Heart on and off. Both are safe to repeat. The count is recounted from
 // the reactions table, so it can never drift from the rows.

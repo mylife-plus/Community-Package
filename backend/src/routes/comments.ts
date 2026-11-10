@@ -1,5 +1,5 @@
 import { type Context, Hono } from 'hono';
-import { type AppEnv, requireAnonId } from '../lib/context';
+import { type AppEnv, requireAnonIdOrAdmin } from '../lib/context';
 import { type Cursor, decodeCursor, encodeCursor } from '../lib/cursor';
 import { ApiError } from '../lib/errors';
 import { FEEDBACK_SELECT, type FeedbackRow, toFeedbackJson } from '../lib/feedback';
@@ -212,18 +212,20 @@ export async function createComment(c: Context<AppEnv>, number: number) {
     db
       .prepare(
         `INSERT INTO comments (feedback_id, parent_id, author_id, is_admin, text, lang, created_at, updated_at)
-         SELECT ?1, ?2, ?3, 0, ?4, ?5, ?6, ?6
+         SELECT ?1, ?2, ?3, ?7, ?4, ?5, ?6, ?6
          WHERE ?2 IS NULL OR EXISTS (
            SELECT 1 FROM comments p WHERE p.id = ?2 AND p.feedback_id = ?1 AND p.parent_id IS NULL)
-         RETURNING id, parent_id, is_admin, text, lang, created_at, updated_at, deleted_at, 1 AS is_mine`,
+         RETURNING id, parent_id, is_admin, text, lang, created_at, updated_at, deleted_at,
+           CASE WHEN ?3 IS NULL THEN 0 ELSE 1 END AS is_mine`,
       )
-      .bind(id, parentId, anonId, text, lang, now),
+      .bind(id, parentId, anonId, text, lang, now, c.get('isAdmin') ? 1 : 0),
     // A comment by someone other than the author is news for the author
-    // (unread dots, plan 4.1).
+    // (unread dots, plan 4.1). The admin may write without an ID.
     db
       .prepare(
         `${RECOUNT},
-           last_activity_at = CASE WHEN author_id IS NULL OR author_id != ?2 THEN ?3 ELSE last_activity_at END
+           last_activity_at = CASE WHEN ?2 IS NULL OR author_id IS NULL OR author_id != ?2
+             THEN ?3 ELSE last_activity_at END
          WHERE id = ?1`,
       )
       .bind(id, anonId, now),
@@ -245,12 +247,15 @@ function readParentId(value: unknown): number | null {
   return value;
 }
 
-/** `/comments/:id`: edit and delete your own comment. */
+/** `/comments/:id`: edit and delete your own comment, or any comment as the admin. */
 export const comments = new Hono<AppEnv>();
 
 type OwnComment = { id: number; feedback_id: number; parent_id: number | null; text: string };
 
-/** The caller's own, not deleted comment in this app. 404 when missing, 403 when someone else's. */
+/**
+ * The caller's own, not deleted comment in this app; for the admin, any.
+ * 404 when missing, 403 when someone else's.
+ */
 async function ownComment(c: Context<AppEnv>): Promise<OwnComment> {
   const id = readPathId(c.req.param('id'), 'Invalid id');
   const row = await c.env.DB.prepare(
@@ -261,6 +266,7 @@ async function ownComment(c: Context<AppEnv>): Promise<OwnComment> {
     .bind(id, c.get('appId'))
     .first<OwnComment & { author_id: string | null }>();
   if (!row) throw new ApiError('not_found', 'Comment not found', 404);
+  if (c.get('isAdmin')) return row;
   if (row.author_id === null || row.author_id !== c.get('anonId')) {
     throw new ApiError('forbidden', 'You can only change your own comments', 403);
   }
@@ -268,7 +274,7 @@ async function ownComment(c: Context<AppEnv>): Promise<OwnComment> {
 }
 
 // Edit. Saving the same text changes nothing, so it isn't marked edited.
-comments.patch('/:id', requireAnonId, commentRateLimit, async (c) => {
+comments.patch('/:id', requireAnonIdOrAdmin, commentRateLimit, async (c) => {
   const text = readText((await readJsonBody(c.req.raw)).text);
   const own = await ownComment(c);
   const db = c.env.DB;
@@ -276,8 +282,10 @@ comments.patch('/:id', requireAnonId, commentRateLimit, async (c) => {
 
   if (text !== own.text) {
     await db
-      .prepare('UPDATE comments SET text = ?2, updated_at = ?3 WHERE id = ?1 AND author_id = ?4 AND deleted_at IS NULL')
-      .bind(own.id, text, Date.now(), anonId)
+      .prepare(
+        'UPDATE comments SET text = ?2, updated_at = ?3 WHERE id = ?1 AND (?5 = 1 OR author_id = ?4) AND deleted_at IS NULL',
+      )
+      .bind(own.id, text, Date.now(), anonId, c.get('isAdmin') ? 1 : 0)
       .run();
   }
   const row = await db.prepare(`SELECT ${commentColumns('c')} FROM comments c WHERE c.id = ?2`)
@@ -292,21 +300,24 @@ comments.patch('/:id', requireAnonId, commentRateLimit, async (c) => {
 // ("Comment deleted"), so the replies keep their place; anything else is
 // removed. A placeholder goes too once its last reply is deleted. Returns
 // the feedback with its new count.
-comments.delete('/:id', requireAnonId, commentRateLimit, async (c) => {
+comments.delete('/:id', requireAnonIdOrAdmin, commentRateLimit, async (c) => {
   const own = await ownComment(c);
   const db = c.env.DB;
   const anonId = c.get('anonId');
+  const isAdmin = c.get('isAdmin') ? 1 : 0;
   const now = Date.now();
 
   const results = await db.batch([
     db
       .prepare(
         `UPDATE comments SET text = '', deleted_at = ?3, author_id = NULL
-         WHERE id = ?1 AND author_id = ?2 AND EXISTS (SELECT 1 FROM comments r WHERE r.parent_id = ?1)`,
+         WHERE id = ?1 AND (?4 = 1 OR author_id = ?2) AND EXISTS (SELECT 1 FROM comments r WHERE r.parent_id = ?1)`,
       )
-      .bind(own.id, anonId, now),
-    // Still owned only when the statement above did not keep it.
-    db.prepare('DELETE FROM comments WHERE id = ?1 AND author_id = ?2 AND deleted_at IS NULL').bind(own.id, anonId),
+      .bind(own.id, anonId, now, isAdmin),
+    // Still not deleted only when the statement above did not keep it.
+    db
+      .prepare('DELETE FROM comments WHERE id = ?1 AND (?3 = 1 OR author_id = ?2) AND deleted_at IS NULL')
+      .bind(own.id, anonId, isAdmin),
     db
       .prepare(
         `DELETE FROM comments WHERE id = ?1 AND deleted_at IS NOT NULL

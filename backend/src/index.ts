@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { appContext } from './lib/context';
 import { ApiError, errorResponse } from './lib/errors';
+import { admin } from './routes/admin';
 import { comments } from './routes/comments';
 import { feedback } from './routes/feedback';
 import { health } from './routes/health';
@@ -19,6 +20,8 @@ app.use('/comments/*', appContext);
 app.route('/comments', comments);
 app.use('/similar', appContext);
 app.route('/similar', similar);
+// The login needs no X-App-Id; the admin's feedback routes add it themselves.
+app.route('/admin', admin);
 
 app.notFound((c) => errorResponse(c, new ApiError('not_found', 'Not found', 404)));
 
