@@ -19,6 +19,7 @@ abstract final class CommunityRoutes {
   static const feedbackList = '/feedback';
   static const newFeedback = '/feedback/new';
   static const myHistory = '/feedback/mine';
+  static const progress = '/feedback/progress';
 
   /// Takes the feedback's number as the route's arguments.
   static const feedbackDetail = '/feedback/detail';
@@ -48,9 +49,19 @@ class CommunityNavigator extends StatefulWidget {
   static Future<void> openMyHistory(BuildContext context) =>
       Navigator.of(context).pushNamed(CommunityRoutes.myHistory);
 
-  /// New Feedback, on top of the current package screen.
-  static Future<void> openNewFeedback(BuildContext context) =>
-      Navigator.of(context).pushNamed(CommunityRoutes.newFeedback);
+  /// Follow the Progress, on top of the current package screen.
+  static Future<void> openProgress(BuildContext context) =>
+      Navigator.of(context).pushNamed(CommunityRoutes.progress);
+
+  /// New Feedback, on top of the current package screen. With
+  /// [thenAllFeedback] the post lands on All Feedback instead of the screen
+  /// it came from: Follow the Progress would not show a post without a
+  /// status.
+  static Future<void> openNewFeedback(BuildContext context, {bool thenAllFeedback = false}) =>
+      Navigator.of(context).pushNamed(
+        CommunityRoutes.newFeedback,
+        arguments: thenAllFeedback ? const _ThenAllFeedback() : null,
+      );
 
   /// The detail of feedback [number], on top of the current package screen.
   /// Only the number travels; the screen loads the rest.
@@ -58,10 +69,12 @@ class CommunityNavigator extends StatefulWidget {
       Navigator.of(context).pushNamed(CommunityRoutes.feedbackDetail, arguments: number);
 
   /// After a post from New Feedback: back to the list it was opened from,
-  /// or, when the flow started on New Feedback, the list in its place.
+  /// or, when the flow started on New Feedback or came from Follow the
+  /// Progress, All Feedback in its place.
   static void showFeedbackListAfterPost(BuildContext context) {
     final inner = Navigator.of(context);
-    if (inner.canPop()) {
+    final thenAllFeedback = ModalRoute.of(context)?.settings.arguments is _ThenAllFeedback;
+    if (inner.canPop() && !thenAllFeedback) {
       inner.pop();
     } else {
       inner.pushReplacementNamed(CommunityRoutes.feedbackList);
@@ -143,6 +156,11 @@ class _CommunityNavigatorState extends State<CommunityNavigator> {
           settings: settings,
           builder: (_) => const FeedbackListScreen(scope: FeedbackScope.mine),
         );
+      case CommunityRoutes.progress:
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => const FeedbackListScreen(scope: FeedbackScope.progress),
+        );
       case CommunityRoutes.newFeedback:
         return MaterialPageRoute<void>(
           settings: settings,
@@ -169,4 +187,9 @@ class _CommunityNavigatorState extends State<CommunityNavigator> {
         );
     }
   }
+}
+
+/// The New Feedback route's argument from Follow the Progress.
+class _ThenAllFeedback {
+  const _ThenAllFeedback();
 }

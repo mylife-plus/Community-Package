@@ -198,6 +198,10 @@ class CommunityLocalizationsDe extends CommunityLocalizations {
         unlinked: 'Deine ID ist von deinem bisherigen Feedback und deinen Kommentaren getrennt.',
         emptyHistoryTitle: 'Noch nichts gepostet',
         emptyHistoryBody: 'Feedback, das du postest, erscheint hier.',
+        followProgress: 'den Fortschritt verfolgen',
+        screenProgress: 'Fortschritt verfolgen',
+        emptyProgressTitle: 'Noch nichts geplant',
+        emptyProgressBody: 'Feedback erscheint hier, sobald es geplant ist.',
         unreadCount: _unreadCount,
         unlinkConfirm: _unlinkConfirm,
       );

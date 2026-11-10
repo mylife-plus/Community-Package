@@ -198,6 +198,10 @@ class CommunityLocalizationsEs extends CommunityLocalizations {
         unlinked: 'Tu ID ya no está vinculado a tus sugerencias y comentarios anteriores.',
         emptyHistoryTitle: 'Aún no has publicado nada',
         emptyHistoryBody: 'Aquí aparecerán las sugerencias que publiques.',
+        followProgress: 'seguir el Progreso',
+        screenProgress: 'Seguir el progreso',
+        emptyProgressTitle: 'Aún no hay nada planificado',
+        emptyProgressBody: 'Las sugerencias aparecen aquí cuando se planifican.',
         unreadCount: _unreadCount,
         unlinkConfirm: _unlinkConfirm,
       );

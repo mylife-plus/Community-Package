@@ -87,6 +87,11 @@ class CommunityHomeScreen extends StatelessWidget {
                           countLabel: l.unreadCount(controller.unreadCount),
                           onTap: () => CommunityNavigator.openFeedbackList(context),
                         ),
+                        CommunityLinkRow(
+                          emoji: '💪',
+                          label: l.followProgress,
+                          onTap: () => CommunityNavigator.openProgress(context),
+                        ),
                       ],
                     ),
                   ),

@@ -196,6 +196,10 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         unlinked: 'Your ID is unlinked from your past feedback and comments.',
         emptyHistoryTitle: 'Nothing posted yet',
         emptyHistoryBody: 'Feedback you post shows here.',
+        followProgress: 'follow the Progress',
+        screenProgress: 'Follow the Progress',
+        emptyProgressTitle: 'Nothing planned yet',
+        emptyProgressBody: 'Feedback shows here once it is planned.',
         unreadCount: _unreadCount,
         unlinkConfirm: _unlinkConfirm,
       );

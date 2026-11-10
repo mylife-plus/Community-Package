@@ -199,6 +199,10 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
         unlinked: 'Votre ID est dissocié de vos feedbacks et commentaires passés.',
         emptyHistoryTitle: 'Rien publié pour le moment',
         emptyHistoryBody: 'Le feedback que vous publiez apparaît ici.',
+        followProgress: 'suivre la Progression',
+        screenProgress: 'Suivre la progression',
+        emptyProgressTitle: 'Rien de planifié pour le moment',
+        emptyProgressBody: 'Le feedback apparaît ici dès qu’il est planifié.',
         unreadCount: _unreadCount,
         unlinkConfirm: _unlinkConfirm,
       );

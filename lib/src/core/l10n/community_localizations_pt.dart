@@ -198,6 +198,10 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
         unlinked: 'O seu ID foi desassociado do seu feedback e comentários anteriores.',
         emptyHistoryTitle: 'Ainda não publicou nada',
         emptyHistoryBody: 'O feedback que publicar vai aparecer aqui.',
+        followProgress: 'acompanhar o Progresso',
+        screenProgress: 'Acompanhar o progresso',
+        emptyProgressTitle: 'Ainda nada planeado',
+        emptyProgressBody: 'O feedback aparece aqui quando for planeado.',
         unreadCount: _unreadCount,
         unlinkConfirm: _unlinkConfirm,
       );

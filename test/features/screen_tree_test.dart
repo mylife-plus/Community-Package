@@ -40,6 +40,7 @@ void main() {
       'Community > Feedback Detail',
       'Community > New Feedback',
       'Community > My History',
+      'Community > Follow the Progress',
     ]);
   });
 

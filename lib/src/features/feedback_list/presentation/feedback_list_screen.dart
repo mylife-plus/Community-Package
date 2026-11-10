@@ -27,7 +27,8 @@ import 'feedback_list_controller.dart';
 /// All Feedback: every post of the host app, newest first, with sort,
 /// filter, search and hearts. With [FeedbackScope.mine] it is My History
 /// (Settings-16, -17): the user's own posts, with unread dots and the 🗑
-/// that unlinks their ID.
+/// that unlinks their ID. With [FeedbackScope.progress] it is Follow the
+/// Progress (Settings-23): only feedback with a status.
 class FeedbackListScreen extends StatelessWidget {
   const FeedbackListScreen({super.key, this.scope = FeedbackScope.all, this.createController, this.postGate});
 
@@ -93,7 +94,12 @@ class FeedbackListScreen extends StatelessWidget {
               onSearchChanged: controller.onSearchChanged,
               onSearchSubmitted: controller.searchNow,
               // My History has no + (Settings-16).
-              onAdd: scope == FeedbackScope.mine ? null : () => CommunityNavigator.openNewFeedback(context),
+              onAdd: scope == FeedbackScope.mine
+                  ? null
+                  : () => CommunityNavigator.openNewFeedback(
+                      context,
+                      thenAllFeedback: scope == FeedbackScope.progress,
+                    ),
               addTooltip: l.newFeedbackTitle,
             ),
             Expanded(
@@ -110,6 +116,10 @@ class FeedbackListScreen extends StatelessWidget {
   /// person icon in the title and the red 🗑 on the right.
   PreferredSizeWidget _appBar(BuildContext context, FeedbackListController controller) {
     final l = CommunityLocalizations.of(context);
+    if (controller.scope == FeedbackScope.progress) {
+      // Settings-23: no My History icon here.
+      return CommunityAppBar(emoji: '💪', title: l.progress);
+    }
     if (controller.scope == FeedbackScope.mine) {
       return CommunityAppBar(
         titleIcon: CommunityIcons.person,
@@ -245,6 +255,12 @@ class _Body extends StatelessWidget {
                         emoji: '✍️',
                         title: l.emptyHistoryTitle,
                         body: l.emptyHistoryBody,
+                      )
+                    : controller.scope == FeedbackScope.progress
+                    ? CommunityMessage(
+                        emoji: '💪',
+                        title: l.emptyProgressTitle,
+                        body: l.emptyProgressBody,
                       )
                     : CommunityMessage(
                         emoji: '✍️',

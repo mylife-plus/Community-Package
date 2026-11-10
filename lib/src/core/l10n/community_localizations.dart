@@ -191,6 +191,10 @@ class CommunityLocalizations {
     required this.unlinked,
     required this.emptyHistoryTitle,
     required this.emptyHistoryBody,
+    required this.followProgress,
+    required this.screenProgress,
+    required this.emptyProgressTitle,
+    required this.emptyProgressBody,
   });
 
   /// Add to the host app's `localizationsDelegates`.
@@ -524,6 +528,13 @@ class CommunityLocalizations {
   final String unlinked;
   final String emptyHistoryTitle;
   final String emptyHistoryBody;
+
+  /// Follow the Progress (Settings-23): the Community App row, the picker
+  /// entry and the empty list. The screen title is [progress].
+  final String followProgress;
+  final String screenProgress;
+  final String emptyProgressTitle;
+  final String emptyProgressBody;
 }
 
 class _CommunityLocalizationsDelegate extends LocalizationsDelegate<CommunityLocalizations> {
