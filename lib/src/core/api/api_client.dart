@@ -13,10 +13,14 @@ class ApiClient {
     required String backendUrl,
     required this.appId,
     Future<String?> Function()? anonId,
+    Future<String?> Function()? adminToken,
+    void Function(String token)? onAdminTokenRejected,
     http.Client? httpClient,
     this.timeout = defaultTimeout,
   }) : _baseUrl = _trimSlash(backendUrl),
-       _anonId = anonId ?? _noAnonId,
+       _anonId = anonId ?? _nothing,
+       _adminToken = adminToken ?? _nothing,
+       _onAdminTokenRejected = onAdminTokenRejected,
        _http = httpClient ?? http.Client();
 
   /// Not tuned yet: a guess for a single D1 query over a mobile network.
@@ -35,6 +39,14 @@ class ApiClient {
   /// user agreed to the privacy notice, and then no `X-Anon-Id` is sent.
   final Future<String?> Function() _anonId;
 
+  /// The admin token, sent as `Authorization: Bearer` on writes only: reads
+  /// are the same for everyone, and must keep working when the token is
+  /// no longer valid.
+  final Future<String?> Function() _adminToken;
+
+  /// Told when the backend rejects the admin token that was sent.
+  final void Function(String token)? _onAdminTokenRejected;
+
   final _reachableController = StreamController<bool>.broadcast();
 
   /// False once a request could not reach the backend (offline, timeout,
@@ -52,35 +64,35 @@ class ApiClient {
   }) async {
     final uri = _uri(path, query);
     final headers = await _headers();
-    return _send(() => _http.get(uri, headers: headers));
+    return _send(() => _http.get(uri, headers: headers), headers);
   }
 
   /// POST [body] as JSON to `/v1[path]` and decode the JSON object it returns.
   Future<Map<String, dynamic>> postJson(String path, Map<String, Object?> body) async {
     final uri = _uri(path, const {});
-    final headers = {...await _headers(), 'Content-Type': 'application/json; charset=utf-8'};
-    return _send(() => _http.post(uri, headers: headers, body: jsonEncode(body)));
+    final headers = {...await _headers(admin: true), 'Content-Type': 'application/json; charset=utf-8'};
+    return _send(() => _http.post(uri, headers: headers, body: jsonEncode(body)), headers);
   }
 
   /// PATCH [body] as JSON to `/v1[path]` and decode the JSON object it returns.
   Future<Map<String, dynamic>> patchJson(String path, Map<String, Object?> body) async {
     final uri = _uri(path, const {});
-    final headers = {...await _headers(), 'Content-Type': 'application/json; charset=utf-8'};
-    return _send(() => _http.patch(uri, headers: headers, body: jsonEncode(body)));
+    final headers = {...await _headers(admin: true), 'Content-Type': 'application/json; charset=utf-8'};
+    return _send(() => _http.patch(uri, headers: headers, body: jsonEncode(body)), headers);
   }
 
   /// PUT `/v1[path]` without a body and decode the JSON object it returns.
   Future<Map<String, dynamic>> putJson(String path) async {
     final uri = _uri(path, const {});
-    final headers = await _headers();
-    return _send(() => _http.put(uri, headers: headers));
+    final headers = await _headers(admin: true);
+    return _send(() => _http.put(uri, headers: headers), headers);
   }
 
   /// DELETE `/v1[path]` and decode the JSON object it returns.
   Future<Map<String, dynamic>> deleteJson(String path) async {
     final uri = _uri(path, const {});
-    final headers = await _headers();
-    return _send(() => _http.delete(uri, headers: headers));
+    final headers = await _headers(admin: true);
+    return _send(() => _http.delete(uri, headers: headers), headers);
   }
 
   /// Every request carries `?lang=`: readers get content in their language,
@@ -93,7 +105,7 @@ class ApiClient {
     },
   );
 
-  Future<Map<String, dynamic>> _send(Future<http.Response> Function() request) async {
+  Future<Map<String, dynamic>> _send(Future<http.Response> Function() request, Map<String, String> headers) async {
     final http.Response response;
     try {
       response = await request().timeout(timeout);
@@ -112,8 +124,18 @@ class ApiClient {
       throw AppError(AppErrorType.network, message: e.message);
     }
     _setReachable(true);
-    return _decode(response);
+    try {
+      return _decode(response);
+    } on AppError catch (e) {
+      final sent = headers['Authorization'];
+      if (e.type == AppErrorType.unauthorized && sent != null && sent.startsWith(_bearer)) {
+        _onAdminTokenRejected?.call(sent.substring(_bearer.length));
+      }
+      rethrow;
+    }
   }
+
+  static const _bearer = 'Bearer ';
 
   void _setReachable(bool value) {
     if (_reachable == value) return;
@@ -123,12 +145,14 @@ class ApiClient {
 
   void dispose() => _reachableController.close();
 
-  Future<Map<String, String>> _headers() async {
+  Future<Map<String, String>> _headers({bool admin = false}) async {
     final anonId = await _anonId();
+    final adminToken = admin ? await _adminToken() : null;
     return {
       'Accept': 'application/json',
       'X-App-Id': appId,
       if (anonId != null) 'X-Anon-Id': anonId,
+      if (adminToken != null) 'Authorization': '$_bearer$adminToken',
     };
   }
 
@@ -151,7 +175,7 @@ class ApiClient {
     return body;
   }
 
-  static Future<String?> _noAnonId() async => null;
+  static Future<String?> _nothing() async => null;
 
   static String _trimSlash(String url) =>
       url.endsWith('/') ? url.substring(0, url.length - 1) : url;

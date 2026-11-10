@@ -1,5 +1,6 @@
 import 'package:community_package/community_package.dart';
 import 'package:community_package/src/core/di/community_dependencies.dart';
+import 'package:community_package/src/core/identity/admin_token_store.dart';
 import 'package:community_package/src/core/identity/anon_id_source.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,7 +24,7 @@ void main() {
 
   Future<FakeBackend> register(AnonIdSource source) async {
     final backend = FakeBackend();
-    CommunityDependencies.register(config, httpClient: backend.client, anonIdSource: source);
+    CommunityDependencies.register(config, adminTokenStore: MemoryAdminTokenStore(), httpClient: backend.client, anonIdSource: source);
     return backend;
   }
 

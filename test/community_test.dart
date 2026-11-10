@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:community_package/community_package.dart';
 import 'package:community_package/src/core/di/community_dependencies.dart';
+import 'package:community_package/src/core/identity/admin_token_store.dart';
 import 'package:community_package/src/features/community_home/presentation/community_home_screen.dart';
 import 'package:community_package/src/features/feedback_list/presentation/feedback_list_screen.dart';
 import 'package:flutter/material.dart';
@@ -87,7 +88,7 @@ void main() {
       backend = FakeBackend();
       await CommunityPackage.init(config);
       CommunityDependencies.register(
-        config,
+        config, adminTokenStore: MemoryAdminTokenStore(),
         httpClient: backend.client,
         anonIdSource: FakeAnonIdSource(),
       );

@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:community_package/src/core/api/api_client.dart';
 import 'package:community_package/src/core/cache/prefs_cache.dart';
+import 'package:community_package/src/core/identity/admin_token_store.dart';
+import 'package:community_package/src/data/repositories/admin_repository.dart';
 import 'package:community_package/src/data/repositories/comment_repository.dart';
 import 'package:community_package/src/data/repositories/feedback_repository.dart';
 import 'package:http/http.dart' as http;
@@ -81,10 +83,19 @@ class FakeBackend {
     return _responses.removeAt(0)(request);
   });
 
+  /// The admin token on the "phone". Set [MemoryAdminTokenStore.token]
+  /// before the first request to start signed in.
+  final adminTokens = MemoryAdminTokenStore();
+
+  /// The admin login, on [api].
+  late final AdminRepository admin = AdminRepository(adminTokens)..attach(api);
+
   /// One API client, shared by the repositories built from this backend.
   late final ApiClient api = ApiClient(
     backendUrl: 'https://example.com',
     appId: 'inventory',
+    adminToken: () => admin.token(),
+    onAdminTokenRejected: (token) => admin.onTokenRejected(token),
     httpClient: client,
   );
 

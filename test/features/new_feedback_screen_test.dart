@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:community_package/community_package.dart';
 import 'package:community_package/src/core/di/community_dependencies.dart';
+import 'package:community_package/src/core/identity/admin_token_store.dart';
 import 'package:community_package/src/data/repositories/identity_repository.dart';
 import 'package:community_package/src/features/feedback_list/presentation/feedback_list_screen.dart';
 import 'package:community_package/src/features/new_feedback/presentation/new_feedback_screen.dart';
@@ -44,7 +45,7 @@ void main() {
     }
     await CommunityPackage.init(_config);
     CommunityDependencies.register(
-      _config,
+      _config, adminTokenStore: MemoryAdminTokenStore(),
       httpClient: backend.client,
       anonIdSource: FakeAnonIdSource(id: agreed ? FakeAnonIdSource.createdId : null),
     );

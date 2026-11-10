@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:community_package/community_package.dart';
 import 'package:community_package/src/core/di/community_dependencies.dart';
+import 'package:community_package/src/core/identity/admin_token_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,7 +61,7 @@ void main() {
     addTearDown(tester.view.reset);
     await CommunityPackage.init(_config);
     CommunityDependencies.register(
-      _config,
+      _config, adminTokenStore: MemoryAdminTokenStore(),
       httpClient: backend.client,
       anonIdSource: FakeAnonIdSource(),
       deviceDetails: FakeDeviceDetailsSource(details: FakeDeviceDetailsSource.sample),

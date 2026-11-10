@@ -2,11 +2,13 @@ import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 
 import '../../config/community_config.dart';
+import '../../data/repositories/admin_repository.dart';
 import '../../data/repositories/comment_repository.dart';
 import '../../data/repositories/feedback_repository.dart';
 import '../../data/repositories/identity_repository.dart';
 import '../api/api_client.dart';
 import '../cache/prefs_cache.dart';
+import '../identity/admin_token_store.dart';
 import '../identity/anon_id_source.dart';
 import '../identity/device_details.dart';
 
@@ -21,13 +23,16 @@ abstract final class CommunityDependencies {
   static const _feedbackTag = 'community_feedback_repository';
   static const _commentTag = 'community_comment_repository';
   static const _deviceTag = 'community_device_details';
+  static const _adminTag = 'community_admin_repository';
 
-  /// [httpClient], [anonIdSource] and [deviceDetails] replace the network,
-  /// the phone's ID storage and its device details in tests.
+  /// [httpClient], [anonIdSource], [adminTokenStore] and [deviceDetails]
+  /// replace the network, the phone's storage and its device details in
+  /// tests.
   static void register(
     CommunityConfig config, {
     http.Client? httpClient,
     AnonIdSource? anonIdSource,
+    AdminTokenStore? adminTokenStore,
     DeviceDetailsSource? deviceDetails,
   }) {
     unregister();
@@ -37,16 +42,24 @@ abstract final class CommunityDependencies {
       tag: _identityTag,
       permanent: true,
     );
+    final admin = Get.put(
+      AdminRepository(adminTokenStore ?? SecureAdminTokenStore()),
+      tag: _adminTag,
+      permanent: true,
+    );
     final api = Get.put(
       ApiClient(
         backendUrl: config.backendUrl,
         appId: config.appId,
         anonId: identity.requestAnonId,
+        adminToken: admin.token,
+        onAdminTokenRejected: admin.onTokenRejected,
         httpClient: httpClient,
       ),
       tag: _apiTag,
       permanent: true,
     );
+    admin.attach(api);
     final cache = Get.put(PrefsCache(), tag: _cacheTag, permanent: true);
     final feedback = Get.put(FeedbackRepository(api, cache), tag: _feedbackTag, permanent: true);
     Get.put(CommentRepository(api, feedback), tag: _commentTag, permanent: true);
@@ -73,6 +86,10 @@ abstract final class CommunityDependencies {
       Get.find<ApiClient>(tag: _apiTag).dispose();
       Get.delete<ApiClient>(tag: _apiTag, force: true);
     }
+    if (Get.isRegistered<AdminRepository>(tag: _adminTag)) {
+      Get.find<AdminRepository>(tag: _adminTag).dispose();
+      Get.delete<AdminRepository>(tag: _adminTag, force: true);
+    }
     if (Get.isRegistered<IdentityRepository>(tag: _identityTag)) {
       Get.find<IdentityRepository>(tag: _identityTag).dispose();
       Get.delete<IdentityRepository>(tag: _identityTag, force: true);
@@ -89,6 +106,8 @@ abstract final class CommunityDependencies {
 
   static FeedbackRepository get feedbackRepository =>
       Get.find<FeedbackRepository>(tag: _feedbackTag);
+
+  static AdminRepository get adminRepository => Get.find<AdminRepository>(tag: _adminTag);
 
   static CommentRepository get commentRepository => Get.find<CommentRepository>(tag: _commentTag);
 

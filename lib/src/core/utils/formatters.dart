@@ -40,6 +40,7 @@ String errorMessage(CommunityLocalizations l, AppError error) {
       final max = error.details?['maxLength'];
       return max is int ? l.errorTooLong(max) : l.errorGeneric;
     case AppErrorType.unauthorized:
+      return l.adminLoginExpired;
     case AppErrorType.forbidden:
     case AppErrorType.blocked:
     case AppErrorType.notFound:
