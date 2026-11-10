@@ -44,8 +44,21 @@ localizationsDelegates: [CommunityLocalizations.delegate, ...],
 // Settings rows
 onTap: () => CommunityPackage.openCommunity(context),   // "Community app"
 onTap: () => CommunityPackage.openNewFeedback(context), // "Give feedback"
+
+// Unread dot on the settings icon, and the count on the "Community app" row
+// (works with Riverpod, GetX or plain widgets)
+ValueListenableBuilder<bool>(
+  valueListenable: CommunityPackage.hasUnread,
+  builder: (_, unread, child) => Badge(isLabelVisible: unread, smallSize: 11, child: child),
+  child: const Icon(Icons.settings),
+);
+ValueListenableBuilder<int>(
+  valueListenable: CommunityPackage.unreadCount,
+  builder: (_, count, _) => count > 0 ? Text('$count') : const SizedBox.shrink(),
+);
 ```
 
+- `hasUnread` and `unreadCount` tell how many of the user's own feedback have news: comments from someone else or a new status since they last opened it. They show the last known answer at startup, and ask the server again at `init`, when the app comes back to the foreground and when the community screens close. `CommunityPackage.refreshUnread()` asks now. Before `init` they read false and 0.
 - Labels come in English, German, Spanish, French and Portuguese (Portugal), picked by the app's language code (`de_AT` gets German, `pt_BR` Portuguese). Other languages, and apps without the delegate, get English.
 - Without `privacyPolicyUrl` the privacy notice leaves out the "Read our full Privacy Policy" sentence.
 - `screens` lists the app's screens, top level first, in the order they should appear. Write the names in English: they are saved with each Problem as a path (`Inventory > Sell Items > Add Items`), so everyone reads the same names in every language. Give each screen a `label` (`label: (context) => ...`) to show its title in the app's language in the picker and on Problem cards; the saved path stays in English, and screens without a label show their name. The picker adds the package's own screens under "Community", with their own labels. Without `screens` the Problem form asks no screen.
@@ -146,12 +159,15 @@ Feedback routes need `X-App-Id`; writes also need `X-Anon-Id`. Admin requests se
 | Method | Path | Result |
 |---|---|---|
 | GET | `/v1/health` | `{"status":"ok","db":"ok"}` when the Worker can reach D1 |
-| GET | `/v1/feedback` | 20 items and a `nextCursor`. Optional: `sort` (`newest`, `oldest`, `reactions`, `comments`), `type` and `status` (comma lists), `q` (words in the text, or a number such as `21` or `#21`), `cursor` |
+| GET | `/v1/feedback` | 20 items and a `nextCursor`. Optional: `sort` (`newest`, `oldest`, `reactions`, `comments`), `type` and `status` (comma lists), `q` (words in the text, or a number such as `21` or `#21`), `mine=1` (only the caller's own, My History), `progress=1` (only feedback with a status), `cursor`. Items carry `unread`, `unreadComments` and `unreadStatus`, true only on the caller's own feedback |
 | POST | `/v1/feedback` | Creates feedback, returns the item. Text and a Problem's description: up to 100 characters; steps: up to 500 each |
 | PATCH | `/v1/feedback/:number` | Edit your own feedback; the admin, any. Improvement and Idea: `type` (`improvement` or `idea`) and `text`. Problem: only `description` (blank removes it); the type stays. Up to 100 characters. Adds `edited` to the timeline |
 | DELETE | `/v1/feedback/:number` | Deletes the feedback with its comments, hearts and timeline: your own while it has no status (`403` with `details.field` `status` after), the admin any |
 | PUT / DELETE | `/v1/feedback/:number/reaction` | Heart on / off, returns the item |
 | GET | `/v1/feedback/:number/timeline` | `{"items": [{"kind", "at"}]}`, oldest first. Kinds: `created`, `edited`, `planned`, `in_progress`, `done` |
+| POST | `/v1/feedback/:number/seen` | The author opened their feedback: its comments and status so far are read. Changes nothing for anyone else. Returns `{"number"}` |
+| GET | `/v1/me/unread` | `{"hasUnread", "count", "numbers"}`: the caller's own feedback with comments from someone else or a status set since they last opened it (`seen`), newest number first. Empty without `X-Anon-Id` |
+| POST | `/v1/me/unlink` | Removes the caller's ID from all their feedback, comments and hearts in this app. The content and the heart counts stay; read marks go; block rows stay until they end. The ID itself keeps working for new posts. Returns `{"feedback", "comments", "reactions"}` (rows changed) |
 | GET / POST | `/v1/feedback/:number/comments` | Comments with their replies / a new comment or reply (`parentId`), up to 100 characters |
 | PATCH / DELETE | `/v1/comments/:id` | Edit / delete your own comment; the admin, any comment |
 | POST | `/v1/admin/login` | `{"email", "password"}` → `{"token"}`. Needs no `X-App-Id` |
