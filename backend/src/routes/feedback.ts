@@ -1,6 +1,6 @@
 import { type Context, Hono } from 'hono';
 import { refuseBlocked } from '../lib/blocks';
-import { type AppEnv, requireAdmin, requireAnonId, requireAnonIdOrAdmin } from '../lib/context';
+import { type AppEnv, requireAnonId, requireAnonIdOrAdmin } from '../lib/context';
 import { encodeCursor } from '../lib/cursor';
 import { ApiError } from '../lib/errors';
 import { FEEDBACK_SELECT, type FeedbackRow, toFeedbackJson } from '../lib/feedback';
@@ -86,15 +86,117 @@ feedback.get('/:number/timeline', async (c) => {
   return c.json({ items: items.map((e) => ({ kind: e.kind, at: new Date(e.at).toISOString() })) });
 });
 
-// Delete, admin only for now (the author's own delete comes with editing).
+// Edit: the author or the admin changes the type and the text.
+// Improvements and Ideas switch between each other; a Problem stays a
+// Problem and only its description changes (its text is rebuilt from the
+// description and the steps). A change adds an "edited" timeline event and
+// re-indexes the feedback for the similar search. Saving the same values
+// changes nothing.
+feedback.patch('/:number', requireAnonIdOrAdmin, refuseBlocked, writeRateLimit, async (c) => {
+  const number = readNumber(c.req.param('number'));
+  const fields = await readJsonBody(c.req.raw);
+  const db = c.env.DB;
+  const appId = c.get('appId');
+  const anonId = c.get('anonId');
+
+  const row = await db
+    .prepare('SELECT id, type, text, description, steps_json, author_id FROM feedback WHERE app_id = ?1 AND number = ?2')
+    .bind(appId, number)
+    .first<EditableRow>();
+  if (!row) throw new ApiError('not_found', 'Feedback not found', 404);
+  if (!c.get('isAdmin') && (row.author_id === null || row.author_id !== anonId)) {
+    throw new ApiError('forbidden', 'You can only change your own feedback', 403);
+  }
+
+  const edit = readEdit(row, fields);
+  const changed = edit.type !== row.type || edit.text !== row.text || edit.description !== row.description;
+  const now = Date.now();
+  const statements: D1PreparedStatement[] = [];
+  if (changed) {
+    statements.push(
+      db
+        .prepare('UPDATE feedback SET type = ?2, text = ?3, description = ?4, updated_at = ?5 WHERE id = ?1')
+        .bind(row.id, edit.type, edit.text, edit.description, now),
+      db.prepare("INSERT INTO feedback_events (feedback_id, kind, at) VALUES (?1, 'edited', ?2)").bind(row.id, now),
+    );
+  }
+  statements.push(db.prepare(`SELECT ${FEEDBACK_SELECT} FROM feedback f WHERE f.id = ?2`).bind(anonId, row.id));
+
+  // One batch, so one transaction
+  // (https://developers.cloudflare.com/d1/worker-api/d1-database/#batch).
+  const results = await db.batch(statements);
+  const item = results.at(-1)?.results[0] as FeedbackRow | undefined;
+  if (!item) throw new ApiError('not_found', 'Feedback not found', 404);
+
+  if (changed) {
+    c.executionCtx.waitUntil(
+      indexFeedback(c.env, [{ id: row.id, app_id: appId, type: item.type, number: item.number, text: item.text }]).catch(
+        (err) => console.error('similar: indexing failed', { id: row.id, error: err instanceof Error ? err.message : String(err) }),
+      ),
+    );
+  }
+  return c.json(toFeedbackJson(item));
+});
+
+type EditableRow = {
+  id: number;
+  type: string;
+  text: string;
+  description: string | null;
+  steps_json: string | null;
+  author_id: string | null;
+};
+
+/** The feedback's type, text and description after the edit in [fields]. Fields left out stay. */
+function readEdit(row: EditableRow, fields: Record<string, unknown>) {
+  if (row.type === 'problem') {
+    if (fields.type !== undefined && fields.type !== 'problem') {
+      throw new ApiError('bad_request', 'A Problem keeps its type', 400, { field: 'type' });
+    }
+    if (!('description' in fields)) return { type: row.type, text: row.text, description: row.description };
+    const description = readOptional(fields.description, 'description', MAX_TEXT_LENGTH);
+    return { type: row.type, text: problemText(description, storedSteps(row)), description };
+  }
+  const type = fields.type === undefined ? row.type : fields.type;
+  if (typeof type !== 'string' || !TEXT_TYPES.has(type)) {
+    throw new ApiError('bad_request', 'Invalid type', 400, { field: 'type' });
+  }
+  const text = fields.text === undefined ? row.text : readText(fields.text);
+  return { type, text, description: null };
+}
+
+function storedSteps(row: EditableRow): string[] {
+  try {
+    const steps: unknown = JSON.parse(row.steps_json ?? '');
+    if (Array.isArray(steps) && steps.every((s) => typeof s === 'string')) return steps;
+  } catch {
+    // Logged below.
+  }
+  console.error('feedback: bad steps_json', { id: row.id });
+  throw new ApiError('server_error', 'Something went wrong', 500);
+}
+
+// Delete. The author may delete their feedback only while it has no
+// status; once the admin sets one, it is kept. The admin may delete any.
 // Comments, hearts, timeline and read marks go with it (ON DELETE CASCADE;
 // D1 enforces foreign keys: https://developers.cloudflare.com/d1/sql-api/foreign-keys/).
-feedback.delete('/:number', requireAdmin, async (c) => {
+feedback.delete('/:number', requireAnonIdOrAdmin, async (c) => {
   const number = readNumber(c.req.param('number'));
-  const row = await c.env.DB.prepare('DELETE FROM feedback WHERE app_id = ?1 AND number = ?2 RETURNING id')
-    .bind(c.get('appId'), number)
-    .first<{ id: number }>();
-  if (!row) throw new ApiError('not_found', 'Feedback not found', 404);
+  const db = c.env.DB;
+  const appId = c.get('appId');
+  const row = c.get('isAdmin')
+    ? await db
+        .prepare('DELETE FROM feedback WHERE app_id = ?1 AND number = ?2 RETURNING id')
+        .bind(appId, number)
+        .first<{ id: number }>()
+    : await db
+        .prepare(
+          `DELETE FROM feedback WHERE app_id = ?1 AND number = ?2 AND author_id = ?3 AND status IS NULL
+           RETURNING id`,
+        )
+        .bind(appId, number, c.get('anonId'))
+        .first<{ id: number }>();
+  if (!row) throw await whyNotDeleted(c, number);
   c.executionCtx.waitUntil(
     removeFeedback(c.env, [row.id]).catch((err) =>
       console.error('similar: removing failed', { id: row.id, error: err instanceof Error ? err.message : String(err) }),
@@ -102,6 +204,18 @@ feedback.delete('/:number', requireAdmin, async (c) => {
   );
   return c.json({ number });
 });
+
+/** 404 when the feedback is gone; 403 when it is someone else's or has a status. */
+async function whyNotDeleted(c: Context<AppEnv>, number: number): Promise<ApiError> {
+  const row = await c.env.DB.prepare('SELECT author_id, status FROM feedback WHERE app_id = ?1 AND number = ?2')
+    .bind(c.get('appId'), number)
+    .first<{ author_id: string | null; status: string | null }>();
+  if (!row) return new ApiError('not_found', 'Feedback not found', 404);
+  if (row.author_id === null || row.author_id !== c.get('anonId')) {
+    return new ApiError('forbidden', 'You can only delete your own feedback', 403);
+  }
+  return new ApiError('forbidden', 'Feedback with a status is kept', 403, { field: 'status' });
+}
 
 // Heart on and off. Both are safe to repeat. The count is recounted from
 // the reactions table, so it can never drift from the rows.

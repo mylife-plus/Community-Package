@@ -351,8 +351,9 @@ describe('GET /v1/feedback/:number/timeline', () => {
 });
 
 describe('DELETE /v1/feedback/:number', () => {
-  it('is admin only', async () => {
-    expect((await request('DELETE', '/feedback/9', { anonId: AUTHOR })).status).toBe(401);
+  it("refuses other users (the author's own delete is in feedback-edit.test.ts)", async () => {
+    expect((await request('DELETE', '/feedback/9', { anonId: OTHER })).status).toBe(403);
+    expect((await request('DELETE', '/feedback/9')).status).toBe(400);
     expect(await row(9)).not.toBeNull();
   });
 
