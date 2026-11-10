@@ -156,6 +156,20 @@ void showCommunitySnackBar(BuildContext context, String message, {double bottomC
     ..showSnackBar(snackBar);
 }
 
+/// A popup in the package's style (like [showCommunityConfirm]) with
+/// [builder]'s content. Tapping outside or back closes it with null.
+Future<T?> showCommunityDialog<T>(BuildContext context, {required WidgetBuilder builder}) {
+  return showDialog<T>(
+    context: context,
+    builder: (dialogContext) => Dialog(
+      backgroundColor: Theme.of(dialogContext).colorScheme.surface,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(CommunityTokens.sheetRadius)),
+      child: Builder(builder: builder),
+    ),
+  );
+}
+
 /// Asks [title] with a red [confirmLabel] and a [cancelLabel]. True only
 /// when the user confirms; tapping outside or back counts as cancel.
 Future<bool> showCommunityConfirm(

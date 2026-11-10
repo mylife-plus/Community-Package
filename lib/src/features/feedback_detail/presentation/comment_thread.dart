@@ -10,7 +10,8 @@ import 'comment_field.dart';
 /// A top-level comment with its replies, in one box (Settings-6): age and
 /// text, then a "💬 2" chip that opens and closes the replies, and at the
 /// end of the open thread a reply field. The user's own comments have a ✏️
-/// that opens Edit Comment.
+/// that opens Edit Comment; for the admin, every comment has one. Comments
+/// by the admin carry an "Admin" label (Settings-8).
 class CommentThread extends StatelessWidget {
   const CommentThread({
     super.key,
@@ -22,6 +23,7 @@ class CommentThread extends StatelessWidget {
     required this.sendingReply,
     required this.onSendReply,
     required this.maxLength,
+    this.canEditAll = false,
     this.now,
   });
 
@@ -37,6 +39,9 @@ class CommentThread extends StatelessWidget {
   final bool sendingReply;
   final VoidCallback onSendReply;
   final int maxLength;
+
+  /// The admin: a ✏️ on every comment that isn't deleted.
+  final bool canEditAll;
 
   /// For tests. Defaults to the current time.
   final DateTime? now;
@@ -66,7 +71,7 @@ class CommentThread extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _CommentBody(comment: thread, onEdit: onEdit, now: now, topLevel: true),
+                _CommentBody(comment: thread, onEdit: onEdit, canEdit: canEditAll, now: now, topLevel: true),
                 const SizedBox(height: CommunityTokens.commentGap),
                 _RepliesChip(count: thread.replies.length, open: open, onTap: onToggle),
               ],
@@ -77,7 +82,7 @@ class CommentThread extends StatelessWidget {
               divider,
               Padding(
                 padding: CommunityTokens.commentPadding,
-                child: _CommentBody(comment: reply, onEdit: onEdit, now: now, topLevel: false),
+                child: _CommentBody(comment: reply, onEdit: onEdit, canEdit: canEditAll, now: now, topLevel: false),
               ),
             ],
             divider,
@@ -97,13 +102,23 @@ class CommentThread extends StatelessWidget {
   }
 }
 
-/// Age (with "· edited"), the ✏️ for the user's own comment, and the text,
-/// or "Comment deleted" in its place.
+/// Age (with "· edited"), the "Admin" label, the ✏️ for the user's own
+/// comment (any comment for the admin), and the text, or "Comment deleted"
+/// in its place.
 class _CommentBody extends StatelessWidget {
-  const _CommentBody({required this.comment, required this.onEdit, required this.now, required this.topLevel});
+  const _CommentBody({
+    required this.comment,
+    required this.onEdit,
+    required this.canEdit,
+    required this.now,
+    required this.topLevel,
+  });
 
   final FeedbackComment comment;
   final ValueChanged<FeedbackComment> onEdit;
+
+  /// The admin may edit it, though it isn't theirs.
+  final bool canEdit;
   final DateTime? now;
 
   /// Top-level text is a step bolder than replies, as in Settings-6.
@@ -136,7 +151,19 @@ class _CommentBody extends StatelessWidget {
                   ),
                 ),
               ),
-              if (comment.isMine)
+              if (comment.isAdmin && !comment.deleted)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Text(
+                    l.adminLabel,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w400,
+                      color: CommunityColors.of(context).admin,
+                    ),
+                  ),
+                ),
+              if (comment.isMine || (canEdit && !comment.deleted))
                 IconButton(
                   tooltip: l.editComment,
                   onPressed: () => onEdit(comment),

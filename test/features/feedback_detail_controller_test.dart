@@ -23,6 +23,7 @@ void main() {
       number: 3,
       feedback: feedback,
       comments: backend.commentRepository(feedback),
+      admin: backend.admin,
     )..onInit();
   }
 

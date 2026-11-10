@@ -11,8 +11,11 @@ abstract final class CommunityIcons {
   static const arrowLeft = 'assets/icons/arrow_left.svg';
   static const arrowRight = 'assets/icons/arrow_right.svg';
   static const filter = 'assets/icons/filter.svg';
+
+  /// GitHub's mark, from Primer Octicons (MIT): mark-github-16.
+  static const github = 'assets/icons/github.svg';
   static const search = 'assets/icons/search.svg';
   static const sort = 'assets/icons/sort.svg';
 
-  static const all = [add, arrowLeft, arrowRight, filter, search, sort];
+  static const all = [add, arrowLeft, arrowRight, filter, github, search, sort];
 }

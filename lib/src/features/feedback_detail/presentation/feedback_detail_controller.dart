@@ -8,6 +8,8 @@ import '../../../core/state/loading_state.dart';
 import '../../../data/models/comment_query.dart';
 import '../../../data/models/feedback_comment.dart';
 import '../../../data/models/feedback_item.dart';
+import '../../../data/models/timeline_event.dart';
+import '../../../data/repositories/admin_repository.dart';
 import '../../../data/repositories/comment_repository.dart';
 import '../../../data/repositories/feedback_repository.dart';
 
@@ -19,8 +21,10 @@ class FeedbackDetailController extends GetxController {
     required this.number,
     required FeedbackRepository feedback,
     required CommentRepository comments,
+    required AdminRepository admin,
   }) : _feedback = feedback,
-       _comments = comments;
+       _comments = comments,
+       _admin = admin;
 
   /// Not tuned yet: the pause in typing before a search runs.
   static const searchDelay = Duration(milliseconds: 400);
@@ -38,7 +42,9 @@ class FeedbackDetailController extends GetxController {
   final int number;
   final FeedbackRepository _feedback;
   final CommentRepository _comments;
+  final AdminRepository _admin;
   StreamSubscription<FeedbackItem>? _itemSubscription;
+  StreamSubscription<bool>? _adminSubscription;
   StreamSubscription<CommentList>? _commentSubscription;
   StreamSubscription<bool>? _reachableSubscription;
   Timer? _searchTimer;
@@ -87,6 +93,10 @@ class FeedbackDetailController extends GetxController {
   /// The backend could not be reached.
   bool offline = false;
 
+  /// Signed in as admin: the ✏️ on the card, edit on every comment, and
+  /// comments without the privacy notice and rules.
+  bool isAdmin = false;
+
   /// The saved feedback is on screen while offline. Without it, the screen
   /// shows the full connection message instead.
   bool get showOfflineBar => offline && item != null;
@@ -107,7 +117,11 @@ class FeedbackDetailController extends GetxController {
     _itemSubscription = _feedback.itemStream.listen(_onItem);
     _commentSubscription = _comments.commentsStream.listen(_onComments);
     _reachableSubscription = _feedback.reachableStream.listen(_onReachable);
+    _adminSubscription = _admin.adminStream.listen(_onAdmin);
     offline = !_feedback.reachable;
+    isAdmin = _admin.isAdmin;
+    // Reads the saved login the first time; a change arrives on the stream.
+    unawaited(_admin.load());
     loadItem();
     loadComments();
   }
@@ -119,6 +133,7 @@ class FeedbackDetailController extends GetxController {
     _itemSubscription?.cancel();
     _commentSubscription?.cancel();
     _reachableSubscription?.cancel();
+    _adminSubscription?.cancel();
     searchController.dispose();
     newCommentController.dispose();
     for (final controller in _replyControllers.values) {
@@ -310,6 +325,20 @@ class FeedbackDetailController extends GetxController {
     });
   }
 
+  /// Admin: saves the status, cost and GitHub link (null clears one). The
+  /// new copy reaches the screen through the item stream. Throws [AppError].
+  Future<void> saveAdminFields({
+    required FeedbackStatus? status,
+    required int? costCents,
+    required String? githubUrl,
+  }) => _feedback.setAdminFields(number, status: status, costCents: costCents, githubUrl: githubUrl);
+
+  /// Admin: deletes the feedback with its comments. Throws [AppError].
+  Future<void> deleteFeedback() => _feedback.deleteFeedback(number);
+
+  /// The feedback's history, for the Timeline sheet. Throws [AppError].
+  Future<List<TimelineEvent>> loadTimeline() => _feedback.getTimeline(number);
+
   /// Saves [text] for the user's own [comment]. Throws [AppError].
   Future<void> editComment(FeedbackComment comment, String text) =>
       _comments.editComment(number, comment, text.trim());
@@ -342,6 +371,12 @@ class FeedbackDetailController extends GetxController {
   void _onReachable(bool reachable) {
     if (_closed) return;
     offline = !reachable;
+    update();
+  }
+
+  void _onAdmin(bool signedIn) {
+    if (_closed) return;
+    isAdmin = signedIn;
     update();
   }
 

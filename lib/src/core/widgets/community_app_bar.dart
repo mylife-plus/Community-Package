@@ -16,6 +16,7 @@ class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.actions,
     this.onBack,
     this.titleColor,
+    this.onTitleLongPress,
   });
 
   final String emoji;
@@ -27,6 +28,9 @@ class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   /// Replaces the default back, for screens that ask before leaving.
   final VoidCallback? onBack;
+
+  /// A hidden action on the title, such as the admin login.
+  final VoidCallback? onTitleLongPress;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -48,24 +52,27 @@ class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
           colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
         ),
       ),
-      title: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          EmojiText(emoji, size: 27),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: titleColor ?? color,
+      title: GestureDetector(
+        onLongPress: onTitleLongPress,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            EmojiText(emoji, size: 27),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: titleColor ?? color,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       actions: actions,
     );

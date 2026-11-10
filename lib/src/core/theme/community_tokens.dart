@@ -101,6 +101,7 @@ class CommunityColors {
     required this.cost,
     required this.reacted,
     required this.submit,
+    required this.admin,
   });
 
   static const _dark = CommunityColors._(
@@ -110,6 +111,7 @@ class CommunityColors {
     cost: Color(0xFFFF0000),
     reacted: Color(0xFFFF0000),
     submit: Color(0xFF4BE000),
+    admin: Color(0xFF30D5D5),
   );
 
   static const _light = CommunityColors._(
@@ -119,6 +121,7 @@ class CommunityColors {
     cost: Color(0xFFD00000),
     reacted: Color(0xFFD00000),
     submit: Color(0xFF2E8B00),
+    admin: Color(0xFF00838F),
   );
 
   static CommunityColors of(BuildContext context) =>
@@ -139,6 +142,10 @@ class CommunityColors {
 
   /// The ✓ of a form's submit button.
   final Color submit;
+
+  /// The "Admin" label on comments: Figma's cyan on dark (Settings-8,
+  /// estimated from the export), a darker cyan on light.
+  final Color admin;
 
   /// Card and chip borders: Figma's #404040 on black is white at 25%.
   static Color border(BuildContext context) =>

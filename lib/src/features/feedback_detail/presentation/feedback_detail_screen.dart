@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/di/community_dependencies.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/l10n/community_localizations.dart';
+import '../../../core/navigation/community_navigator.dart';
 import '../../../core/state/loading_state.dart';
+import '../../../core/theme/community_icons.dart';
 import '../../../core/theme/community_tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/comment_query_menus.dart';
@@ -13,21 +16,23 @@ import '../../../core/widgets/community_message.dart';
 import '../../../core/widgets/community_offline_banner.dart';
 import '../../../core/widgets/community_popups.dart';
 import '../../../core/widgets/controller_scope.dart';
+import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/feedback_card.dart';
 import '../../../core/widgets/feedback_card_skeleton.dart';
 import '../../../data/models/comment_query.dart';
 import '../../../data/models/feedback_comment.dart';
-import '../../../data/models/feedback_item.dart';
+import '../../admin/presentation/admin_edit_feedback_sheet.dart';
 import '../../privacy/presentation/post_gate.dart';
 import 'comment_field.dart';
 import 'comment_thread.dart';
 import 'edit_comment_sheet.dart';
 import 'feedback_detail_controller.dart';
+import 'timeline_sheet.dart';
 
 /// One feedback with its comments (Settings-6, 7 and 8): the card, the
 /// comment toolbar (sort, filter, search, +), the new comment field and the
-/// threads. The header shows the status, or the type while there is none.
-/// Timeline, GitHub and the Admin label come with the admin tools (S10).
+/// threads. The header shows the status, or the type while there is none,
+/// and the Timeline and GitHub buttons. The admin gets a ✏️ on the card.
 class FeedbackDetailScreen extends StatelessWidget {
   const FeedbackDetailScreen({super.key, required this.number, this.createController, this.postGate});
 
@@ -62,9 +67,10 @@ class FeedbackDetailScreen extends StatelessWidget {
             number: number,
             feedback: CommunityDependencies.feedbackRepository,
             comments: CommunityDependencies.commentRepository,
+            admin: CommunityDependencies.adminRepository,
           ),
       builder: (controller) => Scaffold(
-        appBar: _appBar(context, controller.item),
+        appBar: _appBar(context, controller),
         body: Column(
           children: [
             CommunityOfflineBanner(
@@ -80,6 +86,7 @@ class FeedbackDetailScreen extends StatelessWidget {
                 onSendComment: () => _sendComment(context, controller),
                 onSendReply: (thread) => _sendReply(context, controller, thread),
                 onEdit: (comment) => _edit(context, controller, comment),
+                onAdminEdit: () => _editAsAdmin(context, controller),
               ),
             ),
           ],
@@ -94,18 +101,80 @@ class FeedbackDetailScreen extends StatelessWidget {
     if (error != null && context.mounted) _showError(context, error);
   }
 
-  PreferredSizeWidget _appBar(BuildContext context, FeedbackItem? item) {
+  PreferredSizeWidget _appBar(BuildContext context, FeedbackDetailController controller) {
     final l = CommunityLocalizations.of(context);
+    final item = controller.item;
     if (item == null) return CommunityAppBar(emoji: '✍️', title: l.feedbackTitle);
+    final githubUrl = item.githubUrl;
+    final actions = [
+      IconButton(
+        tooltip: l.timeline,
+        onPressed: () => _openTimeline(context, controller),
+        icon: const EmojiText('↪️', size: 27),
+      ),
+      if (githubUrl != null)
+        IconButton(
+          tooltip: l.openGithubIssue,
+          onPressed: () => CommunityNavigator.openExternalUrl(context, githubUrl),
+          icon: Builder(
+            builder: (context) {
+              final theme = Theme.of(context);
+              final color = theme.appBarTheme.foregroundColor ?? theme.colorScheme.onSurface;
+              return SvgPicture.asset(
+                CommunityIcons.github,
+                package: CommunityIcons.package,
+                width: 27,
+                height: 27,
+                colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+              );
+            },
+          ),
+        ),
+      const SizedBox(width: 4),
+    ];
     final status = item.status;
     if (status != null) {
       return CommunityAppBar(
         emoji: '💪',
         title: feedbackStatusLabel(l, status),
         titleColor: CommunityColors.of(context).status(status),
+        actions: actions,
       );
     }
-    return CommunityAppBar(emoji: feedbackTypeEmoji(item.type), title: feedbackTypeLabel(l, item.type));
+    return CommunityAppBar(emoji: feedbackTypeEmoji(item.type), title: feedbackTypeLabel(l, item.type), actions: actions);
+  }
+
+  void _openTimeline(BuildContext context, FeedbackDetailController controller) {
+    showCommunitySheet<void>(context, builder: (_) => TimelineSheet(load: controller.loadTimeline));
+  }
+
+  /// The admin's ✏️: status, cost, GitHub link, or delete.
+  Future<void> _editAsAdmin(BuildContext context, FeedbackDetailController controller) async {
+    final item = controller.item;
+    if (item == null) return;
+    final result = await showCommunitySheet<AdminEditResult>(
+      context,
+      builder: (_) => AdminEditFeedbackSheet(item: item),
+    );
+    if (result == null || !context.mounted) return;
+    final l = CommunityLocalizations.of(context);
+    try {
+      switch (result) {
+        case SaveAdminFields(:final status, :final costCents, :final githubUrl):
+          await runWithLoading(
+            context,
+            () => controller.saveAdminFields(status: status, costCents: costCents, githubUrl: githubUrl),
+          );
+        case DeleteFeedbackEdit():
+          await runWithLoading(context, controller.deleteFeedback);
+          if (!context.mounted) return;
+          showCommunitySnackBar(context, l.feedbackDeleted);
+          CommunityNavigator.back(context);
+      }
+    } on AppError catch (e) {
+      if (!context.mounted) return;
+      showCommunitySnackBar(context, e.type == AppErrorType.notFound ? l.feedbackNotFound : errorMessage(l, e));
+    }
   }
 
   /// A heart needs the privacy notice once, not the rules.
@@ -120,15 +189,19 @@ class FeedbackDetailScreen extends StatelessWidget {
     );
   }
 
-  /// Comments and replies need the privacy notice and the rules.
+  /// Comments and replies need the privacy notice and the rules, except
+  /// from the admin.
+  Future<bool> _canComment(BuildContext context, FeedbackDetailController controller) async =>
+      controller.isAdmin || await _gate.ensureCanPost(context);
+
   Future<void> _sendComment(BuildContext context, FeedbackDetailController controller) async {
-    if (!await _gate.ensureCanPost(context) || !context.mounted) return;
+    if (!await _canComment(context, controller) || !context.mounted) return;
     final error = await runWithLoading(context, controller.sendComment);
     if (error != null && context.mounted) _showError(context, error);
   }
 
   Future<void> _sendReply(BuildContext context, FeedbackDetailController controller, FeedbackComment thread) async {
-    if (!await _gate.ensureCanPost(context) || !context.mounted) return;
+    if (!await _canComment(context, controller) || !context.mounted) return;
     final error = await runWithLoading(context, () => controller.sendReply(thread));
     if (error != null && context.mounted) _showError(context, error);
   }
@@ -174,6 +247,7 @@ class _Body extends StatelessWidget {
     required this.onSendComment,
     required this.onSendReply,
     required this.onEdit,
+    required this.onAdminEdit,
   });
 
   final FeedbackDetailController controller;
@@ -181,6 +255,7 @@ class _Body extends StatelessWidget {
   final VoidCallback onSendComment;
   final ValueChanged<FeedbackComment> onSendReply;
   final ValueChanged<FeedbackComment> onEdit;
+  final VoidCallback onAdminEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -213,7 +288,7 @@ class _Body extends StatelessWidget {
 
     final query = controller.query;
     final children = <Widget>[
-      FeedbackCard(item: item, onReact: onReact),
+      FeedbackCard(item: item, onReact: onReact, onEdit: controller.isAdmin ? onAdminEdit : null),
       CommunityListToolbar(
         sortActive: query.sort != CommentSort.newest,
         filterActive: query.hasFilter,
@@ -338,6 +413,7 @@ class _Body extends StatelessWidget {
     sendingReply: controller.isSending(thread.id),
     onSendReply: () => onSendReply(thread),
     maxLength: FeedbackDetailController.maxCommentLength,
+    canEditAll: controller.isAdmin,
   );
 
   Future<void> _refresh(BuildContext context) async {

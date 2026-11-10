@@ -137,6 +137,30 @@ class CommunityLocalizations {
     required this.screenAllFeedback,
     required this.screenFeedbackDetail,
     required this.screenNewFeedback,
+    required this.adminLoginTitle,
+    required this.adminEmail,
+    required this.adminPassword,
+    required this.logIn,
+    required this.adminLoginFailed,
+    required this.adminTooManyLogins,
+    required this.adminSignedIn,
+    required this.logOut,
+    required this.adminLoginExpired,
+    required this.adminLabel,
+    required this.editFeedback,
+    required this.editFeedbackTitle,
+    required this.progress,
+    required this.cost,
+    required this.githubIssueLink,
+    required this.noStatus,
+    required this.invalidCost,
+    required this.invalidGithubLink,
+    required this.deleteFeedbackTitle,
+    required this.feedbackDeleted,
+    required this.timeline,
+    required this.timelineCreated,
+    required this.timelineEdited,
+    required this.openGithubIssue,
   });
 
   /// Add to the host app's `localizationsDelegates`.
@@ -379,6 +403,42 @@ class CommunityLocalizations {
   final String screenAllFeedback;
   final String screenFeedbackDetail;
   final String screenNewFeedback;
+
+  /// The admin login popup, opened by a long-press on the Community App title.
+  final String adminLoginTitle;
+  final String adminEmail;
+  final String adminPassword;
+  final String logIn;
+  final String adminLoginFailed;
+  final String adminTooManyLogins;
+
+  /// Title of the popup a long-press opens while signed in as admin.
+  final String adminSignedIn;
+  final String logOut;
+
+  /// The server no longer accepts the admin login (password or secret changed).
+  final String adminLoginExpired;
+
+  /// Marks comments written by the admin.
+  final String adminLabel;
+
+  /// Tooltip of the ✏️ on the detail card (admin).
+  final String editFeedback;
+  final String editFeedbackTitle;
+  final String progress;
+  final String cost;
+  final String githubIssueLink;
+
+  /// The Progress option that clears the status.
+  final String noStatus;
+  final String invalidCost;
+  final String invalidGithubLink;
+  final String deleteFeedbackTitle;
+  final String feedbackDeleted;
+  final String timeline;
+  final String timelineCreated;
+  final String timelineEdited;
+  final String openGithubIssue;
 }
 
 class _CommunityLocalizationsDelegate extends LocalizationsDelegate<CommunityLocalizations> {

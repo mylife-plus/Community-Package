@@ -10,6 +10,7 @@ import '../../core/errors/app_error.dart';
 import '../../core/identity/device_details.dart';
 import '../models/feedback_item.dart';
 import '../models/feedback_query.dart';
+import '../models/timeline_event.dart';
 
 /// Feedback of the host app. Owns the list stream and the item stream.
 ///
@@ -233,6 +234,49 @@ class FeedbackRepository {
       what: 'similar feedback',
     );
     return _withPendingReactions(FeedbackPage(items: items)).items;
+  }
+
+  /// Admin: sets the status, cost and GitHub link of feedback [number]
+  /// (null clears one) and takes the server's copy into every list and the
+  /// detail copy. Throws [AppError].
+  Future<FeedbackItem> setAdminFields(
+    int number, {
+    required FeedbackStatus? status,
+    required int? costCents,
+    required String? githubUrl,
+  }) async {
+    final json = await _api.patchJson('/admin/feedback/$number', {
+      'status': switch (status) {
+        null => null,
+        FeedbackStatus.planned => 'planned',
+        FeedbackStatus.inProgress => 'in_progress',
+        FeedbackStatus.done => 'done',
+      },
+      'costCents': costCents,
+      'githubUrl': githubUrl,
+    });
+    final fresh = _read(() => FeedbackItem.fromJson(json));
+    await updateItem(fresh);
+    return fresh;
+  }
+
+  /// Admin: deletes feedback [number] with its comments, and takes it out
+  /// of every list in memory and on disk. Throws [AppError].
+  Future<void> deleteFeedback(int number) async {
+    await _api.deleteJson('/feedback/$number');
+    await _removeItem(number);
+  }
+
+  /// The history of feedback [number], oldest first, for the Timeline
+  /// sheet. Not cached: it is small, and opened rarely.
+  Future<List<TimelineEvent>> getTimeline(int number) async {
+    final json = await _api.getJson('/feedback/$number/timeline');
+    return readResponse(
+      () => [
+        for (final event in json['items'] as List<dynamic>) TimelineEvent.fromJson(event as Map<String, dynamic>),
+      ].where((event) => event.kind != null).toList(),
+      what: 'timeline',
+    );
   }
 
   /// Drops every cached list, for example when the app ID changes.
@@ -472,6 +516,37 @@ class FeedbackRepository {
       await _cache.write(_diskKey, defaultPage.toJson());
     } catch (e) {
       debugPrint('community: could not cache the heart: $e');
+    }
+  }
+
+  /// Takes feedback [number] out of every list in memory, the detail copy
+  /// and the default list on disk. It is deleted on the server by now, so
+  /// nothing here may throw.
+  Future<void> _removeItem(int number) async {
+    _details.remove(number);
+    _detailRequests.remove(number);
+    FeedbackPage? without(FeedbackPage? page) {
+      if (page == null || !page.items.any((i) => i.number == number)) return null;
+      return page.copyWith(items: page.items.where((i) => i.number != number).toList());
+    }
+
+    for (final MapEntry(key: query, value: lists) in _lists.entries.toList()) {
+      final first = without(lists.firstPage);
+      if (first != null) lists.firstPage = first;
+      final all = without(lists.all);
+      if (all != null) _publish(query, lists, all);
+    }
+
+    if (_memoryKey != _languageKey) return;
+    final diskKey = _diskKey;
+    // The default list in memory has lost it above; without one, the copy
+    // on disk still has it.
+    final updated = _lists[_defaultQuery]?.firstPage ?? without(await _readDisk(ignoreTtl: true));
+    if (updated == null) return;
+    try {
+      await _cache.write(diskKey, updated.toJson());
+    } catch (e) {
+      debugPrint('community: could not cache the list after a delete: $e');
     }
   }
 

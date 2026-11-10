@@ -23,7 +23,7 @@ String feedbackTypeEmoji(FeedbackType type) {
 /// comment count and hearts. A Problem shows its screen path, description,
 /// steps and device details instead of the text.
 class FeedbackCard extends StatelessWidget {
-  const FeedbackCard({super.key, required this.item, this.onTap, this.onReact, this.now});
+  const FeedbackCard({super.key, required this.item, this.onTap, this.onReact, this.onEdit, this.now});
 
   /// Not in Figma: the least space between the cost and the counts.
   static const _costGap = 8.0;
@@ -38,6 +38,13 @@ class FeedbackCard extends StatelessWidget {
 
   /// Tapping the heart. Null shows the hearts read-only.
   final VoidCallback? onReact;
+
+  /// Shows a ✏️ after the age (the admin on the detail card).
+  final VoidCallback? onEdit;
+
+  /// The ✏️'s tap area: as small as the comment ✏️'s, so the row keeps its
+  /// height.
+  static const _editButtonSize = Size(40, 28);
 
   /// For tests. Defaults to the current time.
   final DateTime? now;
@@ -93,6 +100,14 @@ class FeedbackCard extends StatelessWidget {
                       color: muted,
                     ),
                   ),
+                  if (onEdit != null)
+                    IconButton(
+                      tooltip: l.editFeedback,
+                      onPressed: onEdit,
+                      padding: EdgeInsets.zero,
+                      constraints: BoxConstraints.tight(_editButtonSize),
+                      icon: const EmojiText('✏️', size: 16),
+                    ),
                 ],
               ),
               const SizedBox(height: CommunityTokens.cardSectionGap),
