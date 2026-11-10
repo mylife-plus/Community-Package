@@ -28,6 +28,7 @@ import '../../privacy/presentation/post_gate.dart';
 import 'comment_field.dart';
 import 'comment_thread.dart';
 import 'edit_comment_sheet.dart';
+import 'edit_feedback_sheet.dart';
 import 'feedback_detail_controller.dart';
 import 'timeline_sheet.dart';
 
@@ -89,6 +90,7 @@ class FeedbackDetailScreen extends StatelessWidget {
                 onSendReply: (thread) => _sendReply(context, controller, thread),
                 onEdit: (comment) => _edit(context, controller, comment),
                 onAdminEdit: () => _editAsAdmin(context, controller),
+                onEditOwn: () => _editContent(context, controller),
               ),
             ),
           ],
@@ -172,6 +174,8 @@ class FeedbackDetailScreen extends StatelessWidget {
           if (!context.mounted) return;
           showCommunitySnackBar(context, l.feedbackDeleted);
           CommunityNavigator.back(context);
+        case EditContentEdit():
+          await _editContent(context, controller);
         case BlockAuthorEdit():
           final choice = await showBlockUserDialog(context);
           if (choice == null || !context.mounted) return;
@@ -186,6 +190,43 @@ class FeedbackDetailScreen extends StatelessWidget {
     } on AppError catch (e) {
       if (!context.mounted) return;
       showCommunitySnackBar(context, e.type == AppErrorType.notFound ? l.feedbackNotFound : errorMessage(l, e));
+    }
+  }
+
+  /// Edit Feedback: the type and the text (or a Problem's description), and
+  /// 🗑 while there is no status. The ✏️ on the user's own feedback; the
+  /// admin gets here by tapping the card in their sheet, and may delete any.
+  Future<void> _editContent(BuildContext context, FeedbackDetailController controller) async {
+    final item = controller.item;
+    if (item == null) return;
+    final result = await showCommunitySheet<EditFeedbackResult>(
+      context,
+      builder: (_) => EditFeedbackSheet(
+        item: item,
+        maxLength: FeedbackDetailController.maxFeedbackLength,
+        canDelete: controller.isAdmin || item.status == null,
+      ),
+    );
+    if (result == null || !context.mounted) return;
+    final l = CommunityLocalizations.of(context);
+    try {
+      switch (result) {
+        case SaveFeedbackEdit(:final type, :final text, :final description):
+          await runWithLoading(
+            context,
+            () => controller.editFeedback(type: type, text: text, description: description),
+          );
+        case DeleteFeedbackFromEdit():
+          await runWithLoading(context, controller.deleteFeedback);
+          if (!context.mounted) return;
+          showCommunitySnackBar(context, l.feedbackDeleted);
+          CommunityNavigator.back(context);
+      }
+    } on AppError catch (e) {
+      if (!context.mounted || await showBlockedPopupFor(context, e) || !context.mounted) return;
+      showCommunitySnackBar(context, e.type == AppErrorType.notFound ? l.feedbackNotFound : errorMessage(l, e));
+      // The admin set a status meanwhile: show it, and the 🗑 goes.
+      if (e.type == AppErrorType.forbidden) controller.refreshAll();
     }
   }
 
@@ -282,6 +323,7 @@ class _Body extends StatelessWidget {
     required this.onSendReply,
     required this.onEdit,
     required this.onAdminEdit,
+    required this.onEditOwn,
   });
 
   final FeedbackDetailController controller;
@@ -290,6 +332,7 @@ class _Body extends StatelessWidget {
   final ValueChanged<FeedbackComment> onSendReply;
   final ValueChanged<FeedbackComment> onEdit;
   final VoidCallback onAdminEdit;
+  final VoidCallback onEditOwn;
 
   @override
   Widget build(BuildContext context) {
@@ -322,7 +365,15 @@ class _Body extends StatelessWidget {
 
     final query = controller.query;
     final children = <Widget>[
-      FeedbackCard(item: item, onReact: onReact, onEdit: controller.isAdmin ? onAdminEdit : null),
+      FeedbackCard(
+        item: item,
+        onReact: onReact,
+        onEdit: controller.isAdmin
+            ? onAdminEdit
+            : item.isMine
+            ? onEditOwn
+            : null,
+      ),
       CommunityListToolbar(
         sortActive: query.sort != CommentSort.newest,
         filterActive: query.hasFilter,

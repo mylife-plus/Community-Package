@@ -185,6 +185,8 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         invalidBlockDays: 'Enter 1 to 365 days.',
         blockedFeedback: _blockedFeedback,
         blockedComment: _blockedComment,
+        typeFieldLabel: 'Type',
+        feedbackKept: 'This feedback has a status now, so it is kept.',
       );
 
   static String _minutesAgo(int n) => '${n}m ago';

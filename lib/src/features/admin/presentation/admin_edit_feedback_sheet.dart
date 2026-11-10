@@ -32,6 +32,12 @@ class DeleteFeedbackEdit extends AdminEditResult {
   const DeleteFeedbackEdit();
 }
 
+/// Edit the type and the text in the Edit Feedback sheet, opened by
+/// tapping the card.
+class EditContentEdit extends AdminEditResult {
+  const EditContentEdit();
+}
+
 /// Block the author and delete the feedback; the Violation popup asks for
 /// the rule and the days next.
 class BlockAuthorEdit extends AdminEditResult {
@@ -67,7 +73,8 @@ bool isGithubUrl(String text) {
 /// "edit Feedback" for the admin (Settings-9, Settings-13): the card, then
 /// Progress, Cost and the GitHub issue link, and ✗, 🚫, a red 🗑 and ✓. The
 /// 🗑 shows for every feedback, also one with a status, and asks first. 🚫
-/// blocks the author (Violation popup, Settings-10).
+/// blocks the author (Violation popup, Settings-10). Tapping the card opens
+/// the Edit Feedback sheet for its type and text.
 class AdminEditFeedbackSheet extends StatefulWidget {
   const AdminEditFeedbackSheet({super.key, required this.item});
 
@@ -191,7 +198,7 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
                   ),
                 ),
                 const SizedBox(height: 28),
-                FeedbackCard(item: widget.item),
+                FeedbackCard(item: widget.item, onTap: () => closePopup(context, const EditContentEdit())),
                 const SizedBox(height: 8),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

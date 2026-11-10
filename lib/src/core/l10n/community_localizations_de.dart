@@ -187,6 +187,8 @@ class CommunityLocalizationsDe extends CommunityLocalizations {
         invalidBlockDays: 'Gib 1 bis 365 Tage ein.',
         blockedFeedback: _blockedFeedback,
         blockedComment: _blockedComment,
+        typeFieldLabel: 'Typ',
+        feedbackKept: 'Dieses Feedback hat jetzt einen Status und bleibt erhalten.',
       );
 
   static String _minutesAgo(int n) => 'vor $n Min.';

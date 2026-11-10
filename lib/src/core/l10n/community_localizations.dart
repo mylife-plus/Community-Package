@@ -178,6 +178,8 @@ class CommunityLocalizations {
     required this.invalidBlockDays,
     required this.blockedFeedback,
     required this.blockedComment,
+    required this.typeFieldLabel,
+    required this.feedbackKept,
   });
 
   /// Add to the host app's `localizationsDelegates`.
@@ -483,6 +485,12 @@ class CommunityLocalizations {
   final String blockedUntil;
   final String Function(int number) blockedFeedback;
   final String Function(int number) blockedComment;
+
+  /// The Edit Feedback sheet: the label inside the Type box.
+  final String typeFieldLabel;
+
+  /// The author tried to delete feedback that got a status meanwhile.
+  final String feedbackKept;
 }
 
 class _CommunityLocalizationsDelegate extends LocalizationsDelegate<CommunityLocalizations> {

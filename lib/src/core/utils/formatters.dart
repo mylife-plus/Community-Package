@@ -46,6 +46,7 @@ String errorMessage(CommunityLocalizations l, AppError error) {
     case AppErrorType.blocked:
       return l.blockedTitle;
     case AppErrorType.forbidden:
+      return error.details?['field'] == 'status' ? l.feedbackKept : l.errorGeneric;
     case AppErrorType.notFound:
       return l.errorGeneric;
   }

@@ -261,8 +261,30 @@ class FeedbackRepository {
     return fresh;
   }
 
-  /// Admin: deletes feedback [number] with its comments, and takes it out
-  /// of every list in memory and on disk. Throws [AppError].
+  /// Edits feedback [number]: the author's own, or any as the admin. An
+  /// Improvement or Idea sends [type] and [text]; a Problem sends only
+  /// [description] (blank removes it). Throws [AppError]: a blocked author
+  /// gets [AppErrorType.blocked].
+  Future<FeedbackItem> editFeedback(
+    int number, {
+    FeedbackType? type,
+    String? text,
+    String? description,
+  }) async {
+    final json = await _api.patchJson('/feedback/$number', {
+      if (type != null) 'type': type.name,
+      if (text != null) 'text': text,
+      if (description != null) 'description': description,
+    });
+    final fresh = _read(() => FeedbackItem.fromJson(json));
+    await updateItem(fresh);
+    return fresh;
+  }
+
+  /// Deletes feedback [number] with its comments, and takes it out of every
+  /// list in memory and on disk. The author can delete only while it has no
+  /// status ([AppErrorType.forbidden] with `details.field` `status`
+  /// otherwise); the admin can delete any. Throws [AppError].
   Future<void> deleteFeedback(int number) async {
     await _api.deleteJson('/feedback/$number');
     await _removeItem(number);

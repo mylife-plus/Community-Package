@@ -188,6 +188,8 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
         invalidBlockDays: 'Saisissez 1 à 365\u00A0jours.',
         blockedFeedback: _blockedFeedback,
         blockedComment: _blockedComment,
+        typeFieldLabel: 'Type',
+        feedbackKept: 'Ce feedback a maintenant un statut et est conservé.',
       );
 
   // French puts a no-break space (U+00A0) before ? ! : so the sign never

@@ -36,6 +36,10 @@ class FeedbackDetailController extends GetxController {
   /// Longest comment and reply; the backend allows the same.
   static const maxCommentLength = 100;
 
+  /// Longest feedback text and Problem description; the backend allows the
+  /// same.
+  static const maxFeedbackLength = 100;
+
   /// The key of the new comment field in [isSending]. Comment IDs start at 1.
   static const newCommentKey = 0;
 
@@ -334,8 +338,15 @@ class FeedbackDetailController extends GetxController {
     required String? githubUrl,
   }) => _feedback.setAdminFields(number, status: status, costCents: costCents, githubUrl: githubUrl);
 
-  /// Admin: deletes the feedback with its comments. Throws [AppError].
+  /// Deletes the feedback with its comments: the author while it has no
+  /// status, the admin any. Throws [AppError].
   Future<void> deleteFeedback() => _feedback.deleteFeedback(number);
+
+  /// The author or the admin: saves a new type and text, or a Problem's
+  /// description. The new copy reaches the screen through the item stream.
+  /// Throws [AppError].
+  Future<void> editFeedback({FeedbackType? type, String? text, String? description}) =>
+      _feedback.editFeedback(number, type: type, text: text, description: description);
 
   /// Admin: blocks the author of this feedback from posting in this app and
   /// deletes the feedback.
