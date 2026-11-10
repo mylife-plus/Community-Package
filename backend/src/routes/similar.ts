@@ -4,10 +4,13 @@ import { ApiError } from '../lib/errors';
 import { FEEDBACK_SELECT, type FeedbackRow, toFeedbackJson } from '../lib/feedback';
 import { similarRateLimit } from '../lib/rateLimit';
 import { findSimilar } from '../lib/similar';
-import { MAX_TEXT_LENGTH, graphemeCount, readJsonBody } from '../lib/text';
+import { graphemeCount, readJsonBody } from '../lib/text';
 
 /** Shortest text worth searching for; the app waits for this many characters. */
 export const MIN_SIMILAR_TEXT_LENGTH = 15;
+
+/** Longest text searched for. A Problem's search text has its steps too, so this stays above the post limit. */
+export const MAX_SIMILAR_TEXT_LENGTH = 2000;
 
 export const similar = new Hono<AppEnv>();
 
@@ -56,8 +59,8 @@ function readSearchText(fields: Record<string, unknown>): string {
   }
   const trimmed = text.trim();
   const length = graphemeCount(trimmed);
-  if (length < MIN_SIMILAR_TEXT_LENGTH || length > MAX_TEXT_LENGTH) {
-    throw new ApiError('bad_request', `Text must be ${MIN_SIMILAR_TEXT_LENGTH} to ${MAX_TEXT_LENGTH} characters`, 400, {
+  if (length < MIN_SIMILAR_TEXT_LENGTH || length > MAX_SIMILAR_TEXT_LENGTH) {
+    throw new ApiError('bad_request', `Text must be ${MIN_SIMILAR_TEXT_LENGTH} to ${MAX_SIMILAR_TEXT_LENGTH} characters`, 400, {
       field: 'text',
     });
   }
