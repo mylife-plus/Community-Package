@@ -103,6 +103,9 @@ class CommunityColors {
     required this.submit,
     required this.admin,
     required this.blockUser,
+    required this.unread,
+    required this.unreadCount,
+    required this.unlink,
   });
 
   static const _dark = CommunityColors._(
@@ -114,6 +117,9 @@ class CommunityColors {
     submit: Color(0xFF4BE000),
     admin: Color(0xFF30D5D5),
     blockUser: Color(0xFFFF8400),
+    unread: Color(0xFF0088FF),
+    unreadCount: Color(0xFF2C9DFF),
+    unlink: Color(0xFFFF0000),
   );
 
   static const _light = CommunityColors._(
@@ -125,6 +131,9 @@ class CommunityColors {
     submit: Color(0xFF2E8B00),
     admin: Color(0xFF00838F),
     blockUser: Color(0xFFB35C00),
+    unread: Color(0xFF0077E6),
+    unreadCount: Color(0xFF0066CC),
+    unlink: Color(0xFFD00000),
   );
 
   static CommunityColors of(BuildContext context) =>
@@ -153,6 +162,14 @@ class CommunityColors {
   /// The person icon of "block User for" in the Violation popup
   /// (Settings-10: #FF8400 on dark, a darker orange on light).
   final Color blockUser;
+
+  /// The unread dot (11×11) and the unread count on rows (specs.md:
+  /// #0088FF and #2C9DFF on dark; darker blues on light).
+  final Color unread;
+  final Color unreadCount;
+
+  /// The 🗑 of My History (Settings-17: #FF0000 on dark).
+  final Color unlink;
 
   /// Card and chip borders: Figma's #404040 on black is white at 25%.
   static Color border(BuildContext context) =>

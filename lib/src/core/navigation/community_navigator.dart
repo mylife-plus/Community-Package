@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../features/community_home/presentation/community_home_screen.dart';
 import '../../features/feedback_detail/presentation/feedback_detail_screen.dart';
 import '../../features/feedback_list/presentation/feedback_list_screen.dart';
+import '../../data/models/feedback_query.dart';
 import '../../features/new_feedback/presentation/new_feedback_screen.dart';
 import '../di/community_dependencies.dart';
 import '../l10n/community_localizations.dart';
@@ -15,6 +18,7 @@ abstract final class CommunityRoutes {
   static const home = '/community';
   static const feedbackList = '/feedback';
   static const newFeedback = '/feedback/new';
+  static const myHistory = '/feedback/mine';
 
   /// Takes the feedback's number as the route's arguments.
   static const feedbackDetail = '/feedback/detail';
@@ -28,15 +32,21 @@ class CommunityNavigator extends StatefulWidget {
   final String initialRoute;
 
   /// Opens the community flow full screen, above the host's bottom bars.
+  /// When it closes, the unread state is asked again, so the host's dots
+  /// match what the user just read.
   static Future<void> open(BuildContext context, {required String initialRoute}) {
-    return Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(builder: (_) => CommunityNavigator(initialRoute: initialRoute)),
-    );
+    return Navigator.of(context, rootNavigator: true)
+        .push(MaterialPageRoute<void>(builder: (_) => CommunityNavigator(initialRoute: initialRoute)))
+        .whenComplete(() => unawaited(CommunityDependencies.meRepository.refresh()));
   }
 
   /// All Feedback, on top of the current package screen.
   static Future<void> openFeedbackList(BuildContext context) =>
       Navigator.of(context).pushNamed(CommunityRoutes.feedbackList);
+
+  /// My History, on top of the current package screen.
+  static Future<void> openMyHistory(BuildContext context) =>
+      Navigator.of(context).pushNamed(CommunityRoutes.myHistory);
 
   /// New Feedback, on top of the current package screen.
   static Future<void> openNewFeedback(BuildContext context) =>
@@ -127,6 +137,11 @@ class _CommunityNavigatorState extends State<CommunityNavigator> {
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => const FeedbackListScreen(),
+        );
+      case CommunityRoutes.myHistory:
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => const FeedbackListScreen(scope: FeedbackScope.mine),
         );
       case CommunityRoutes.newFeedback:
         return MaterialPageRoute<void>(

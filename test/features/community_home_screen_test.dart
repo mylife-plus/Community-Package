@@ -1,4 +1,5 @@
 import 'package:community_package/src/data/repositories/identity_repository.dart';
+import 'package:community_package/src/features/community_home/presentation/community_home_controller.dart';
 import 'package:community_package/src/features/community_home/presentation/community_home_screen.dart';
 import 'package:community_package/src/features/privacy/presentation/post_gate.dart';
 import 'package:community_package/src/features/privacy/presentation/privacy_notice_sheet.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/fake_anon_id_source.dart';
+import '../helpers/fake_backend.dart';
 
 void main() {
   late FakeAnonIdSource source;
@@ -24,7 +26,10 @@ void main() {
     addTearDown(identity.dispose);
     return MaterialApp(
       theme: theme,
-      home: CommunityHomeScreen(postGate: PostGate(identity: identity)),
+      home: CommunityHomeScreen(
+        postGate: PostGate(identity: identity),
+        createController: () => CommunityHomeController(FakeBackend().me(anonId: null)),
+      ),
     );
   }
 

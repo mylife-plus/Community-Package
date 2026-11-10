@@ -189,6 +189,17 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
         blockedComment: _blockedComment,
         typeFieldLabel: 'Tipo',
         feedbackKept: 'Este feedback já tem um estado e é mantido.',
+        screenMyHistory: 'O meu histórico',
+        myHistoryTitle: 'o meu Histórico',
+        unreadUpdates: 'Novidades',
+        newComments: 'Novos comentários',
+        newStatus: 'Novo estado',
+        unlinkId: 'Desassociar o seu ID',
+        unlinked: 'O seu ID foi desassociado do seu feedback e comentários anteriores.',
+        emptyHistoryTitle: 'Ainda não publicou nada',
+        emptyHistoryBody: 'O feedback que publicar vai aparecer aqui.',
+        unreadCount: _unreadCount,
+        unlinkConfirm: _unlinkConfirm,
       );
 
   static String _minutesAgo(int n) => 'há $n min';
@@ -206,4 +217,7 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
   static String _showReplies(int n) => n == 1 ? 'Mostrar 1 resposta' : 'Mostrar $n respostas';
   static String _blockedFeedback(int number) => 'O seu feedback #$number';
   static String _blockedComment(int number) => 'O seu comentário em #$number';
+  static String _unreadCount(int n) => '$n com novidades';
+  static String _unlinkConfirm(String id) =>
+      'Isto vai desassociar a sua conta ($id) de todo o feedback e comentários anteriores. Depois de eliminado, não pode ser revertido.';
 }

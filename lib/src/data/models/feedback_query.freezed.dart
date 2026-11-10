@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$FeedbackQuery {
 
- FeedbackSort get sort;/// Empty means every type.
+/// Which feedback the list is about; the toolbar narrows it further.
+ FeedbackScope get scope; FeedbackSort get sort;/// Empty means every type.
  Set<FeedbackType> get types;/// Empty means any status, including none.
  Set<FeedbackStatus> get statuses;/// Trimmed. Empty means no search.
  String get search;
@@ -30,20 +31,20 @@ $FeedbackQueryCopyWith<FeedbackQuery> get copyWith => _$FeedbackQueryCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as FeedbackQuery;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FeedbackQuery&&(identical(other.sort, _this.sort) || other.sort == _this.sort)&&const DeepCollectionEquality().equals(other.types, _this.types)&&const DeepCollectionEquality().equals(other.statuses, _this.statuses)&&(identical(other.search, _this.search) || other.search == _this.search));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FeedbackQuery&&(identical(other.scope, _this.scope) || other.scope == _this.scope)&&(identical(other.sort, _this.sort) || other.sort == _this.sort)&&const DeepCollectionEquality().equals(other.types, _this.types)&&const DeepCollectionEquality().equals(other.statuses, _this.statuses)&&(identical(other.search, _this.search) || other.search == _this.search));
 }
 
 
 @override
 int get hashCode {
   final _this = this as FeedbackQuery;
-  return Object.hash(runtimeType,_this.sort,const DeepCollectionEquality().hash(_this.types),const DeepCollectionEquality().hash(_this.statuses),_this.search);
+  return Object.hash(runtimeType,_this.scope,_this.sort,const DeepCollectionEquality().hash(_this.types),const DeepCollectionEquality().hash(_this.statuses),_this.search);
 }
 
 @override
 String toString() {
   final _this = this as FeedbackQuery;
-  return 'FeedbackQuery(sort: ${_this.sort}, types: ${_this.types}, statuses: ${_this.statuses}, search: ${_this.search})';
+  return 'FeedbackQuery(scope: ${_this.scope}, sort: ${_this.sort}, types: ${_this.types}, statuses: ${_this.statuses}, search: ${_this.search})';
 }
 
 
@@ -54,7 +55,7 @@ abstract mixin class $FeedbackQueryCopyWith<$Res>  {
   factory $FeedbackQueryCopyWith(FeedbackQuery value, $Res Function(FeedbackQuery) _then) = _$FeedbackQueryCopyWithImpl;
 @useResult
 $Res call({
- FeedbackSort sort, Set<FeedbackType> types, Set<FeedbackStatus> statuses, String search
+ FeedbackScope scope, FeedbackSort sort, Set<FeedbackType> types, Set<FeedbackStatus> statuses, String search
 });
 
 
@@ -71,9 +72,10 @@ class _$FeedbackQueryCopyWithImpl<$Res>
 
 /// Create a copy of FeedbackQuery
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? sort = null,Object? types = null,Object? statuses = null,Object? search = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? scope = null,Object? sort = null,Object? types = null,Object? statuses = null,Object? search = null,}) {
   return _then(FeedbackQuery(
-sort: null == sort ? _self.sort : sort // ignore: cast_nullable_to_non_nullable
+scope: null == scope ? _self.scope : scope // ignore: cast_nullable_to_non_nullable
+as FeedbackScope,sort: null == sort ? _self.sort : sort // ignore: cast_nullable_to_non_nullable
 as FeedbackSort,types: null == types ? _self.types : types // ignore: cast_nullable_to_non_nullable
 as Set<FeedbackType>,statuses: null == statuses ? _self.statuses : statuses // ignore: cast_nullable_to_non_nullable
 as Set<FeedbackStatus>,search: null == search ? _self.search : search // ignore: cast_nullable_to_non_nullable
@@ -162,10 +164,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( FeedbackSort sort,  Set<FeedbackType> types,  Set<FeedbackStatus> statuses,  String search)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( FeedbackScope scope,  FeedbackSort sort,  Set<FeedbackType> types,  Set<FeedbackStatus> statuses,  String search)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _FeedbackQuery() when $default != null:
-return $default(_that.sort,_that.types,_that.statuses,_that.search);case _:
+return $default(_that.scope,_that.sort,_that.types,_that.statuses,_that.search);case _:
   return orElse();
 
 }
@@ -183,10 +185,10 @@ return $default(_that.sort,_that.types,_that.statuses,_that.search);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( FeedbackSort sort,  Set<FeedbackType> types,  Set<FeedbackStatus> statuses,  String search)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( FeedbackScope scope,  FeedbackSort sort,  Set<FeedbackType> types,  Set<FeedbackStatus> statuses,  String search)  $default,) {final _that = this;
 switch (_that) {
 case _FeedbackQuery():
-return $default(_that.sort,_that.types,_that.statuses,_that.search);case _:
+return $default(_that.scope,_that.sort,_that.types,_that.statuses,_that.search);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -203,10 +205,10 @@ return $default(_that.sort,_that.types,_that.statuses,_that.search);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( FeedbackSort sort,  Set<FeedbackType> types,  Set<FeedbackStatus> statuses,  String search)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( FeedbackScope scope,  FeedbackSort sort,  Set<FeedbackType> types,  Set<FeedbackStatus> statuses,  String search)?  $default,) {final _that = this;
 switch (_that) {
 case _FeedbackQuery() when $default != null:
-return $default(_that.sort,_that.types,_that.statuses,_that.search);case _:
+return $default(_that.scope,_that.sort,_that.types,_that.statuses,_that.search);case _:
   return null;
 
 }
@@ -218,9 +220,11 @@ return $default(_that.sort,_that.types,_that.statuses,_that.search);case _:
 
 
 class _FeedbackQuery extends FeedbackQuery {
-  const _FeedbackQuery({this.sort = FeedbackSort.newest,  Set<FeedbackType> types = const <FeedbackType>{},  Set<FeedbackStatus> statuses = const <FeedbackStatus>{}, this.search = ''}): _types = types,_statuses = statuses,super._();
+  const _FeedbackQuery({this.scope = FeedbackScope.all, this.sort = FeedbackSort.newest,  Set<FeedbackType> types = const <FeedbackType>{},  Set<FeedbackStatus> statuses = const <FeedbackStatus>{}, this.search = ''}): _types = types,_statuses = statuses,super._();
   
 
+/// Which feedback the list is about; the toolbar narrows it further.
+@override@JsonKey() final  FeedbackScope scope;
 @override@JsonKey() final  FeedbackSort sort;
 /// Empty means every type.
  final  Set<FeedbackType> _types;
@@ -253,18 +257,18 @@ _$FeedbackQueryCopyWith<_FeedbackQuery> get copyWith => __$FeedbackQueryCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FeedbackQuery&&(identical(other.sort, sort) || other.sort == sort)&&const DeepCollectionEquality().equals(other.types, _types)&&const DeepCollectionEquality().equals(other.statuses, _statuses)&&(identical(other.search, search) || other.search == search));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FeedbackQuery&&(identical(other.scope, scope) || other.scope == scope)&&(identical(other.sort, sort) || other.sort == sort)&&const DeepCollectionEquality().equals(other.types, _types)&&const DeepCollectionEquality().equals(other.statuses, _statuses)&&(identical(other.search, search) || other.search == search));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,sort,const DeepCollectionEquality().hash(_types),const DeepCollectionEquality().hash(_statuses),search);
+    return Object.hash(runtimeType,scope,sort,const DeepCollectionEquality().hash(_types),const DeepCollectionEquality().hash(_statuses),search);
 }
 
 @override
 String toString() {
-    return 'FeedbackQuery(sort: $sort, types: $types, statuses: $statuses, search: $search)';
+    return 'FeedbackQuery(scope: $scope, sort: $sort, types: $types, statuses: $statuses, search: $search)';
 }
 
 
@@ -275,7 +279,7 @@ abstract mixin class _$FeedbackQueryCopyWith<$Res> implements $FeedbackQueryCopy
   factory _$FeedbackQueryCopyWith(_FeedbackQuery value, $Res Function(_FeedbackQuery) _then) = __$FeedbackQueryCopyWithImpl;
 @override @useResult
 $Res call({
- FeedbackSort sort, Set<FeedbackType> types, Set<FeedbackStatus> statuses, String search
+ FeedbackScope scope, FeedbackSort sort, Set<FeedbackType> types, Set<FeedbackStatus> statuses, String search
 });
 
 
@@ -292,9 +296,10 @@ class __$FeedbackQueryCopyWithImpl<$Res>
 
 /// Create a copy of FeedbackQuery
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? sort = null,Object? types = null,Object? statuses = null,Object? search = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? scope = null,Object? sort = null,Object? types = null,Object? statuses = null,Object? search = null,}) {
   return _then(_FeedbackQuery(
-sort: null == sort ? _self.sort : sort // ignore: cast_nullable_to_non_nullable
+scope: null == scope ? _self.scope : scope // ignore: cast_nullable_to_non_nullable
+as FeedbackScope,sort: null == sort ? _self.sort : sort // ignore: cast_nullable_to_non_nullable
 as FeedbackSort,types: null == types ? _self._types : types // ignore: cast_nullable_to_non_nullable
 as Set<FeedbackType>,statuses: null == statuses ? _self._statuses : statuses // ignore: cast_nullable_to_non_nullable
 as Set<FeedbackStatus>,search: null == search ? _self.search : search // ignore: cast_nullable_to_non_nullable

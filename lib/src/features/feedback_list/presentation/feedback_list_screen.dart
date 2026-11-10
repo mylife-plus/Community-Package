@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/di/community_dependencies.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/l10n/community_localizations.dart';
 import '../../../core/navigation/community_navigator.dart';
 import '../../../core/state/loading_state.dart';
+import '../../../core/theme/community_icons.dart';
 import '../../../core/theme/community_tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/community_app_bar.dart';
@@ -16,15 +18,20 @@ import '../../../core/widgets/feedback_card.dart';
 import '../../../core/widgets/feedback_card_skeleton.dart';
 import '../../../core/widgets/community_list_toolbar.dart';
 import '../../../core/widgets/feedback_query_menus.dart';
+import '../../../core/widgets/unread_dot.dart';
 import '../../../data/models/feedback_item.dart';
 import '../../../data/models/feedback_query.dart';
 import '../../privacy/presentation/post_gate.dart';
 import 'feedback_list_controller.dart';
 
 /// All Feedback: every post of the host app, newest first, with sort,
-/// filter, search and hearts.
+/// filter, search and hearts. With [FeedbackScope.mine] it is My History
+/// (Settings-16, -17): the user's own posts, with unread dots and the 🗑
+/// that unlinks their ID.
 class FeedbackListScreen extends StatelessWidget {
-  const FeedbackListScreen({super.key, this.createController, this.postGate});
+  const FeedbackListScreen({super.key, this.scope = FeedbackScope.all, this.createController, this.postGate});
+
+  final FeedbackScope scope;
 
   /// For tests. Defaults to a controller on the registered repository.
   final FeedbackListController Function()? createController;
@@ -41,13 +48,19 @@ class FeedbackListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    return Scaffold(
-      appBar: CommunityAppBar(emoji: '✍️', title: l.feedbackTitle),
-      body: ControllerScope<FeedbackListController>(
-        create:
-            createController ??
-            () => FeedbackListController(CommunityDependencies.feedbackRepository),
-        builder: (controller) => Column(
+    return ControllerScope<FeedbackListController>(
+      create:
+          createController ??
+          () => FeedbackListController(
+            CommunityDependencies.feedbackRepository,
+            scope: scope,
+            me: CommunityDependencies.meRepository,
+            identity: CommunityDependencies.identityRepository,
+            comments: CommunityDependencies.commentRepository,
+          ),
+      builder: (controller) => Scaffold(
+        appBar: _appBar(context, controller),
+        body: Column(
           children: [
             CommunityOfflineBanner(
               visible: controller.showOfflineBar,
@@ -79,7 +92,8 @@ class FeedbackListScreen extends StatelessWidget {
               onCloseSearch: controller.closeSearch,
               onSearchChanged: controller.onSearchChanged,
               onSearchSubmitted: controller.searchNow,
-              onAdd: () => CommunityNavigator.openNewFeedback(context),
+              // My History has no + (Settings-16).
+              onAdd: scope == FeedbackScope.mine ? null : () => CommunityNavigator.openNewFeedback(context),
               addTooltip: l.newFeedbackTitle,
             ),
             Expanded(
@@ -89,6 +103,60 @@ class FeedbackListScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Settings-15: All Feedback has the My History icon on the right, with a
+  /// dot while some own feedback has news. Settings-16/17: My History has a
+  /// person icon in the title and the red 🗑 on the right.
+  PreferredSizeWidget _appBar(BuildContext context, FeedbackListController controller) {
+    final l = CommunityLocalizations.of(context);
+    if (controller.scope == FeedbackScope.mine) {
+      return CommunityAppBar(
+        titleIcon: CommunityIcons.person,
+        title: l.myHistoryTitle,
+        actions: [
+          if (controller.canUnlink) ...[
+            IconButton(
+              tooltip: l.unlinkId,
+              onPressed: () => _unlink(context, controller),
+              icon: _HeaderIcon(CommunityIcons.trash, color: CommunityColors.of(context).unlink),
+            ),
+            const SizedBox(width: _trashEndGap),
+          ],
+        ],
+      );
+    }
+    return CommunityAppBar(
+      emoji: '✍️',
+      title: l.feedbackTitle,
+      actions: [
+        IconButton(
+          tooltip: controller.hasUnread ? '${l.screenMyHistory}, ${l.unreadUpdates}' : l.screenMyHistory,
+          onPressed: () => CommunityNavigator.openMyHistory(context),
+          icon: UnreadBadge(visible: controller.hasUnread, child: const _HeaderIcon(CommunityIcons.person)),
+        ),
+      ],
+    );
+  }
+
+  /// Settings-17: the 🗑 sits 6 further in than the My History icon.
+  static const _trashEndGap = 6.0;
+
+  /// The Unlink popup (requirements doc text, with the user's ID).
+  Future<void> _unlink(BuildContext context, FeedbackListController controller) async {
+    final l = CommunityLocalizations.of(context);
+    final id = controller.anonId;
+    if (id == null) return;
+    final confirmed = await showCommunityConfirm(
+      context,
+      title: l.unlinkConfirm(id),
+      confirmLabel: l.delete,
+      cancelLabel: l.cancel,
+    );
+    if (!confirmed || !context.mounted) return;
+    final error = await runWithLoading(context, controller.unlink);
+    if (!context.mounted) return;
+    showCommunitySnackBar(context, error == null ? l.unlinked : errorMessage(l, error));
   }
 
   /// The offline bar's button: reloads the list, like pull-to-refresh.
@@ -171,6 +239,12 @@ class _Body extends StatelessWidget {
                         body: l.noMatchesBody,
                         actionLabel: l.clearSearchAndFilter,
                         onAction: controller.clearSearchAndFilter,
+                      )
+                    : controller.scope == FeedbackScope.mine
+                    ? CommunityMessage(
+                        emoji: '✍️',
+                        title: l.emptyHistoryTitle,
+                        body: l.emptyHistoryBody,
                       )
                     : CommunityMessage(
                         emoji: '✍️',
@@ -268,6 +342,33 @@ class _LoadMoreError extends StatelessWidget {
           ),
           TextButton(onPressed: controller.loadMore, child: Text(l.retry)),
         ],
+      ),
+    );
+  }
+}
+
+/// A 24 px header icon box with a line icon drawn at its Figma size
+/// (19×22), in the app bar's text colour unless [color] is given.
+class _HeaderIcon extends StatelessWidget {
+  const _HeaderIcon(this.asset, {this.color});
+
+  final String asset;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = this.color ?? theme.appBarTheme.foregroundColor ?? theme.colorScheme.onSurface;
+    return SizedBox.square(
+      dimension: CommunityTokens.iconSize,
+      child: Center(
+        child: SvgPicture.asset(
+          asset,
+          package: CommunityIcons.package,
+          width: 19,
+          height: 22,
+          colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+        ),
       ),
     );
   }

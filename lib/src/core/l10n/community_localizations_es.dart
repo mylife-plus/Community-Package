@@ -189,6 +189,17 @@ class CommunityLocalizationsEs extends CommunityLocalizations {
         blockedComment: _blockedComment,
         typeFieldLabel: 'Tipo',
         feedbackKept: 'Esta sugerencia ya tiene un estado y se conserva.',
+        screenMyHistory: 'Mi historial',
+        myHistoryTitle: 'mi Historial',
+        unreadUpdates: 'Novedades',
+        newComments: 'Comentarios nuevos',
+        newStatus: 'Estado nuevo',
+        unlinkId: 'Desvincular tu ID',
+        unlinked: 'Tu ID ya no está vinculado a tus sugerencias y comentarios anteriores.',
+        emptyHistoryTitle: 'Aún no has publicado nada',
+        emptyHistoryBody: 'Aquí aparecerán las sugerencias que publiques.',
+        unreadCount: _unreadCount,
+        unlinkConfirm: _unlinkConfirm,
       );
 
   static String _minutesAgo(int n) => 'hace $n min';
@@ -206,4 +217,7 @@ class CommunityLocalizationsEs extends CommunityLocalizations {
   static String _showReplies(int n) => n == 1 ? 'Mostrar 1 respuesta' : 'Mostrar $n respuestas';
   static String _blockedFeedback(int number) => 'Tu sugerencia #$number';
   static String _blockedComment(int number) => 'Tu comentario en #$number';
+  static String _unreadCount(int n) => '$n con novedades';
+  static String _unlinkConfirm(String id) =>
+      'Esto desvinculará tu cuenta ($id) de todas tus sugerencias y comentarios anteriores. Una vez eliminado, no se puede deshacer.';
 }

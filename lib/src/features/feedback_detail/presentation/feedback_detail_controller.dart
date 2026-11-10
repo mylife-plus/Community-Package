@@ -404,6 +404,9 @@ class FeedbackDetailController extends GetxController {
 
   void _onItem(FeedbackItem fresh) {
     if (_closed || fresh.number != number) return;
+    // The author opened it: its news is read. The copy that comes back has
+    // no dots, so this runs once per news.
+    if (fresh.isMine && fresh.unread) unawaited(_feedback.markSeen(number));
     item = fresh;
     itemError = null;
     itemState = LoadingState.success;

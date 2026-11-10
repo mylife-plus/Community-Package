@@ -189,6 +189,17 @@ class CommunityLocalizationsDe extends CommunityLocalizations {
         blockedComment: _blockedComment,
         typeFieldLabel: 'Typ',
         feedbackKept: 'Dieses Feedback hat jetzt einen Status und bleibt erhalten.',
+        screenMyHistory: 'Mein Verlauf',
+        myHistoryTitle: 'mein Verlauf',
+        unreadUpdates: 'Neuigkeiten',
+        newComments: 'Neue Kommentare',
+        newStatus: 'Neuer Status',
+        unlinkId: 'Deine ID trennen',
+        unlinked: 'Deine ID ist von deinem bisherigen Feedback und deinen Kommentaren getrennt.',
+        emptyHistoryTitle: 'Noch nichts gepostet',
+        emptyHistoryBody: 'Feedback, das du postest, erscheint hier.',
+        unreadCount: _unreadCount,
+        unlinkConfirm: _unlinkConfirm,
       );
 
   static String _minutesAgo(int n) => 'vor $n Min.';
@@ -206,4 +217,7 @@ class CommunityLocalizationsDe extends CommunityLocalizations {
   static String _showReplies(int n) => n == 1 ? '1 Antwort anzeigen' : '$n Antworten anzeigen';
   static String _blockedFeedback(int number) => 'Dein Feedback #$number';
   static String _blockedComment(int number) => 'Dein Kommentar zu #$number';
+  static String _unreadCount(int n) => '$n mit Neuigkeiten';
+  static String _unlinkConfirm(String id) =>
+      'Dadurch wird dein Konto ($id) von allem bisherigen Feedback und allen Kommentaren getrennt. Einmal gelöscht, lässt sich das nicht rückgängig machen.';
 }

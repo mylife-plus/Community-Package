@@ -6,6 +6,7 @@ import '../navigation/community_screens.dart';
 import '../theme/community_tokens.dart';
 import '../utils/formatters.dart';
 import 'emoji_text.dart';
+import 'unread_dot.dart';
 
 /// Type emoji used on cards and in the topic picker.
 String feedbackTypeEmoji(FeedbackType type) {
@@ -30,6 +31,13 @@ class FeedbackCard extends StatelessWidget {
 
   /// Not in Figma: the most of the bottom row the cost may take.
   static const _costMaxShare = 0.35;
+
+  /// Settings-17: the new-status dot ends 7.5 before 💰.
+  static const _statusDotGap = 7.5;
+
+  /// Between the age and the unread dot at the card's top right. Figma's
+  /// unread card has no age there (Settings-17), so the dot follows it.
+  static const _unreadDotGap = 6.0;
 
   final FeedbackItem item;
 
@@ -100,6 +108,11 @@ class FeedbackCard extends StatelessWidget {
                       color: muted,
                     ),
                   ),
+                  // Own feedback with news (My History, Settings-17).
+                  if (item.unread) ...[
+                    const SizedBox(width: _unreadDotGap),
+                    UnreadDot(semanticsLabel: l.unreadUpdates),
+                  ],
                   if (onEdit != null)
                     IconButton(
                       tooltip: l.editFeedback,
@@ -121,9 +134,21 @@ class FeedbackCard extends StatelessWidget {
                   children: [
                     // Takes the free space, so the counts stay on the right.
                     Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: item.status == null ? null : _Status(status: item.status!),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: item.status == null ? null : _Status(status: item.status!),
+                            ),
+                          ),
+                          // A new status: the dot sits just before 💰, as in
+                          // Settings-17.
+                          if (item.unreadStatus && item.status != null) ...[
+                            UnreadDot(semanticsLabel: l.newStatus),
+                            const SizedBox(width: _statusDotGap),
+                          ],
+                        ],
                       ),
                     ),
                     // The cost keeps its size up to a share of the row; on
@@ -153,7 +178,10 @@ class FeedbackCard extends StatelessWidget {
                     _Count(
                       emoji: '💬',
                       count: item.commentCount,
-                      semanticsLabel: l.commentCount(item.commentCount),
+                      semanticsLabel: item.unreadComments
+                          ? '${l.commentCount(item.commentCount)}, ${l.newComments}'
+                          : l.commentCount(item.commentCount),
+                      unread: item.unreadComments,
                     ),
                     _ReactionButton(item: item, onTap: onReact),
                   ],
@@ -271,6 +299,17 @@ class _Status extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = feedbackStatusLabel(CommunityLocalizations.of(context), status);
     final color = CommunityColors.of(context).status(status);
+    // On a narrow card with a long cost, many comments and the new-status
+    // dot, not even 💪 fits: the status gives way instead of overflowing.
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth < _minWidth ? const SizedBox.shrink() : _row(context, label, color),
+    );
+  }
+
+  /// 💪 (16) and the gap before the label.
+  static const _minWidth = 24.0;
+
+  Widget _row(BuildContext context, String label, Color color) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -295,11 +334,14 @@ class _Status extends StatelessWidget {
 }
 
 class _Count extends StatelessWidget {
-  const _Count({required this.emoji, required this.count, required this.semanticsLabel});
+  const _Count({required this.emoji, required this.count, required this.semanticsLabel, this.unread = false});
 
   final String emoji;
   final int count;
   final String semanticsLabel;
+
+  /// A dot on the emoji's top-right corner (Settings-17).
+  final bool unread;
 
   @override
   Widget build(BuildContext context) {
@@ -310,7 +352,7 @@ class _Count extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          EmojiText(emoji, size: 20),
+          UnreadBadge(visible: unread, child: EmojiText(emoji, size: 20)),
           const SizedBox(width: 4),
           Text(
             '$count',

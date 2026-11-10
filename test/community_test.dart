@@ -21,6 +21,14 @@ void main() {
     expect(() => CommunityPackage.config, throwsStateError);
   });
 
+  test('the unread state reads false and 0 before init, and stays the same object after', () async {
+    final hasUnread = CommunityPackage.hasUnread;
+    expect(hasUnread.value, isFalse);
+    expect(CommunityPackage.unreadCount.value, 0);
+    await CommunityPackage.init(const CommunityConfig(backendUrl: 'https://example.com', appId: 'inventory'));
+    expect(identical(CommunityPackage.hasUnread, hasUnread), isTrue);
+  });
+
   test('init stores the config', () async {
     await CommunityPackage.init(
       const CommunityConfig(

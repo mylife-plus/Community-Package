@@ -35,11 +35,23 @@ class CommunityLinkRow extends StatelessWidget {
     required this.emoji,
     required this.label,
     required this.onTap,
+    this.count = 0,
+    this.countLabel,
   });
 
   final String emoji;
   final String label;
   final VoidCallback onTap;
+
+  /// A blue count before the arrow, such as feedback with news (Hashtag
+  /// Groups: "2" in #2C9DFF, Medium 16). Hidden at 0.
+  final int count;
+
+  /// Read out for [count].
+  final String? countLabel;
+
+  /// Not measured exactly: the count's gap to the arrow's 24 px box.
+  static const _countGap = 6.0;
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +81,21 @@ class CommunityLinkRow extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (count > 0) ...[
+                  Semantics(
+                    label: countLabel,
+                    excludeSemantics: countLabel != null,
+                    child: Text(
+                      '$count',
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        color: CommunityColors.of(context).unreadCount,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: _countGap),
+                ],
                 SvgPicture.asset(
                   CommunityIcons.arrowRight,
                   package: CommunityIcons.package,

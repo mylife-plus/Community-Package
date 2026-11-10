@@ -31,6 +31,9 @@ _FeedbackItem _$FeedbackItemFromJson(Map<String, dynamic> json) =>
       reacted: json['reacted'] as bool? ?? false,
       isMine: json['isMine'] as bool? ?? false,
       isAdmin: json['isAdmin'] as bool? ?? false,
+      unread: json['unread'] as bool? ?? false,
+      unreadComments: json['unreadComments'] as bool? ?? false,
+      unreadStatus: json['unreadStatus'] as bool? ?? false,
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: DateTime.parse(json['updatedAt'] as String),
     );
@@ -55,6 +58,9 @@ Map<String, dynamic> _$FeedbackItemToJson(_FeedbackItem instance) =>
       'reacted': instance.reacted,
       'isMine': instance.isMine,
       'isAdmin': instance.isAdmin,
+      'unread': instance.unread,
+      'unreadComments': instance.unreadComments,
+      'unreadStatus': instance.unreadStatus,
       'createdAt': instance.createdAt.toIso8601String(),
       'updatedAt': instance.updatedAt.toIso8601String(),
     };

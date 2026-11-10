@@ -39,6 +39,7 @@ void main() {
       'Community > All Feedback',
       'Community > Feedback Detail',
       'Community > New Feedback',
+      'Community > My History',
     ]);
   });
 

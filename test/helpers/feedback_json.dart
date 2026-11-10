@@ -10,6 +10,8 @@ Map<String, dynamic> feedbackJson(
   String? githubUrl,
   bool isMine = false,
   bool isAdmin = false,
+  bool unreadComments = false,
+  bool unreadStatus = false,
 }) => {
   'number': number,
   'type': type,
@@ -29,6 +31,9 @@ Map<String, dynamic> feedbackJson(
   'reacted': reacted,
   'isMine': isMine,
   'isAdmin': isAdmin,
+  'unread': unreadComments || unreadStatus,
+  'unreadComments': unreadComments,
+  'unreadStatus': unreadStatus,
   'createdAt': '2026-11-0${number % 9 + 1}T10:00:00.000Z',
   'updatedAt': '2026-11-0${number % 9 + 1}T10:00:00.000Z',
 };

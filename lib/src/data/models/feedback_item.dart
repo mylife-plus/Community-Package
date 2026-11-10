@@ -50,6 +50,13 @@ abstract class FeedbackItem with _$FeedbackItem {
 
     /// Posted while signed in as the admin. The admin can't block it.
     @Default(false) bool isAdmin,
+
+    /// The current user's own feedback has news since they last opened it:
+    /// comments from someone else ([unreadComments]) or a new status
+    /// ([unreadStatus]). Always false on anyone else's.
+    @Default(false) bool unread,
+    @Default(false) bool unreadComments,
+    @Default(false) bool unreadStatus,
     required DateTime createdAt,
     required DateTime updatedAt,
   }) = _FeedbackItem;

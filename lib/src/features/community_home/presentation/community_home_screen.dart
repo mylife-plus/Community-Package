@@ -6,15 +6,20 @@ import '../../../core/navigation/community_navigator.dart';
 import '../../../core/theme/community_tokens.dart';
 import '../../../core/widgets/community_app_bar.dart';
 import '../../../core/widgets/community_link_row.dart';
+import '../../../core/widgets/controller_scope.dart';
 import '../../../core/widgets/emoji_text.dart';
 import '../../admin/presentation/admin_gate.dart';
 import '../../privacy/presentation/post_gate.dart';
+import 'community_home_controller.dart';
 
 /// The Community App screen: intro text, links to the community screens and
 /// the privacy notice. Links to screens that don't exist yet are left out.
 /// A long-press on the title opens the admin login.
 class CommunityHomeScreen extends StatelessWidget {
-  const CommunityHomeScreen({super.key, this.postGate, this.adminGate});
+  const CommunityHomeScreen({super.key, this.postGate, this.adminGate, this.createController});
+
+  /// For tests. Defaults to a controller on the registered repository.
+  final CommunityHomeController Function()? createController;
 
   /// For tests. Defaults to a gate on the registered identity repository.
   final PostGate? postGate;
@@ -70,14 +75,20 @@ class CommunityHomeScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 21),
-                  CommunityLinkGroup(
-                    rows: [
-                      CommunityLinkRow(
-                        emoji: '✍️',
-                        label: l.allFeedback,
-                        onTap: () => CommunityNavigator.openFeedbackList(context),
-                      ),
-                    ],
+                  ControllerScope<CommunityHomeController>(
+                    create:
+                        createController ?? () => CommunityHomeController(CommunityDependencies.meRepository),
+                    builder: (controller) => CommunityLinkGroup(
+                      rows: [
+                        CommunityLinkRow(
+                          emoji: '✍️',
+                          label: l.allFeedback,
+                          count: controller.unreadCount,
+                          countLabel: l.unreadCount(controller.unreadCount),
+                          onTap: () => CommunityNavigator.openFeedbackList(context),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

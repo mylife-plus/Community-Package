@@ -11,7 +11,8 @@ import 'emoji_text.dart';
 class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
   const CommunityAppBar({
     super.key,
-    required this.emoji,
+    this.emoji,
+    this.titleIcon,
     required this.title,
     this.actions,
     this.onBack,
@@ -19,7 +20,10 @@ class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.onTitleLongPress,
   });
 
-  final String emoji;
+  /// Before the title: an emoji, or [titleIcon] for screens whose Figma
+  /// title has a line icon (My History).
+  final String? emoji;
+  final String? titleIcon;
   final String title;
 
   /// For example a status colour. Defaults to the app bar's text colour.
@@ -31,6 +35,10 @@ class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   /// A hidden action on the title, such as the admin login.
   final VoidCallback? onTitleLongPress;
+
+  /// Settings-16: the person icon is 19×21, 18 before "my History".
+  static const _titleIconSize = Size(19, 21);
+  static const _titleIconGap = 18.0;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -57,8 +65,20 @@ class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            EmojiText(emoji, size: 27),
-            const SizedBox(width: 8),
+            if (emoji case final emoji?) ...[
+              EmojiText(emoji, size: 27),
+              const SizedBox(width: 8),
+            ],
+            if (titleIcon case final icon?) ...[
+              SvgPicture.asset(
+                icon,
+                package: CommunityIcons.package,
+                width: _titleIconSize.width,
+                height: _titleIconSize.height,
+                colorFilter: ColorFilter.mode(titleColor ?? color, BlendMode.srcIn),
+              ),
+              const SizedBox(width: _titleIconGap),
+            ],
             Flexible(
               child: Text(
                 title,

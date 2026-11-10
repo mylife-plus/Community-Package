@@ -198,7 +198,9 @@ void main() {
     expect(find.text('Thanks! Posted as #6'), findsOneWidget);
     final cards = tester.widgetList<Text>(find.textContaining('Feedback ')).map((t) => t.data);
     expect(cards.first, 'Feedback 6');
-    expect(backend.requests.map((r) => r.method), ['GET', 'POST']);
+    // The unread dots are asked for apart from the list.
+    final listAndPost = backend.requests.where((r) => r.url.path != '/v1/me/unread');
+    expect(listAndPost.map((r) => r.method), ['GET', 'POST']);
   });
 
   testWidgets('a blocking loading dialog shows while the post is sent', (tester) async {

@@ -180,6 +180,17 @@ class CommunityLocalizations {
     required this.blockedComment,
     required this.typeFieldLabel,
     required this.feedbackKept,
+    required this.screenMyHistory,
+    required this.myHistoryTitle,
+    required this.unreadUpdates,
+    required this.newComments,
+    required this.newStatus,
+    required this.unreadCount,
+    required this.unlinkId,
+    required this.unlinkConfirm,
+    required this.unlinked,
+    required this.emptyHistoryTitle,
+    required this.emptyHistoryBody,
   });
 
   /// Add to the host app's `localizationsDelegates`.
@@ -491,6 +502,28 @@ class CommunityLocalizations {
 
   /// The author tried to delete feedback that got a status meanwhile.
   final String feedbackKept;
+
+  /// My History: the picker entry and the header button's tooltip, and
+  /// the screen title (Settings-16).
+  final String screenMyHistory;
+  final String myHistoryTitle;
+
+  /// Read out for the blue dots: on a card or the My History icon, on 💬,
+  /// and after the status.
+  final String unreadUpdates;
+  final String newComments;
+  final String newStatus;
+
+  /// Read out for the blue count on the "all Feedback" row.
+  final String Function(int count) unreadCount;
+
+  /// The 🗑 in My History and the Unlink popup (requirements doc text,
+  /// with the user's ID).
+  final String unlinkId;
+  final String Function(String id) unlinkConfirm;
+  final String unlinked;
+  final String emptyHistoryTitle;
+  final String emptyHistoryBody;
 }
 
 class _CommunityLocalizationsDelegate extends LocalizationsDelegate<CommunityLocalizations> {

@@ -187,6 +187,17 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         blockedComment: _blockedComment,
         typeFieldLabel: 'Type',
         feedbackKept: 'This feedback has a status now, so it is kept.',
+        screenMyHistory: 'My History',
+        myHistoryTitle: 'my History',
+        unreadUpdates: 'New updates',
+        newComments: 'New comments',
+        newStatus: 'New status',
+        unlinkId: 'Unlink your ID',
+        unlinked: 'Your ID is unlinked from your past feedback and comments.',
+        emptyHistoryTitle: 'Nothing posted yet',
+        emptyHistoryBody: 'Feedback you post shows here.',
+        unreadCount: _unreadCount,
+        unlinkConfirm: _unlinkConfirm,
       );
 
   static String _minutesAgo(int n) => '${n}m ago';
@@ -204,4 +215,7 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
   static String _showReplies(int n) => n == 1 ? 'Show 1 reply' : 'Show $n replies';
   static String _blockedFeedback(int number) => 'Your feedback #$number';
   static String _blockedComment(int number) => 'Your comment on #$number';
+  static String _unreadCount(int n) => n == 1 ? '1 with updates' : '$n with updates';
+  static String _unlinkConfirm(String id) =>
+      'This will unlink your account ($id) from all past feedback and comments. Once deleted, this cannot be reversed.';
 }

@@ -7,12 +7,19 @@ part 'feedback_query.freezed.dart';
 /// The orders a feedback list can be sorted in.
 enum FeedbackSort { newest, oldest, reactions, comments }
 
+/// Which feedback a list is about: everything (All Feedback), the user's
+/// own (My History), or feedback with a status (Follow the Progress).
+enum FeedbackScope { all, mine, progress }
+
 /// What a feedback list shows: its sort, filters and search text.
 @freezed
 abstract class FeedbackQuery with _$FeedbackQuery {
   const FeedbackQuery._();
 
   const factory FeedbackQuery({
+    /// Which feedback the list is about; the toolbar narrows it further.
+    @Default(FeedbackScope.all) FeedbackScope scope,
+
     @Default(FeedbackSort.newest) FeedbackSort sort,
 
     /// Empty means every type.
@@ -25,14 +32,21 @@ abstract class FeedbackQuery with _$FeedbackQuery {
     @Default('') String search,
   }) = _FeedbackQuery;
 
-  /// Newest first, no filter, no search: the list as it opens.
+  /// All Feedback, newest first, no filter, no search: the list as it
+  /// opens, the only one kept on disk.
   bool get isDefault => this == const FeedbackQuery();
+
+  /// Newest first, no filter, no search, in this [scope]: the list as its
+  /// screen opens.
+  bool get isScopeDefault => this == FeedbackQuery(scope: scope);
 
   bool get hasFilter => types.isNotEmpty || statuses.isNotEmpty;
 
   /// The list request's query parameters. Values in a fixed order, so the
   /// same query always makes the same request.
   Map<String, String?> toQueryParameters() => {
+    if (scope == FeedbackScope.mine) 'mine': '1',
+    if (scope == FeedbackScope.progress) 'progress': '1',
     if (sort != FeedbackSort.newest) 'sort': sort.name,
     if (types.isNotEmpty)
       'type': FeedbackType.values.where(types.contains).map((t) => t.name).join(','),

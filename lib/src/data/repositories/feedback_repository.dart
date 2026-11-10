@@ -12,6 +12,7 @@ import '../models/block_info.dart';
 import '../models/feedback_item.dart';
 import '../models/feedback_query.dart';
 import '../models/timeline_event.dart';
+import 'me_repository.dart';
 
 /// Feedback of the host app. Owns the list stream and the item stream.
 ///
@@ -24,7 +25,7 @@ import '../models/timeline_event.dart';
 /// first, then the network, and every change to it is pushed to
 /// [itemStream].
 class FeedbackRepository {
-  FeedbackRepository(this._api, this._cache);
+  FeedbackRepository(this._api, this._cache, {MeRepository? me}) : _me = me;
 
   /// Not tuned yet. Every cache hit revalidates in the background anyway;
   /// this only limits how old the list may be when it is shown at startup.
@@ -38,6 +39,9 @@ class FeedbackRepository {
 
   final ApiClient _api;
   final PrefsCache _cache;
+
+  /// Told when the user opens their own feedback, so its dot goes.
+  final MeRepository? _me;
   final _listController = StreamController<FeedbackList>.broadcast();
   final _createdController = StreamController<FeedbackItem>.broadcast();
   final _itemController = StreamController<FeedbackItem>.broadcast();
@@ -313,6 +317,25 @@ class FeedbackRepository {
       ].where((event) => event.kind != null).toList(),
       what: 'timeline',
     );
+  }
+
+  /// The user opened their own feedback [number]: its dots go at once, in
+  /// every list, the detail copy and the unread count, and the server is
+  /// told. Never throws: if the server missed it, the dot comes back on the
+  /// next refresh.
+  Future<void> markSeen(int number) async {
+    await _me?.markRead(number);
+    await _replaceItem(
+      number,
+      (item) => item.copyWith(unread: false, unreadComments: false, unreadStatus: false),
+      persist: true,
+    );
+    try {
+      await _api.postJson('/feedback/$number/seen', const {});
+    } on AppError catch (e) {
+      debugPrint('community: could not mark #$number as seen: $e');
+      unawaited(_me?.refresh());
+    }
   }
 
   /// Drops every cached list, for example when the app ID changes.

@@ -16,11 +16,16 @@ abstract final class CommunityIcons {
   static const github = 'assets/icons/github.svg';
 
   /// The Violation popup's field icons (Settings-10): an octagon with "!"
-  /// and a person, 1.5 px line icons drawn from the export.
+  /// and a person, 1.5 px line icons drawn from the export. The person is
+  /// also My History's icon (Settings-15, -16).
   static const person = 'assets/icons/person.svg';
   static const search = 'assets/icons/search.svg';
   static const sort = 'assets/icons/sort.svg';
   static const violation = 'assets/icons/violation.svg';
 
-  static const all = [add, arrowLeft, arrowRight, filter, github, person, search, sort, violation];
+  /// The 🗑 that opens the Unlink popup in My History (Settings-17), a
+  /// 1.5 px line icon drawn from the export.
+  static const trash = 'assets/icons/trash.svg';
+
+  static const all = [add, arrowLeft, arrowRight, filter, github, person, search, sort, trash, violation];
 }

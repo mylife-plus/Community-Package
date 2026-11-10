@@ -63,7 +63,7 @@ void main() {
 
     expect(controller.asksScreen, isTrue);
     expect(controller.screens.first.savedPath, 'Inventory');
-    expect(controller.screens.last.savedPath, 'Community > New Feedback');
+    expect(controller.screens.last.savedPath, 'Community > My History');
   });
 
   test('needs a screen and a filled step', () {

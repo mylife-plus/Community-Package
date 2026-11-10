@@ -4,6 +4,7 @@ import 'package:community_package/src/data/repositories/identity_repository.dart
 import 'package:community_package/src/features/admin/presentation/admin_edit_feedback_sheet.dart';
 import 'package:community_package/src/features/admin/presentation/admin_gate.dart';
 import 'package:community_package/src/features/admin/presentation/admin_login_popup.dart';
+import 'package:community_package/src/features/community_home/presentation/community_home_controller.dart';
 import 'package:community_package/src/features/community_home/presentation/community_home_screen.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/feedback_detail_controller.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/feedback_detail_screen.dart';
@@ -73,7 +74,10 @@ void main() {
   group('login from the Community App title', () {
     Widget home() => MaterialApp(
       theme: ThemeData.dark(),
-      home: CommunityHomeScreen(adminGate: AdminGate(admin: backend.admin)),
+      home: CommunityHomeScreen(
+        adminGate: AdminGate(admin: backend.admin),
+        createController: () => CommunityHomeController(backend.me(anonId: null)),
+      ),
     );
 
     Future<void> longPressTitle(WidgetTester tester) async {

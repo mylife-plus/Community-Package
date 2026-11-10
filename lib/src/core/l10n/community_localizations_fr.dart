@@ -190,6 +190,17 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
         blockedComment: _blockedComment,
         typeFieldLabel: 'Type',
         feedbackKept: 'Ce feedback a maintenant un statut et est conservé.',
+        screenMyHistory: 'Mon historique',
+        myHistoryTitle: 'mon Historique',
+        unreadUpdates: 'Nouveautés',
+        newComments: 'Nouveaux commentaires',
+        newStatus: 'Nouveau statut',
+        unlinkId: 'Dissocier votre ID',
+        unlinked: 'Votre ID est dissocié de vos feedbacks et commentaires passés.',
+        emptyHistoryTitle: 'Rien publié pour le moment',
+        emptyHistoryBody: 'Le feedback que vous publiez apparaît ici.',
+        unreadCount: _unreadCount,
+        unlinkConfirm: _unlinkConfirm,
       );
 
   // French puts a no-break space (U+00A0) before ? ! : so the sign never
@@ -210,4 +221,7 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
       n == 1 ? 'Afficher 1 réponse' : 'Afficher $n réponses';
   static String _blockedFeedback(int number) => 'Votre feedback #$number';
   static String _blockedComment(int number) => 'Votre commentaire sur #$number';
+  static String _unreadCount(int n) => '$n avec des nouveautés';
+  static String _unlinkConfirm(String id) =>
+      'Cela dissociera votre compte ($id) de tous vos feedbacks et commentaires passés. Une fois supprimé, cela ne peut pas être annulé.';
 }

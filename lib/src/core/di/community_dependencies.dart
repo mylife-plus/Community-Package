@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 
@@ -6,6 +7,7 @@ import '../../data/repositories/admin_repository.dart';
 import '../../data/repositories/comment_repository.dart';
 import '../../data/repositories/feedback_repository.dart';
 import '../../data/repositories/identity_repository.dart';
+import '../../data/repositories/me_repository.dart';
 import '../api/api_client.dart';
 import '../cache/prefs_cache.dart';
 import '../identity/admin_token_store.dart';
@@ -24,6 +26,7 @@ abstract final class CommunityDependencies {
   static const _commentTag = 'community_comment_repository';
   static const _deviceTag = 'community_device_details';
   static const _adminTag = 'community_admin_repository';
+  static const _meTag = 'community_me_repository';
 
   /// [httpClient], [anonIdSource], [adminTokenStore] and [deviceDetails]
   /// replace the network, the phone's storage and its device details in
@@ -61,7 +64,15 @@ abstract final class CommunityDependencies {
     );
     admin.attach(api);
     final cache = Get.put(PrefsCache(), tag: _cacheTag, permanent: true);
-    final feedback = Get.put(FeedbackRepository(api, cache), tag: _feedbackTag, permanent: true);
+    final me = Get.put(MeRepository(api, cache, anonId: identity.requestAnonId), tag: _meTag, permanent: true);
+    void mirror() {
+      _unreadCount.value = me.count.value;
+      _hasUnread.value = me.count.value > 0;
+    }
+
+    me.count.addListener(mirror);
+    mirror();
+    final feedback = Get.put(FeedbackRepository(api, cache, me: me), tag: _feedbackTag, permanent: true);
     Get.put(CommentRepository(api, feedback), tag: _commentTag, permanent: true);
     Get.put<DeviceDetailsSource>(
       deviceDetails ?? DeviceDetailsSource.forPlatform(),
@@ -80,6 +91,12 @@ abstract final class CommunityDependencies {
     if (Get.isRegistered<FeedbackRepository>(tag: _feedbackTag)) {
       Get.find<FeedbackRepository>(tag: _feedbackTag).dispose();
       Get.delete<FeedbackRepository>(tag: _feedbackTag, force: true);
+    }
+    _unreadCount.value = 0;
+    _hasUnread.value = false;
+    if (Get.isRegistered<MeRepository>(tag: _meTag)) {
+      Get.find<MeRepository>(tag: _meTag).dispose();
+      Get.delete<MeRepository>(tag: _meTag, force: true);
     }
     Get.delete<PrefsCache>(tag: _cacheTag, force: true);
     if (Get.isRegistered<ApiClient>(tag: _apiTag)) {
@@ -106,6 +123,16 @@ abstract final class CommunityDependencies {
 
   static FeedbackRepository get feedbackRepository =>
       Get.find<FeedbackRepository>(tag: _feedbackTag);
+
+  /// The registered [MeRepository]'s unread state, mirrored into objects
+  /// that outlive it: hosts keep them across `init` calls, and read false
+  /// and 0 before the first.
+  static ValueListenable<bool> get hasUnread => _hasUnread;
+  static final _hasUnread = ValueNotifier<bool>(false);
+  static ValueListenable<int> get unreadCount => _unreadCount;
+  static final _unreadCount = ValueNotifier<int>(0);
+
+  static MeRepository get meRepository => Get.find<MeRepository>(tag: _meTag);
 
   static AdminRepository get adminRepository => Get.find<AdminRepository>(tag: _adminTag);
 
