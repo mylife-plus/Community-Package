@@ -110,6 +110,8 @@ Each rate limit's `namespace_id` must be unique within your Cloudflare account; 
 
 There is one admin account, the same for every app on the backend. In an app, a long-press on the Community App title opens the admin login. Once signed in, the admin can set the progress status, the cost and the GitHub issue link of any feedback, delete any feedback, and edit or delete any comment. Comments the admin writes show an "Admin" label.
 
+The admin can also block the author of a feedback or comment (🚫 in the edit sheets): pick the broken rule and a number of days (1 to 365). The feedback or comment is deleted, and its author can't post, comment, reply or edit anything in that app until the block ends. Blocks apply only in the app where they were set. A blocked user who tries to post sees the rule, the end date and the blocked text. The author's anonymous ID is stored with the block on the server and is never sent to any app. Content without an author (unlinked, or written by the admin) can't be blocked.
+
 - The email and password are the Worker secrets `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Change either in the Cloudflare dashboard (Workers & Pages → your Worker → Settings → Variables and Secrets) or with `npx wrangler secret put`. The email is not case-sensitive; the password is.
 - The admin stays signed in on a phone until logging out there (long-press the title again). The login does not expire on its own.
 - Changing the email or the password signs the admin out on every phone. Changing `JWT_SECRET` does the same.
@@ -153,6 +155,7 @@ Feedback routes need `X-App-Id`; writes also need `X-Anon-Id`. Admin requests se
 | PATCH / DELETE | `/v1/comments/:id` | Edit / delete your own comment; the admin, any comment |
 | POST | `/v1/admin/login` | `{"email", "password"}` → `{"token"}`. Needs no `X-App-Id` |
 | PATCH | `/v1/admin/feedback/:number` | Admin: any of `status` (`planned`, `in_progress`, `done`), `costCents` (0 to 100000000) and `githubUrl` (a `https://github.com/` link); `null` clears one. A new status is added to the timeline |
+| POST | `/v1/admin/blocks` | Admin: `{"feedbackNumber"}` or `{"commentId"}`, plus `reason` (`private_info`, `unrelated`, `hate`) and `days` (1 to 365). Blocks the author in this app and deletes the content; returns `{"block": {"reason", "until"}, "feedback"}` (`feedback` is null when the feedback itself was deleted) |
 | POST | `/v1/similar` | `{"text": "..."}` (15 to 2000 characters) → `{"items": [...]}`: up to 5 feedback items of the same app with a similar meaning, in any language, best first. The text is never stored or logged |
 
 Errors always use this shape:
@@ -160,3 +163,5 @@ Errors always use this shape:
 ```json
 { "error": { "code": "not_found", "message": "Not found" } }
 ```
+
+A blocked user's posts, comments, replies and edits answer 403 `blocked`, with `details` for the popup: `reason`, `until`, `targetType` (`feedback` or `comment`), `targetText` and `feedbackNumber`. Hearts and deletes still work.
