@@ -69,6 +69,9 @@ describe('POST /v1/feedback', () => {
       reacted: false,
       isMine: true,
       isAdmin: false,
+      unread: false,
+      unreadComments: false,
+      unreadStatus: false,
       createdAt: expect.any(String),
       updatedAt: item.createdAt,
     });

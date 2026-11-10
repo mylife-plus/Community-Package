@@ -19,9 +19,13 @@ export type ListQuery = {
   /** A search that is only a number, with or without #, also finds that number. */
   number: number | null;
   cursor: Cursor | null;
+  /** Only the caller's own feedback (My History). */
+  mine: boolean;
+  /** Only feedback with a status (Follow the Progress). */
+  progress: boolean;
 };
 
-/** Reads `sort`, `type`, `status`, `q` and `cursor`. Throws `bad_request` on bad values. */
+/** Reads `sort`, `type`, `status`, `q`, `mine`, `progress` and `cursor`. Throws `bad_request` on bad values. */
 export function readListQuery(query: (name: string) => string | undefined): ListQuery {
   const sortParam = query('sort') || 'newest';
   if (!(SORTS as readonly string[]).includes(sortParam)) {
@@ -35,7 +39,16 @@ export function readListQuery(query: (name: string) => string | undefined): List
     statuses: readList(query('status'), STATUSES, 'status'),
     ...search,
     cursor: decodeCursor(query('cursor'), sort, COUNT_COLUMN[sort] !== undefined),
+    mine: readFlag(query('mine'), 'mine'),
+    progress: readFlag(query('progress'), 'progress'),
   };
+}
+
+/** `1` or `true` is on; missing, blank, `0` or `false` is off. */
+function readFlag(value: string | undefined, name: string): boolean {
+  if (value === undefined || value === '' || value === '0' || value === 'false') return false;
+  if (value === '1' || value === 'true') return true;
+  throw new ApiError('bad_request', `Invalid ${name}`, 400);
 }
 
 /** A comma-separated list of known values. Blank means none. */
@@ -122,6 +135,9 @@ export function listSql(
   };
 
   const where = [`f.app_id = ${param(appId)}`];
+  // Without an anonymous ID nothing is the caller's own.
+  if (query.mine) where.push(anonId === null ? '0' : 'f.author_id = ?1');
+  if (query.progress) where.push('f.status IS NOT NULL');
   if (query.types.length > 0) {
     where.push(`f.type IN (${query.types.map(param).join(', ')})`);
   }

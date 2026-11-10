@@ -1,4 +1,30 @@
 /**
+ * When the caller last opened their own feedback `f`: the read mark, or the
+ * time they posted it. `?1` is the caller's anonymous ID.
+ */
+const SEEN_AT = `COALESCE(
+  (SELECT rd.last_seen_at FROM reads rd WHERE rd.anon_id = ?1 AND rd.feedback_id = f.id),
+  f.created_at)`;
+
+/**
+ * The caller's own feedback `f` has comments from someone else that came in
+ * after they last opened it. Comments deleted since don't count. A comment
+ * without an author (the admin, or an unlinked user) is someone else's.
+ */
+export const UNREAD_COMMENTS = `(?1 IS NOT NULL AND f.author_id = ?1 AND EXISTS (
+  SELECT 1 FROM comments uc
+  WHERE uc.feedback_id = f.id AND uc.deleted_at IS NULL AND uc.created_at > ${SEEN_AT}
+    AND (uc.author_id IS NULL OR uc.author_id != ?1)))`;
+
+/**
+ * The admin set a status on the caller's own feedback `f` after they last
+ * opened it. Only while it still has one: a cleared status shows nothing.
+ */
+export const UNREAD_STATUS = `(?1 IS NOT NULL AND f.author_id = ?1 AND f.status IS NOT NULL AND EXISTS (
+  SELECT 1 FROM feedback_events ue
+  WHERE ue.feedback_id = f.id AND ue.kind IN ('planned', 'in_progress', 'done') AND ue.at > ${SEEN_AT}))`;
+
+/**
  * Columns read for a feedback item, as seen by the caller.
  * `?1` must be bound to the caller's anonymous ID, or null.
  * `author_id` is never selected, so it can never leak into a response.
@@ -8,7 +34,9 @@ export const FEEDBACK_SELECT = `
   f.screen_path, f.steps_json, f.description, f.os_version, f.app_version, f.device_model,
   f.reaction_count, f.comment_count, f.created_at, f.updated_at, f.is_admin,
   CASE WHEN ?1 IS NOT NULL AND f.author_id = ?1 THEN 1 ELSE 0 END AS is_mine,
-  EXISTS (SELECT 1 FROM reactions r WHERE r.feedback_id = f.id AND r.anon_id = ?1) AS reacted`;
+  EXISTS (SELECT 1 FROM reactions r WHERE r.feedback_id = f.id AND r.anon_id = ?1) AS reacted,
+  ${UNREAD_COMMENTS} AS unread_comments,
+  ${UNREAD_STATUS} AS unread_status`;
 
 export type FeedbackRow = {
   id: number;
@@ -32,6 +60,8 @@ export type FeedbackRow = {
   is_admin: number;
   is_mine: number;
   reacted: number;
+  unread_comments: number;
+  unread_status: number;
 };
 
 /** The JSON shape of a feedback item in API responses. */
@@ -55,6 +85,10 @@ export function toFeedbackJson(row: FeedbackRow) {
     reacted: row.reacted === 1,
     isMine: row.is_mine === 1,
     isAdmin: row.is_admin === 1,
+    // Only ever true on the caller's own feedback.
+    unread: row.unread_comments === 1 || row.unread_status === 1,
+    unreadComments: row.unread_comments === 1,
+    unreadStatus: row.unread_status === 1,
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
   };

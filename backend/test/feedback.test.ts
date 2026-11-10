@@ -149,6 +149,9 @@ describe('GET /v1/feedback list', () => {
       reacted: false,
       isMine: false,
       isAdmin: false,
+      unread: false,
+      unreadComments: false,
+      unreadStatus: false,
       createdAt: new Date(T0 + 25 * HOUR).toISOString(),
       updatedAt: new Date(T0 + 25 * HOUR).toISOString(),
     });

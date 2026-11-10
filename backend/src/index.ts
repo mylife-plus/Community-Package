@@ -5,6 +5,7 @@ import { admin } from './routes/admin';
 import { comments } from './routes/comments';
 import { feedback } from './routes/feedback';
 import { health } from './routes/health';
+import { me } from './routes/me';
 import { similar } from './routes/similar';
 
 const app = new Hono<{ Bindings: Env }>().basePath('/v1');
@@ -18,6 +19,8 @@ app.use('/feedback/*', appContext);
 app.route('/feedback', feedback);
 app.use('/comments/*', appContext);
 app.route('/comments', comments);
+app.use('/me/*', appContext);
+app.route('/me', me);
 app.use('/similar', appContext);
 app.route('/similar', similar);
 // The login needs no X-App-Id; the admin's feedback routes add it themselves.

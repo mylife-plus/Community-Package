@@ -62,6 +62,27 @@ feedback.get('/:number', async (c) => {
   return c.json(toFeedbackJson(row));
 });
 
+// The author opened their feedback: its comments and status so far are
+// read (routes/me.ts, GET /me/unread). Anyone else's call changes nothing.
+feedback.post('/:number/seen', requireAnonId, async (c) => {
+  const number = readNumber(c.req.param('number'));
+  const db = c.env.DB;
+  const anonId = c.get('anonId');
+  const appId = c.get('appId');
+  const [, found] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO reads (anon_id, feedback_id, last_seen_at)
+         SELECT ?1, id, ?4 FROM feedback WHERE app_id = ?2 AND number = ?3 AND author_id = ?1
+         ON CONFLICT (anon_id, feedback_id) DO UPDATE SET last_seen_at = excluded.last_seen_at`,
+      )
+      .bind(anonId, appId, number, Date.now()),
+    db.prepare('SELECT 1 AS found FROM feedback WHERE app_id = ?1 AND number = ?2').bind(appId, number),
+  ]);
+  if (!found?.results[0]) throw new ApiError('not_found', 'Feedback not found', 404);
+  return c.json({ number });
+});
+
 // Comments and replies (routes/comments.ts).
 feedback.get('/:number/comments', (c) => listComments(c, readNumber(c.req.param('number'))));
 feedback.post('/:number/comments', requireAnonIdOrAdmin, refuseBlocked, commentRateLimit, (c) =>
