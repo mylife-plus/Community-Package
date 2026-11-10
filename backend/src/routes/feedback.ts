@@ -5,6 +5,7 @@ import { ApiError } from '../lib/errors';
 import { FEEDBACK_SELECT, type FeedbackRow, toFeedbackJson } from '../lib/feedback';
 import { cursorAfter, listSql, readListQuery } from '../lib/listQuery';
 import { commentRateLimit, reactionRateLimit, writeRateLimit } from '../lib/rateLimit';
+import { indexFeedback } from '../lib/similar';
 import { MAX_TEXT_LENGTH, graphemeCount, readJsonBody, readLang, readPathId, readText } from '../lib/text';
 import { createComment, listComments } from './comments';
 
@@ -167,6 +168,14 @@ feedback.post('/', requireAnonId, writeRateLimit, async (c) => {
     console.error('feedback: created row not found', { appId });
     throw new ApiError('server_error', 'Something went wrong', 500);
   }
+
+  // Into the similar search index after the response, so a slow or failed
+  // embedding never fails the post. `npm run backfill` fills any gap.
+  c.executionCtx.waitUntil(
+    indexFeedback(c.env, [{ id: row.id, app_id: appId, type: row.type, number: row.number, text: row.text }]).catch(
+      (err) => console.error('similar: indexing failed', { id: row.id, error: err instanceof Error ? err.message : String(err) }),
+    ),
+  );
   return c.json(toFeedbackJson(row), 201);
 });
 

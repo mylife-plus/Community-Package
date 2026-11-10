@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 import { defineConfig } from 'vitest/config';
@@ -7,21 +7,27 @@ import { defineConfig } from 'vitest/config';
 const template = path.join(import.meta.dirname, 'wrangler.example.jsonc');
 const local = path.join(import.meta.dirname, 'wrangler.jsonc');
 
-/// The config without comments and the account's own values, for comparing
-/// a local wrangler.jsonc with the template.
-function sharedConfig(file: string): unknown {
+/// A wrangler config file without its comments.
+function readConfig(file: string) {
   const json = readFileSync(file, 'utf8')
     .split('\n')
     // Comments in these files always sit on their own lines.
     .filter((line) => !line.trimStart().startsWith('//'))
     .join('\n')
     .replace(/,(\s*[}\]])/g, '$1');
-  const config = JSON.parse(json);
+  return JSON.parse(json);
+}
+
+/// The config without the account's own values, for comparing a local
+/// wrangler.jsonc with the template.
+function sharedConfig(file: string): unknown {
+  const config = readConfig(file);
   delete config.name;
   for (const db of config.d1_databases ?? []) {
     delete db.database_name;
     delete db.database_id;
   }
+  for (const index of config.vectorize ?? []) delete index.index_name;
   return config;
 }
 
@@ -32,10 +38,26 @@ if (existsSync(local)) {
   const b = JSON.stringify(sharedConfig(local));
   if (a !== b) {
     throw new Error(
-      'wrangler.jsonc and wrangler.example.jsonc differ in more than the Worker name and ' +
-        'the D1 database. Make the same change in both files.',
+      'wrangler.jsonc and wrangler.example.jsonc differ in more than the Worker name, ' +
+        'the D1 database and the Vectorize index. Make the same change in both files.',
     );
   }
+}
+
+// The template minus Workers AI and Vectorize, which only run on Cloudflare
+// and would win over the fakes bound below. Paths made absolute, because
+// the copy lives elsewhere.
+function testConfigPath(): string {
+  const config = readConfig(template);
+  delete config.ai;
+  delete config.vectorize;
+  config.main = path.join(import.meta.dirname, config.main);
+  for (const db of config.d1_databases ?? []) db.migrations_dir = path.join(import.meta.dirname, db.migrations_dir);
+  const dir = path.join(import.meta.dirname, '.wrangler', 'test');
+  mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'wrangler.test.json');
+  writeFileSync(file, JSON.stringify(config, null, 2));
+  return file;
 }
 
 export default defineConfig({
@@ -43,9 +65,26 @@ export default defineConfig({
     cloudflareTest(async () => {
       const migrations = await readD1Migrations(path.join(import.meta.dirname, 'migrations'));
       return {
-        wrangler: { configPath: './wrangler.example.jsonc' },
-        // Test-only binding, read by test/apply-migrations.ts.
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+        wrangler: { configPath: testConfigPath() },
+        // Workers AI and Vectorize only run on Cloudflare. The tests use
+        // test/fakes/ai-vectorize-worker.js instead, so they need no account.
+        remoteBindings: false,
+        miniflare: {
+          // Test-only binding, read by test/apply-migrations.ts.
+          bindings: { TEST_MIGRATIONS: migrations },
+          serviceBindings: {
+            AI: { name: 'fake-bindings', entrypoint: 'FakeAi' },
+            VECTORIZE: { name: 'fake-bindings', entrypoint: 'FakeVectorize' },
+          },
+          workers: [
+            {
+              name: 'fake-bindings',
+              modules: true,
+              scriptPath: path.join(import.meta.dirname, 'test/fakes/ai-vectorize-worker.js'),
+              compatibilityDate: '2026-11-04',
+            },
+          ],
+        },
       };
     }),
   ],

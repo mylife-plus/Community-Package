@@ -4,6 +4,7 @@ import { ApiError, errorResponse } from './lib/errors';
 import { comments } from './routes/comments';
 import { feedback } from './routes/feedback';
 import { health } from './routes/health';
+import { similar } from './routes/similar';
 
 const app = new Hono<{ Bindings: Env }>().basePath('/v1');
 
@@ -16,6 +17,8 @@ app.use('/feedback/*', appContext);
 app.route('/feedback', feedback);
 app.use('/comments/*', appContext);
 app.route('/comments', comments);
+app.use('/similar', appContext);
+app.route('/similar', similar);
 
 app.notFound((c) => errorResponse(c, new ApiError('not_found', 'Not found', 404)));
 

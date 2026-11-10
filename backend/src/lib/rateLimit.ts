@@ -41,3 +41,15 @@ export const commentRateLimit = rateLimit(
   'COMMENT_LIMIT_IP',
   'Too many comments, try again soon',
 );
+
+/**
+ * Similar feedback searches, per IP only: people can type a post before
+ * they have an anonymous ID.
+ */
+export const similarRateLimit = createMiddleware<AppEnv>(async (c, next) => {
+  const ip = c.req.header('CF-Connecting-IP');
+  if (ip && !(await c.env.SIMILAR_LIMIT_IP.limit({ key: `ip:${ip}` })).success) {
+    throw new ApiError('rate_limited', 'Too many searches, try again soon', 429);
+  }
+  await next();
+});

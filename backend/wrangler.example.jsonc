@@ -1,6 +1,7 @@
 // Template. Copy it to wrangler.jsonc (not committed), fill in your
-// Worker name and D1 database, and keep everything else in step with this
-// file: the tests run on this template and fail when the two drift apart.
+// Worker name, D1 database and Vectorize index, and keep everything else in
+// step with this file: the tests run on this template and fail when the two
+// drift apart.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // Your Worker's name. Its URL becomes https://<name>.<your-subdomain>.workers.dev
@@ -19,6 +20,21 @@
       "database_name": "community",
       "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
       "migrations_dir": "migrations"
+    }
+  ],
+  // Workers AI, for the bge-m3 embeddings behind similar feedback search.
+  // It always runs on Cloudflare, also under `wrangler dev`.
+  "ai": {
+    "binding": "AI",
+    "remote": true
+  },
+  "vectorize": [
+    {
+      "binding": "VECTORIZE",
+      // From `npx wrangler vectorize create <name> --dimensions=1024
+      // --metric=cosine` (see the README).
+      "index_name": "REPLACE_WITH_YOUR_VECTORIZE_INDEX_NAME",
+      "remote": true
     }
   ],
   // Write limits. Counted per Cloudflare location and approximate, see
@@ -61,6 +77,13 @@
       // Comments per IP.
       "name": "COMMENT_LIMIT_IP",
       "namespace_id": "1006",
+      "simple": { "limit": 60, "period": 60 }
+    },
+    {
+      // Similar feedback searches per IP, while typing a new post. Per IP
+      // only: people can type before they have an anonymous ID.
+      "name": "SIMILAR_LIMIT_IP",
+      "namespace_id": "1007",
       "simple": { "limit": 60, "period": 60 }
     }
   ]
