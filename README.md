@@ -139,6 +139,18 @@ Each app gets its own Stripe Payment Link, so each app shows only its own tips. 
 
 A cron trigger (every 15 minutes, `triggers.crons` in the wrangler config) reads new payments for every app with a link; `GET /v1/tips` also reads them first when the last read is older than 15 minutes. If Stripe can't be reached, the tips already read are shown. A payment counts once Stripe reports it as paid.
 
+### Translation
+
+What users write is shown in the reader's app language. Feedback, a Problem's description and each of its steps, and comments and replies are translated on the Worker with Workers AI (`@cf/meta/m2m100-1.2b`), from the language the author's app was set to when they wrote it into the reader's `?lang=`. A Problem's screen path keeps the app's own screen labels. Admin cost descriptions and manual tip titles are not translated.
+
+- Each translation is saved in the `translations` table, keyed by a SHA-256 of the source language and the text plus the target language, so a text is translated once per language. An edit changes the text, so it is translated again.
+- Reading never waits long: a response waits at most 1.5 s for new translations and starts at most 30 of them. Anything not ready is sent as written with `translationPending: true` and keeps translating in the background; the app reloads once, quietly, about 3 s later. A failed translation is not saved and is tried again on the next read.
+- In the app, the detail screen has "Show original" under the feedback and under each comment and reply. Lists show the translation only.
+- Kept as written, never sent to the model: texts with fewer than 3 letters (only numbers, emoji or punctuation, or short ones like "OK" or "#2"). A single word that comes back as more than two words is dropped and not saved.
+- Search in lists and comments matches the text as written. Similar feedback search works across languages anyway.
+- Known limitation: the source language is the author's app language, not detected from the text. Someone whose app is set to German but who writes in English gets their text translated as if it were German, which can come out poorly.
+- Workers AI needs no setup; translation is billed per use (about USD 0.34 per million tokens).
+
 ### Admin
 
 There is one admin account, the same for every app on the backend. In an app, a long-press on the Community App title opens the admin login. Once signed in, the admin can set the progress status, the cost and the GitHub issue link of any feedback, delete any feedback, and edit or delete any comment. Comments the admin writes show an "Admin" label.
@@ -203,6 +215,8 @@ Feedback routes need `X-App-Id`; writes also need `X-Anon-Id`. Admin requests se
 | POST | `/v1/admin/tips` | Admin: `{"date": "YYYY-MM-DD", "emoji", "title", "amountCents"}` (title up to 25 characters): a tip given outside Stripe |
 | DELETE | `/v1/admin/tips/:id` | Admin: deletes such a tip |
 | POST | `/v1/similar` | `{"text": "..."}` (15 to 2000 characters) → `{"items": [...]}`: up to 5 feedback items of the same app with a similar meaning, in any language, best first. The text is never stored or logged |
+
+Every feedback item in a response also has `translation` (`{"text", "description", "steps"}` in the reader's `?lang=`, or `null` to show the original) and `translationPending`. Every comment and reply has `translatedText` (or `null`) and `translationPending`. See "Translation" above.
 
 Errors always use this shape:
 
