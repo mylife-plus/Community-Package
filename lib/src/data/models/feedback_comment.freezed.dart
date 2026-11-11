@@ -25,7 +25,10 @@ mixin _$FeedbackComment {
 /// placeholder above them.
  bool get deleted;/// Changed after it was posted.
  bool get edited; DateTime get createdAt; DateTime get updatedAt; int get replyCount;/// Oldest first.
- List<FeedbackComment> get replies;
+ List<FeedbackComment> get replies;/// [text] in the reader's app language. Null shows the original: the
+/// reader's language is the writer's, or it isn't translated (yet).
+ String? get translatedText;/// Still being translated on the server. One quiet reload follows.
+ bool get translationPending;
 /// Create a copy of FeedbackComment
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -39,20 +42,20 @@ $FeedbackCommentCopyWith<FeedbackComment> get copyWith => _$FeedbackCommentCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as FeedbackComment;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FeedbackComment&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.parentId, _this.parentId) || other.parentId == _this.parentId)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.lang, _this.lang) || other.lang == _this.lang)&&(identical(other.isAdmin, _this.isAdmin) || other.isAdmin == _this.isAdmin)&&(identical(other.isMine, _this.isMine) || other.isMine == _this.isMine)&&(identical(other.deleted, _this.deleted) || other.deleted == _this.deleted)&&(identical(other.edited, _this.edited) || other.edited == _this.edited)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.replyCount, _this.replyCount) || other.replyCount == _this.replyCount)&&const DeepCollectionEquality().equals(other.replies, _this.replies));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FeedbackComment&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.parentId, _this.parentId) || other.parentId == _this.parentId)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.lang, _this.lang) || other.lang == _this.lang)&&(identical(other.isAdmin, _this.isAdmin) || other.isAdmin == _this.isAdmin)&&(identical(other.isMine, _this.isMine) || other.isMine == _this.isMine)&&(identical(other.deleted, _this.deleted) || other.deleted == _this.deleted)&&(identical(other.edited, _this.edited) || other.edited == _this.edited)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.replyCount, _this.replyCount) || other.replyCount == _this.replyCount)&&const DeepCollectionEquality().equals(other.replies, _this.replies)&&(identical(other.translatedText, _this.translatedText) || other.translatedText == _this.translatedText)&&(identical(other.translationPending, _this.translationPending) || other.translationPending == _this.translationPending));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as FeedbackComment;
-  return Object.hash(runtimeType,_this.id,_this.parentId,_this.text,_this.lang,_this.isAdmin,_this.isMine,_this.deleted,_this.edited,_this.createdAt,_this.updatedAt,_this.replyCount,const DeepCollectionEquality().hash(_this.replies));
+  return Object.hash(runtimeType,_this.id,_this.parentId,_this.text,_this.lang,_this.isAdmin,_this.isMine,_this.deleted,_this.edited,_this.createdAt,_this.updatedAt,_this.replyCount,const DeepCollectionEquality().hash(_this.replies),_this.translatedText,_this.translationPending);
 }
 
 @override
 String toString() {
   final _this = this as FeedbackComment;
-  return 'FeedbackComment(id: ${_this.id}, parentId: ${_this.parentId}, text: ${_this.text}, lang: ${_this.lang}, isAdmin: ${_this.isAdmin}, isMine: ${_this.isMine}, deleted: ${_this.deleted}, edited: ${_this.edited}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, replyCount: ${_this.replyCount}, replies: ${_this.replies})';
+  return 'FeedbackComment(id: ${_this.id}, parentId: ${_this.parentId}, text: ${_this.text}, lang: ${_this.lang}, isAdmin: ${_this.isAdmin}, isMine: ${_this.isMine}, deleted: ${_this.deleted}, edited: ${_this.edited}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, replyCount: ${_this.replyCount}, replies: ${_this.replies}, translatedText: ${_this.translatedText}, translationPending: ${_this.translationPending})';
 }
 
 
@@ -63,7 +66,7 @@ abstract mixin class $FeedbackCommentCopyWith<$Res>  {
   factory $FeedbackCommentCopyWith(FeedbackComment value, $Res Function(FeedbackComment) _then) = _$FeedbackCommentCopyWithImpl;
 @useResult
 $Res call({
- int id, int? parentId, String text, String lang, bool isAdmin, bool isMine, bool deleted, bool edited, DateTime createdAt, DateTime updatedAt, int replyCount, List<FeedbackComment> replies
+ int id, int? parentId, String text, String lang, bool isAdmin, bool isMine, bool deleted, bool edited, DateTime createdAt, DateTime updatedAt, int replyCount, List<FeedbackComment> replies, String? translatedText, bool translationPending
 });
 
 
@@ -80,7 +83,7 @@ class _$FeedbackCommentCopyWithImpl<$Res>
 
 /// Create a copy of FeedbackComment
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? parentId = freezed,Object? text = null,Object? lang = null,Object? isAdmin = null,Object? isMine = null,Object? deleted = null,Object? edited = null,Object? createdAt = null,Object? updatedAt = null,Object? replyCount = null,Object? replies = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? parentId = freezed,Object? text = null,Object? lang = null,Object? isAdmin = null,Object? isMine = null,Object? deleted = null,Object? edited = null,Object? createdAt = null,Object? updatedAt = null,Object? replyCount = null,Object? replies = null,Object? translatedText = freezed,Object? translationPending = null,}) {
   return _then(FeedbackComment(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,parentId: freezed == parentId ? _self.parentId : parentId // ignore: cast_nullable_to_non_nullable
@@ -94,7 +97,9 @@ as bool,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: ca
 as DateTime,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,replyCount: null == replyCount ? _self.replyCount : replyCount // ignore: cast_nullable_to_non_nullable
 as int,replies: null == replies ? _self.replies : replies // ignore: cast_nullable_to_non_nullable
-as List<FeedbackComment>,
+as List<FeedbackComment>,translatedText: freezed == translatedText ? _self.translatedText : translatedText // ignore: cast_nullable_to_non_nullable
+as String?,translationPending: null == translationPending ? _self.translationPending : translationPending // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -179,10 +184,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  int? parentId,  String text,  String lang,  bool isAdmin,  bool isMine,  bool deleted,  bool edited,  DateTime createdAt,  DateTime updatedAt,  int replyCount,  List<FeedbackComment> replies)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  int? parentId,  String text,  String lang,  bool isAdmin,  bool isMine,  bool deleted,  bool edited,  DateTime createdAt,  DateTime updatedAt,  int replyCount,  List<FeedbackComment> replies,  String? translatedText,  bool translationPending)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _FeedbackComment() when $default != null:
-return $default(_that.id,_that.parentId,_that.text,_that.lang,_that.isAdmin,_that.isMine,_that.deleted,_that.edited,_that.createdAt,_that.updatedAt,_that.replyCount,_that.replies);case _:
+return $default(_that.id,_that.parentId,_that.text,_that.lang,_that.isAdmin,_that.isMine,_that.deleted,_that.edited,_that.createdAt,_that.updatedAt,_that.replyCount,_that.replies,_that.translatedText,_that.translationPending);case _:
   return orElse();
 
 }
@@ -200,10 +205,10 @@ return $default(_that.id,_that.parentId,_that.text,_that.lang,_that.isAdmin,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  int? parentId,  String text,  String lang,  bool isAdmin,  bool isMine,  bool deleted,  bool edited,  DateTime createdAt,  DateTime updatedAt,  int replyCount,  List<FeedbackComment> replies)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  int? parentId,  String text,  String lang,  bool isAdmin,  bool isMine,  bool deleted,  bool edited,  DateTime createdAt,  DateTime updatedAt,  int replyCount,  List<FeedbackComment> replies,  String? translatedText,  bool translationPending)  $default,) {final _that = this;
 switch (_that) {
 case _FeedbackComment():
-return $default(_that.id,_that.parentId,_that.text,_that.lang,_that.isAdmin,_that.isMine,_that.deleted,_that.edited,_that.createdAt,_that.updatedAt,_that.replyCount,_that.replies);case _:
+return $default(_that.id,_that.parentId,_that.text,_that.lang,_that.isAdmin,_that.isMine,_that.deleted,_that.edited,_that.createdAt,_that.updatedAt,_that.replyCount,_that.replies,_that.translatedText,_that.translationPending);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -220,10 +225,10 @@ return $default(_that.id,_that.parentId,_that.text,_that.lang,_that.isAdmin,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  int? parentId,  String text,  String lang,  bool isAdmin,  bool isMine,  bool deleted,  bool edited,  DateTime createdAt,  DateTime updatedAt,  int replyCount,  List<FeedbackComment> replies)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  int? parentId,  String text,  String lang,  bool isAdmin,  bool isMine,  bool deleted,  bool edited,  DateTime createdAt,  DateTime updatedAt,  int replyCount,  List<FeedbackComment> replies,  String? translatedText,  bool translationPending)?  $default,) {final _that = this;
 switch (_that) {
 case _FeedbackComment() when $default != null:
-return $default(_that.id,_that.parentId,_that.text,_that.lang,_that.isAdmin,_that.isMine,_that.deleted,_that.edited,_that.createdAt,_that.updatedAt,_that.replyCount,_that.replies);case _:
+return $default(_that.id,_that.parentId,_that.text,_that.lang,_that.isAdmin,_that.isMine,_that.deleted,_that.edited,_that.createdAt,_that.updatedAt,_that.replyCount,_that.replies,_that.translatedText,_that.translationPending);case _:
   return null;
 
 }
@@ -235,7 +240,7 @@ return $default(_that.id,_that.parentId,_that.text,_that.lang,_that.isAdmin,_tha
 @JsonSerializable()
 
 class _FeedbackComment extends FeedbackComment {
-  const _FeedbackComment({required this.id, this.parentId, required this.text, required this.lang, this.isAdmin = false, this.isMine = false, this.deleted = false, this.edited = false, required this.createdAt, required this.updatedAt, this.replyCount = 0,  List<FeedbackComment> replies = const <FeedbackComment>[]}): _replies = replies,super._();
+  const _FeedbackComment({required this.id, this.parentId, required this.text, required this.lang, this.isAdmin = false, this.isMine = false, this.deleted = false, this.edited = false, required this.createdAt, required this.updatedAt, this.replyCount = 0,  List<FeedbackComment> replies = const <FeedbackComment>[], this.translatedText, this.translationPending = false}): _replies = replies,super._();
   factory _FeedbackComment.fromJson(Map<String, dynamic> json) => _$FeedbackCommentFromJson(json);
 
 @override final  int id;
@@ -266,6 +271,11 @@ class _FeedbackComment extends FeedbackComment {
   return EqualUnmodifiableListView(_replies);
 }
 
+/// [text] in the reader's app language. Null shows the original: the
+/// reader's language is the writer's, or it isn't translated (yet).
+@override final  String? translatedText;
+/// Still being translated on the server. One quiet reload follows.
+@override@JsonKey() final  bool translationPending;
 
 /// Create a copy of FeedbackComment
 /// with the given fields replaced by the non-null parameter values.
@@ -280,18 +290,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FeedbackComment&&(identical(other.id, id) || other.id == id)&&(identical(other.parentId, parentId) || other.parentId == parentId)&&(identical(other.text, text) || other.text == text)&&(identical(other.lang, lang) || other.lang == lang)&&(identical(other.isAdmin, isAdmin) || other.isAdmin == isAdmin)&&(identical(other.isMine, isMine) || other.isMine == isMine)&&(identical(other.deleted, deleted) || other.deleted == deleted)&&(identical(other.edited, edited) || other.edited == edited)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.replyCount, replyCount) || other.replyCount == replyCount)&&const DeepCollectionEquality().equals(other.replies, _replies));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FeedbackComment&&(identical(other.id, id) || other.id == id)&&(identical(other.parentId, parentId) || other.parentId == parentId)&&(identical(other.text, text) || other.text == text)&&(identical(other.lang, lang) || other.lang == lang)&&(identical(other.isAdmin, isAdmin) || other.isAdmin == isAdmin)&&(identical(other.isMine, isMine) || other.isMine == isMine)&&(identical(other.deleted, deleted) || other.deleted == deleted)&&(identical(other.edited, edited) || other.edited == edited)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.replyCount, replyCount) || other.replyCount == replyCount)&&const DeepCollectionEquality().equals(other.replies, _replies)&&(identical(other.translatedText, translatedText) || other.translatedText == translatedText)&&(identical(other.translationPending, translationPending) || other.translationPending == translationPending));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,parentId,text,lang,isAdmin,isMine,deleted,edited,createdAt,updatedAt,replyCount,const DeepCollectionEquality().hash(_replies));
+    return Object.hash(runtimeType,id,parentId,text,lang,isAdmin,isMine,deleted,edited,createdAt,updatedAt,replyCount,const DeepCollectionEquality().hash(_replies),translatedText,translationPending);
 }
 
 @override
 String toString() {
-    return 'FeedbackComment(id: $id, parentId: $parentId, text: $text, lang: $lang, isAdmin: $isAdmin, isMine: $isMine, deleted: $deleted, edited: $edited, createdAt: $createdAt, updatedAt: $updatedAt, replyCount: $replyCount, replies: $replies)';
+    return 'FeedbackComment(id: $id, parentId: $parentId, text: $text, lang: $lang, isAdmin: $isAdmin, isMine: $isMine, deleted: $deleted, edited: $edited, createdAt: $createdAt, updatedAt: $updatedAt, replyCount: $replyCount, replies: $replies, translatedText: $translatedText, translationPending: $translationPending)';
 }
 
 
@@ -302,7 +312,7 @@ abstract mixin class _$FeedbackCommentCopyWith<$Res> implements $FeedbackComment
   factory _$FeedbackCommentCopyWith(_FeedbackComment value, $Res Function(_FeedbackComment) _then) = __$FeedbackCommentCopyWithImpl;
 @override @useResult
 $Res call({
- int id, int? parentId, String text, String lang, bool isAdmin, bool isMine, bool deleted, bool edited, DateTime createdAt, DateTime updatedAt, int replyCount, List<FeedbackComment> replies
+ int id, int? parentId, String text, String lang, bool isAdmin, bool isMine, bool deleted, bool edited, DateTime createdAt, DateTime updatedAt, int replyCount, List<FeedbackComment> replies, String? translatedText, bool translationPending
 });
 
 
@@ -319,7 +329,7 @@ class __$FeedbackCommentCopyWithImpl<$Res>
 
 /// Create a copy of FeedbackComment
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? parentId = freezed,Object? text = null,Object? lang = null,Object? isAdmin = null,Object? isMine = null,Object? deleted = null,Object? edited = null,Object? createdAt = null,Object? updatedAt = null,Object? replyCount = null,Object? replies = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? parentId = freezed,Object? text = null,Object? lang = null,Object? isAdmin = null,Object? isMine = null,Object? deleted = null,Object? edited = null,Object? createdAt = null,Object? updatedAt = null,Object? replyCount = null,Object? replies = null,Object? translatedText = freezed,Object? translationPending = null,}) {
   return _then(_FeedbackComment(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,parentId: freezed == parentId ? _self.parentId : parentId // ignore: cast_nullable_to_non_nullable
@@ -333,7 +343,9 @@ as bool,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: ca
 as DateTime,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,replyCount: null == replyCount ? _self.replyCount : replyCount // ignore: cast_nullable_to_non_nullable
 as int,replies: null == replies ? _self._replies : replies // ignore: cast_nullable_to_non_nullable
-as List<FeedbackComment>,
+as List<FeedbackComment>,translatedText: freezed == translatedText ? _self.translatedText : translatedText // ignore: cast_nullable_to_non_nullable
+as String?,translationPending: null == translationPending ? _self.translationPending : translationPending // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

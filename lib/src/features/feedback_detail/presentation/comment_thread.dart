@@ -4,6 +4,7 @@ import '../../../core/l10n/community_localizations.dart';
 import '../../../core/theme/community_tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/emoji_text.dart';
+import '../../../core/widgets/translation_toggle.dart';
 import '../../../data/models/feedback_comment.dart';
 import 'comment_field.dart';
 
@@ -11,7 +12,8 @@ import 'comment_field.dart';
 /// text, then a "💬 2" chip that opens and closes the replies, and at the
 /// end of the open thread a reply field. The user's own comments have a ✏️
 /// that opens Edit Comment; for the admin, every comment has one. Comments
-/// by the admin carry an "Admin" label (Settings-8).
+/// by the admin carry an "Admin" label (Settings-8). A comment shown in
+/// the reader's language has a "Show original" link under its text.
 class CommentThread extends StatelessWidget {
   const CommentThread({
     super.key,
@@ -24,8 +26,12 @@ class CommentThread extends StatelessWidget {
     required this.onSendReply,
     required this.maxLength,
     this.canEditAll = false,
+    this.showsOriginal = _translated,
+    this.onToggleOriginal,
     this.now,
   });
+
+  static bool _translated(FeedbackComment _) => false;
 
   final FeedbackComment thread;
 
@@ -42,6 +48,13 @@ class CommentThread extends StatelessWidget {
 
   /// The admin: a ✏️ on every comment that isn't deleted.
   final bool canEditAll;
+
+  /// Whether a comment or reply is on show as written.
+  final bool Function(FeedbackComment) showsOriginal;
+
+  /// Switches a comment or reply between its translation and the original.
+  /// Null shows no link.
+  final ValueChanged<FeedbackComment>? onToggleOriginal;
 
   /// For tests. Defaults to the current time.
   final DateTime? now;
@@ -71,7 +84,15 @@ class CommentThread extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _CommentBody(comment: thread, onEdit: onEdit, canEdit: canEditAll, now: now, topLevel: true),
+                _CommentBody(
+                  comment: thread,
+                  onEdit: onEdit,
+                  canEdit: canEditAll,
+                  now: now,
+                  topLevel: true,
+                  showOriginal: showsOriginal(thread),
+                  onToggleOriginal: onToggleOriginal,
+                ),
                 const SizedBox(height: CommunityTokens.commentGap),
                 _RepliesChip(count: thread.replies.length, open: open, onTap: onToggle),
               ],
@@ -82,7 +103,15 @@ class CommentThread extends StatelessWidget {
               divider,
               Padding(
                 padding: CommunityTokens.commentPadding,
-                child: _CommentBody(comment: reply, onEdit: onEdit, canEdit: canEditAll, now: now, topLevel: false),
+                child: _CommentBody(
+                  comment: reply,
+                  onEdit: onEdit,
+                  canEdit: canEditAll,
+                  now: now,
+                  topLevel: false,
+                  showOriginal: showsOriginal(reply),
+                  onToggleOriginal: onToggleOriginal,
+                ),
               ),
             ],
             divider,
@@ -112,6 +141,8 @@ class _CommentBody extends StatelessWidget {
     required this.canEdit,
     required this.now,
     required this.topLevel,
+    required this.showOriginal,
+    required this.onToggleOriginal,
   });
 
   final FeedbackComment comment;
@@ -124,6 +155,10 @@ class _CommentBody extends StatelessWidget {
   /// Top-level text is a step bolder than replies, as in Settings-6.
   final bool topLevel;
 
+  /// The text as written, not in the reader's language.
+  final bool showOriginal;
+  final ValueChanged<FeedbackComment>? onToggleOriginal;
+
   /// The ✏️'s tap area. Smaller than 48 px so the row keeps Figma's height.
   static const _editButtonSize = Size(40, 32);
 
@@ -133,6 +168,9 @@ class _CommentBody extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = CommunityColors.muted(context);
     final age = formatAge(l, comment.createdAt, now: now);
+    final translated = comment.translatedText;
+    final onToggleOriginal = this.onToggleOriginal;
+    final hasToggle = !comment.deleted && translated != null && onToggleOriginal != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -186,13 +224,14 @@ class _CommentBody extends StatelessWidget {
           )
         else
           Text(
-            comment.text,
+            showOriginal || translated == null ? comment.text : translated,
             style: theme.textTheme.bodyLarge?.copyWith(
               fontSize: 16,
               fontWeight: topLevel ? FontWeight.w500 : FontWeight.w400,
               color: theme.colorScheme.onSurface,
             ),
           ),
+        if (hasToggle) TranslationToggle(showingOriginal: showOriginal, onTap: () => onToggleOriginal(comment)),
       ],
     );
   }

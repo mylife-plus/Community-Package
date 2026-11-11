@@ -59,9 +59,49 @@ abstract class FeedbackItem with _$FeedbackItem {
     @Default(false) bool unreadStatus,
     required DateTime createdAt,
     required DateTime updatedAt,
+
+    /// The texts in the reader's app language. Null shows the original:
+    /// the reader's language is the author's, or it isn't translated (yet).
+    FeedbackTranslation? translation,
+
+    /// Still being translated on the server. One quiet reload follows.
+    @Default(false) bool translationPending,
   }) = _FeedbackItem;
 
   factory FeedbackItem.fromJson(Map<String, dynamic> json) => _$FeedbackItemFromJson(json);
+}
+
+/// A feedback's texts in the reader's app language. For a Problem, the
+/// description and each step; any part the server could not translate yet
+/// keeps its original.
+@freezed
+abstract class FeedbackTranslation with _$FeedbackTranslation {
+  const factory FeedbackTranslation({
+    required String text,
+
+    /// Problems only, when the author gave one.
+    String? description,
+
+    /// Problems only.
+    List<String>? steps,
+  }) = _FeedbackTranslation;
+
+  factory FeedbackTranslation.fromJson(Map<String, dynamic> json) => _$FeedbackTranslationFromJson(json);
+}
+
+extension FeedbackItemShown on FeedbackItem {
+  /// The item as a reader sees it: in their language when there is a
+  /// translation and [original] is false. Only for showing; edits and
+  /// requests use the original.
+  FeedbackItem shown({bool original = false}) {
+    final translation = this.translation;
+    if (original || translation == null) return this;
+    return copyWith(
+      text: translation.text,
+      description: translation.description ?? description,
+      steps: translation.steps ?? steps,
+    );
+  }
 }
 
 /// A page of feedback, or every page loaded so far.

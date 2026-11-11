@@ -126,6 +126,8 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         noCommentsBody: 'Be the first to comment.',
         commentDeleted: 'Comment deleted',
         edited: 'edited',
+        showOriginal: 'Show original',
+        showTranslation: 'Show translation',
         showReplies: _showReplies,
         hideReplies: 'Hide replies',
         reply: 'Reply',

@@ -368,6 +368,8 @@ class _Body extends StatelessWidget {
       FeedbackCard(
         item: item,
         onReact: onReact,
+        showOriginal: controller.feedbackShowsOriginal,
+        onToggleOriginal: controller.toggleFeedbackOriginal,
         onEdit: controller.isAdmin
             ? onAdminEdit
             : item.isMine
@@ -499,6 +501,8 @@ class _Body extends StatelessWidget {
     onSendReply: () => onSendReply(thread),
     maxLength: FeedbackDetailController.maxCommentLength,
     canEditAll: controller.isAdmin,
+    showsOriginal: controller.commentShowsOriginal,
+    onToggleOriginal: controller.toggleCommentOriginal,
   );
 
   Future<void> _refresh(BuildContext context) async {

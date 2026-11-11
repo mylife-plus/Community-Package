@@ -24,6 +24,8 @@ _FeedbackComment _$FeedbackCommentFromJson(Map<String, dynamic> json) =>
               ?.map((e) => FeedbackComment.fromJson(e as Map<String, dynamic>))
               .toList() ??
           const <FeedbackComment>[],
+      translatedText: json['translatedText'] as String?,
+      translationPending: json['translationPending'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$FeedbackCommentToJson(_FeedbackComment instance) =>
@@ -40,6 +42,8 @@ Map<String, dynamic> _$FeedbackCommentToJson(_FeedbackComment instance) =>
       'updatedAt': instance.updatedAt.toIso8601String(),
       'replyCount': instance.replyCount,
       'replies': instance.replies.map((e) => e.toJson()).toList(),
+      'translatedText': instance.translatedText,
+      'translationPending': instance.translationPending,
     };
 
 _CommentPage _$CommentPageFromJson(Map<String, dynamic> json) => _CommentPage(

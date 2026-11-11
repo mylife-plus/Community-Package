@@ -36,6 +36,13 @@ _FeedbackItem _$FeedbackItemFromJson(Map<String, dynamic> json) =>
       unreadStatus: json['unreadStatus'] as bool? ?? false,
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: DateTime.parse(json['updatedAt'] as String),
+      translation:
+          json['translation'] == null
+              ? null
+              : FeedbackTranslation.fromJson(
+                json['translation'] as Map<String, dynamic>,
+              ),
+      translationPending: json['translationPending'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$FeedbackItemToJson(_FeedbackItem instance) =>
@@ -63,6 +70,8 @@ Map<String, dynamic> _$FeedbackItemToJson(_FeedbackItem instance) =>
       'unreadStatus': instance.unreadStatus,
       'createdAt': instance.createdAt.toIso8601String(),
       'updatedAt': instance.updatedAt.toIso8601String(),
+      'translation': instance.translation?.toJson(),
+      'translationPending': instance.translationPending,
     };
 
 const _$FeedbackTypeEnumMap = {
@@ -75,6 +84,22 @@ const _$FeedbackStatusEnumMap = {
   FeedbackStatus.planned: 'planned',
   FeedbackStatus.inProgress: 'in_progress',
   FeedbackStatus.done: 'done',
+};
+
+_FeedbackTranslation _$FeedbackTranslationFromJson(Map<String, dynamic> json) =>
+    _FeedbackTranslation(
+      text: json['text'] as String,
+      description: json['description'] as String?,
+      steps:
+          (json['steps'] as List<dynamic>?)?.map((e) => e as String).toList(),
+    );
+
+Map<String, dynamic> _$FeedbackTranslationToJson(
+  _FeedbackTranslation instance,
+) => <String, dynamic>{
+  'text': instance.text,
+  'description': instance.description,
+  'steps': instance.steps,
 };
 
 _FeedbackPage _$FeedbackPageFromJson(Map<String, dynamic> json) =>

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/read_response.dart';
+import '../../core/api/translation_retry.dart';
 import '../../core/cache/prefs_cache.dart';
 import '../../core/errors/app_error.dart';
 import '../models/costs_tips.dart';
@@ -30,6 +31,9 @@ class CostsTipsRepository {
   final FeedbackRepository _feedback;
   late final StreamSubscription<FeedbackItem> _itemSubscription;
 
+  /// One quiet reload after a response with translations still on their way.
+  final _translationRetry = TranslationRetry();
+
   List<CostCategory>? _categories;
   String? _categoriesApp;
 
@@ -39,6 +43,7 @@ class CostsTipsRepository {
     parse: CostsSummary.fromJson,
     toJson: (costs) => costs.toJson(),
     what: 'costs',
+    translationPending: (costs) => costs.items.any((i) => i.translationPending),
   );
 
   late final _tips = _Slot<TipsSummary>(
@@ -183,6 +188,7 @@ class CostsTipsRepository {
   }
 
   void dispose() {
+    _translationRetry.cancelAll();
     _itemSubscription.cancel();
     _costs.close();
     _tips.close();
@@ -224,8 +230,9 @@ class CostsTipsRepository {
   /// [refresh] (pull-to-refresh) never joins a plain request: it sends
   /// `refresh=1`, and the latest request is the one that writes. A request
   /// started before [clearCache] or a change of app or language writes
-  /// nothing.
-  Future<T> _fetch<T>(_Slot<T> slot, {bool refresh = false}) {
+  /// nothing. An answer with translations on their way is loaded once
+  /// more, quietly, unless it is that reload ([retry]).
+  Future<T> _fetch<T>(_Slot<T> slot, {bool refresh = false, bool retry = false}) {
     final running = slot.request;
     if (running != null && !refresh) return running;
     final key = slot.diskKey();
@@ -236,6 +243,11 @@ class CostsTipsRepository {
       if (identical(slot.request, request) && slot.diskKey() == key) {
         slot.set(key, fresh);
         slot.publish(fresh);
+        if (!retry && slot.translationPending(fresh)) {
+          _translationRetry.schedule(() async {
+            if (slot.diskKey() == key) await _fetch(slot, retry: true);
+          });
+        }
         try {
           await _cache.write(key, slot.toJson(fresh));
         } catch (e) {
@@ -325,13 +337,19 @@ class _Slot<T> {
     required this.parse,
     required this.toJson,
     required this.what,
+    this.translationPending = _nothingPending,
   });
+
+  static bool _nothingPending(Object? _) => false;
 
   final String path;
   final String Function() diskKey;
   final T Function(Map<String, dynamic>) parse;
   final Object? Function(T) toJson;
   final String what;
+
+  /// The value has texts still being translated on the server.
+  final bool Function(T) translationPending;
   final _controller = StreamController<T>.broadcast();
 
   T? value;

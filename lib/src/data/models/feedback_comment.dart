@@ -39,11 +39,21 @@ abstract class FeedbackComment with _$FeedbackComment {
 
     /// Oldest first.
     @Default(<FeedbackComment>[]) List<FeedbackComment> replies,
+
+    /// [text] in the reader's app language. Null shows the original: the
+    /// reader's language is the writer's, or it isn't translated (yet).
+    String? translatedText,
+
+    /// Still being translated on the server. One quiet reload follows.
+    @Default(false) bool translationPending,
   }) = _FeedbackComment;
 
   factory FeedbackComment.fromJson(Map<String, dynamic> json) => _$FeedbackCommentFromJson(json);
 
   bool get isReply => parentId != null;
+
+  /// This comment or one of its replies is still being translated.
+  bool get anyTranslationPending => translationPending || replies.any((r) => r.translationPending);
 }
 
 /// A page of top-level comments, or every page loaded so far.

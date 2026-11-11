@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/read_response.dart';
+import '../../core/api/translation_retry.dart';
 import '../../core/cache/prefs_cache.dart';
 import '../../core/errors/app_error.dart';
 import '../../core/identity/device_details.dart';
@@ -58,6 +59,9 @@ class FeedbackRepository {
 
   /// Hearts being sent: feedback number to the state the user asked for.
   final _pendingReactions = <int, bool>{};
+
+  /// One quiet reload after a response with translations still on their way.
+  final _translationRetry = TranslationRetry();
 
   /// Every page of a list loaded so far, with the query it belongs to.
   Stream<FeedbackList> get feedbackListStream => _listController.stream;
@@ -341,6 +345,7 @@ class FeedbackRepository {
   /// Drops every cached list, for example when the app ID changes.
   Future<void> clearCache() async {
     final diskKey = _diskKey;
+    _translationRetry.cancelAll();
     _lists.clear();
     _details.clear();
     _memoryKey = null;
@@ -348,6 +353,7 @@ class FeedbackRepository {
   }
 
   void dispose() {
+    _translationRetry.cancelAll();
     _listController.close();
     _createdController.close();
     _itemController.close();
@@ -367,8 +373,10 @@ class FeedbackRepository {
     return null;
   }
 
-  /// One request per number at a time; callers meanwhile share it.
-  Future<FeedbackItem> _fetchItem(int number) {
+  /// One request per number at a time; callers meanwhile share it. An
+  /// answer with translations on their way is loaded once more, quietly,
+  /// unless it is that reload ([retry]).
+  Future<FeedbackItem> _fetchItem(int number, {bool retry = false}) {
     final running = _detailRequests[number];
     if (running != null) return running;
     final key = _languageKey;
@@ -382,6 +390,11 @@ class FeedbackRepository {
       if (key != _languageKey) return fresh;
       _useCurrentLanguage();
       await _replaceItem(number, (_) => fresh, persist: true, fallback: fresh);
+      if (!retry && fresh.translationPending) {
+        _translationRetry.schedule(() async {
+          if (key == _languageKey) await _fetchItem(number, retry: true);
+        });
+      }
       return fresh;
     }().whenComplete(() {
       if (identical(_detailRequests[number], request)) _detailRequests.remove(number);
@@ -432,7 +445,9 @@ class FeedbackRepository {
   bool _isCurrent(FeedbackQuery query, _QueryLists lists) =>
       _memoryKey == _languageKey && identical(_lists[query], lists);
 
-  Future<FeedbackPage> _fetchFirstPage(FeedbackQuery query, _QueryLists lists) {
+  /// An answer with translations on their way is loaded once more,
+  /// quietly, unless it is that reload ([retry]).
+  Future<FeedbackPage> _fetchFirstPage(FeedbackQuery query, _QueryLists lists, {bool retry = false}) {
     final running = lists.firstPageRequest;
     if (running != null) return running;
 
@@ -446,6 +461,11 @@ class FeedbackRepository {
       if (query.isDefault) await _cache.write(diskKey, page.toJson());
       lists.firstPage = page;
       _publish(query, lists, page);
+      if (!retry && _anyPending(page.items)) {
+        _translationRetry.schedule(() async {
+          if (_isCurrent(query, lists)) await _fetchFirstPage(query, lists, retry: true);
+        });
+      }
       return page;
     }().whenComplete(() {
       if (identical(lists.firstPageRequest, request)) lists.firstPageRequest = null;
@@ -455,11 +475,23 @@ class FeedbackRepository {
   }
 
   Future<void> _fetchNextPage(FeedbackQuery query, _QueryLists lists, String cursor) async {
-    final json = await _api.getJson(
-      '/feedback',
-      query: {...query.toQueryParameters(), 'cursor': cursor},
-    );
+    final params = {...query.toQueryParameters(), 'cursor': cursor};
+    final json = await _api.getJson('/feedback', query: params);
     final next = _withPendingReactions(_read(() => FeedbackPage.fromJson(json)));
+    if (_anyPending(next.items)) {
+      // The page loads once more and its items take the server's copy in
+      // whatever lists still have them.
+      final key = _languageKey;
+      _translationRetry.schedule(() async {
+        if (key != _languageKey) return;
+        final again = await _api.getJson('/feedback', query: params);
+        if (key != _languageKey) return;
+        final fresh = _withPendingReactions(_read(() => FeedbackPage.fromJson(again)));
+        for (final item in fresh.items) {
+          if (_knownItem(item.number) != null) await _replaceItem(item.number, (_) => item);
+        }
+      });
+    }
     // A refresh moved the list on while this page loaded. A heart changes
     // items but not the cursor, so the page still fits after it.
     final list = lists.all;
@@ -610,6 +642,8 @@ class FeedbackRepository {
   }
 
   static T _read<T>(T Function() parse) => readResponse(parse, what: 'feedback');
+
+  static bool _anyPending(List<FeedbackItem> items) => items.any((i) => i.translationPending);
 
   /// A page fetched while hearts are on their way shows them as asked.
   FeedbackPage _withPendingReactions(FeedbackPage page) {

@@ -128,6 +128,8 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
         noCommentsBody: 'Seja o primeiro a comentar.',
         commentDeleted: 'Comentário apagado',
         edited: 'editado',
+        showOriginal: 'Ver original',
+        showTranslation: 'Ver tradução',
         showReplies: _showReplies,
         hideReplies: 'Ocultar respostas',
         reply: 'Responder',

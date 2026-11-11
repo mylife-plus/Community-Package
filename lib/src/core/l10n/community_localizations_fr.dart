@@ -129,6 +129,8 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
         noCommentsBody: 'Soyez le premier à commenter.',
         commentDeleted: 'Commentaire supprimé',
         edited: 'modifié',
+        showOriginal: "Voir l'original",
+        showTranslation: 'Voir la traduction',
         showReplies: _showReplies,
         hideReplies: 'Masquer les réponses',
         reply: 'Répondre',

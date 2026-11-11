@@ -128,6 +128,8 @@ class CommunityLocalizationsEs extends CommunityLocalizations {
         noCommentsBody: 'Sé el primero en comentar.',
         commentDeleted: 'Comentario eliminado',
         edited: 'editado',
+        showOriginal: 'Ver original',
+        showTranslation: 'Ver traducción',
         showReplies: _showReplies,
         hideReplies: 'Ocultar respuestas',
         reply: 'Responder',

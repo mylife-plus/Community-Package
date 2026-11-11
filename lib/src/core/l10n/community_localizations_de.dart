@@ -128,6 +128,8 @@ class CommunityLocalizationsDe extends CommunityLocalizations {
         noCommentsBody: 'Schreib den ersten Kommentar.',
         commentDeleted: 'Kommentar gelöscht',
         edited: 'bearbeitet',
+        showOriginal: 'Original anzeigen',
+        showTranslation: 'Übersetzung anzeigen',
         showReplies: _showReplies,
         hideReplies: 'Antworten ausblenden',
         reply: 'Antworten',

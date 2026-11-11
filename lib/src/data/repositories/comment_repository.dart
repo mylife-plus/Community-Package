@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/read_response.dart';
+import '../../core/api/translation_retry.dart';
 import '../../core/errors/app_error.dart';
 import '../models/block_info.dart';
 import '../models/comment_query.dart';
@@ -29,6 +30,9 @@ class CommentRepository {
   final ApiClient _api;
   final FeedbackRepository _feedback;
   final _controller = StreamController<CommentList>.broadcast();
+
+  /// One quiet reload after a response with translations still on their way.
+  final _translationRetry = TranslationRetry();
 
   /// Memory tier: feedback number to its lists by query, least recently
   /// opened first, for [_memoryKey]'s app and language.
@@ -171,7 +175,14 @@ class CommentRepository {
     _updateEveryList(number, (thread) {
       if (thread.id == comment.id) {
         if (thread.replies.isEmpty) return null;
-        return thread.copyWith(text: '', deleted: true, isMine: false, edited: false);
+        return thread.copyWith(
+          text: '',
+          translatedText: null,
+          translationPending: false,
+          deleted: true,
+          isMine: false,
+          edited: false,
+        );
       }
       if (thread.id != comment.parentId) return thread;
       final replies = thread.replies.where((reply) => reply.id != comment.id).toList();
@@ -182,11 +193,15 @@ class CommentRepository {
 
   /// Drops every cached list.
   void clearCache() {
+    _translationRetry.cancelAll();
     _cache.clear();
     _memoryKey = null;
   }
 
-  void dispose() => _controller.close();
+  void dispose() {
+    _translationRetry.cancelAll();
+    _controller.close();
+  }
 
   /// The feedback with its new count, from a post or delete response. The
   /// comment is saved by now, so nothing here may throw.
@@ -219,7 +234,9 @@ class CommentRepository {
   bool _isCurrent(int number, CommentQuery query, _CommentLists lists) =>
       _memoryKey == _languageKey && identical(_cache[number]?[query], lists);
 
-  Future<CommentPage> _fetchFirstPage(int number, CommentQuery query, _CommentLists lists) {
+  /// An answer with translations on their way is loaded once more,
+  /// quietly, unless it is that reload ([retry]).
+  Future<CommentPage> _fetchFirstPage(int number, CommentQuery query, _CommentLists lists, {bool retry = false}) {
     final running = lists.firstPageRequest;
     if (running != null) return running;
 
@@ -230,6 +247,11 @@ class CommentRepository {
       if (!_isCurrent(number, query, lists) || !identical(lists.firstPageRequest, request)) return page;
       lists.firstPage = page;
       _publish(number, query, lists, page);
+      if (!retry && _anyPending(page.items)) {
+        _translationRetry.schedule(() async {
+          if (_isCurrent(number, query, lists)) await _fetchFirstPage(number, query, lists, retry: true);
+        });
+      }
       return page;
     }().whenComplete(() {
       if (identical(lists.firstPageRequest, request)) lists.firstPageRequest = null;
@@ -239,11 +261,20 @@ class CommentRepository {
   }
 
   Future<void> _fetchNextPage(int number, CommentQuery query, _CommentLists lists, String cursor) async {
-    final json = await _api.getJson(
-      '/feedback/$number/comments',
-      query: {...query.toQueryParameters(), 'cursor': cursor},
-    );
+    final params = {...query.toQueryParameters(), 'cursor': cursor};
+    final json = await _api.getJson('/feedback/$number/comments', query: params);
     final next = _read(() => CommentPage.fromJson(json));
+    if (_anyPending(next.items)) {
+      // The page loads once more and its threads take the server's copy in
+      // whatever lists still have them.
+      _translationRetry.schedule(() async {
+        if (!_isCurrent(number, query, lists)) return;
+        final again = await _api.getJson('/feedback/$number/comments', query: params);
+        if (!_isCurrent(number, query, lists)) return;
+        final fresh = {for (final thread in _read(() => CommentPage.fromJson(again)).items) thread.id: thread};
+        _updateEveryList(number, (thread) => fresh[thread.id] ?? thread);
+      });
+    }
     // A refresh or a post moved the list on while this page loaded.
     final list = lists.all;
     if (!_isCurrent(number, query, lists) || list == null || list.nextCursor != cursor) return;
@@ -284,6 +315,8 @@ class CommentRepository {
   }
 
   static T _read<T>(T Function() parse) => readResponse(parse, what: 'comments');
+
+  static bool _anyPending(List<FeedbackComment> threads) => threads.any((t) => t.anyTranslationPending);
 
   static CommentPage _prepend(CommentPage page, FeedbackComment comment) => page.copyWith(
     items: [comment, ...page.items.where((c) => c.id != comment.id)],

@@ -6,6 +6,7 @@ import '../navigation/community_screens.dart';
 import '../theme/community_tokens.dart';
 import '../utils/formatters.dart';
 import 'emoji_text.dart';
+import 'translation_toggle.dart';
 import 'unread_dot.dart';
 
 /// Type emoji used on cards and in the topic picker.
@@ -23,8 +24,21 @@ String feedbackTypeEmoji(FeedbackType type) {
 /// One feedback item in a list: type, number, age, text, status, cost,
 /// comment count and hearts. A Problem shows its screen path, description,
 /// steps and device details instead of the text.
+///
+/// The texts show in the reader's language when the server translated
+/// them. With [onToggleOriginal] (the detail card), a "Show original" link
+/// under them switches to the text as written ([showOriginal]) and back.
 class FeedbackCard extends StatelessWidget {
-  const FeedbackCard({super.key, required this.item, this.onTap, this.onReact, this.onEdit, this.now});
+  const FeedbackCard({
+    super.key,
+    required this.item,
+    this.onTap,
+    this.onReact,
+    this.onEdit,
+    this.showOriginal = false,
+    this.onToggleOriginal,
+    this.now,
+  });
 
   /// Not in Figma: the least space between the cost and the counts.
   static const _costGap = 8.0;
@@ -54,6 +68,12 @@ class FeedbackCard extends StatelessWidget {
   /// height.
   static const _editButtonSize = Size(40, 28);
 
+  /// The texts as written, not in the reader's language.
+  final bool showOriginal;
+
+  /// Shows the "Show original" link when there is a translation.
+  final VoidCallback? onToggleOriginal;
+
   /// For tests. Defaults to the current time.
   final DateTime? now;
 
@@ -65,6 +85,9 @@ class FeedbackCard extends StatelessWidget {
     final onSurface = theme.colorScheme.onSurface;
     final muted = CommunityColors.muted(context);
     final costCents = item.costCents;
+    final shown = item.shown(original: showOriginal);
+    final onToggleOriginal = this.onToggleOriginal;
+    final hasToggle = onToggleOriginal != null && item.translation != null;
     final body = text.bodyLarge?.copyWith(
       fontSize: 16,
       fontWeight: FontWeight.w500,
@@ -124,11 +147,15 @@ class FeedbackCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: CommunityTokens.cardSectionGap),
-              if (_hasProblemDetails(item))
-                _ProblemDetails(item: item, style: body)
+              if (_hasProblemDetails(shown))
+                _ProblemDetails(item: shown, style: body)
               else
-                Text(item.text, style: body),
-              SizedBox(height: CommunityTokens.cardSectionGap - _ReactionButton.tapPadding.top),
+                Text(shown.text, style: body),
+              // The link's tap area already spaces it from the row below.
+              if (hasToggle)
+                TranslationToggle(showingOriginal: showOriginal, onTap: onToggleOriginal)
+              else
+                SizedBox(height: CommunityTokens.cardSectionGap - _ReactionButton.tapPadding.top),
               LayoutBuilder(
                 builder: (context, constraints) => Row(
                   children: [

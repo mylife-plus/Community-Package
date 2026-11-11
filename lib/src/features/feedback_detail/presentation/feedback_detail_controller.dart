@@ -108,6 +108,15 @@ class FeedbackDetailController extends GetxController {
 
   bool isSending(int key) => _sending.contains(key);
 
+  /// "Show original" on the feedback card: its texts as written. Not saved.
+  bool feedbackShowsOriginal = false;
+
+  /// Comments and replies switched to their text as written. Not saved.
+  final _originalComments = <int>{};
+
+  /// [comment] is on show as written, not in the reader's language.
+  bool commentShowsOriginal(FeedbackComment comment) => _originalComments.contains(comment.id);
+
   bool isOpen(FeedbackComment thread) => query.narrows
       ? !_closedThreads.contains(thread.id)
       : _openThreads.contains(thread.id);
@@ -272,6 +281,19 @@ class FeedbackDetailController extends GetxController {
   /// The + : opens or closes the new comment field.
   void toggleNewComment() {
     newCommentOpen = !newCommentOpen;
+    update();
+  }
+
+  /// "Show original" / "Show translation" on the feedback card.
+  void toggleFeedbackOriginal() {
+    feedbackShowsOriginal = !feedbackShowsOriginal;
+    update();
+  }
+
+  /// "Show original" / "Show translation" under [comment].
+  void toggleCommentOriginal(FeedbackComment comment) {
+    final id = comment.id;
+    if (!_originalComments.remove(id)) _originalComments.add(id);
     update();
   }
 

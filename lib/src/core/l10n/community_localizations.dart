@@ -119,6 +119,8 @@ class CommunityLocalizations {
     required this.noCommentsBody,
     required this.commentDeleted,
     required this.edited,
+    required this.showOriginal,
+    required this.showTranslation,
     required this.showReplies,
     required this.hideReplies,
     required this.reply,
@@ -430,6 +432,14 @@ class CommunityLocalizations {
 
   /// After the age of an edited comment: `3d ago · edited`.
   final String edited;
+
+  /// Under a post or comment shown in the reader's language: shows the
+  /// text as it was written.
+  final String showOriginal;
+
+  /// Under a post or comment shown as it was written: back to the
+  /// reader's language.
+  final String showTranslation;
 
   /// For screen readers, on the replies chip.
   final String Function(int count) showReplies;

@@ -107,6 +107,7 @@ class CommunityColors {
     required this.unreadCount,
     required this.unlink,
     required this.tip,
+    required this.link,
   });
 
   static const _dark = CommunityColors._(
@@ -122,6 +123,7 @@ class CommunityColors {
     unreadCount: Color(0xFF2C9DFF),
     unlink: Color(0xFFFF0000),
     tip: Color(0xFF00C00D),
+    link: Color(0xFF0088FF),
   );
 
   static const _light = CommunityColors._(
@@ -137,6 +139,7 @@ class CommunityColors {
     unreadCount: Color(0xFF0066CC),
     unlink: Color(0xFFD00000),
     tip: Color(0xFF00850A),
+    link: Color(0xFF0066CC),
   );
 
   static CommunityColors of(BuildContext context) =>
@@ -176,6 +179,10 @@ class CommunityColors {
 
   /// Tip amounts and totals (specs.md: #00C00D on dark).
   final Color tip;
+
+  /// Text links such as "Show original" (specs.md: links #0088FF on dark;
+  /// a darker blue on light).
+  final Color link;
 
   /// Year and month headers of the Tips tab: Figma's #707070 on black.
   static Color groupHeader(BuildContext context) =>
