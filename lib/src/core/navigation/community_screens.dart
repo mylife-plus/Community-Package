@@ -17,6 +17,7 @@ const communityScreens = ScreenNode(
     ScreenNode('New Feedback', label: _newFeedback),
     ScreenNode('My History', label: _myHistory),
     ScreenNode('Follow the Progress', label: _progress),
+    ScreenNode('Costs & Tips', label: _costsTips),
   ],
 );
 
@@ -27,6 +28,7 @@ String _feedbackDetail(BuildContext c) => CommunityLocalizations.of(c).screenFee
 String _newFeedback(BuildContext c) => CommunityLocalizations.of(c).screenNewFeedback;
 String _myHistory(BuildContext c) => CommunityLocalizations.of(c).screenMyHistory;
 String _progress(BuildContext c) => CommunityLocalizations.of(c).screenProgress;
+String _costsTips(BuildContext c) => CommunityLocalizations.of(c).costsTips;
 
 /// [node]'s title in the app's language, else its saved name.
 String screenLabel(BuildContext context, ScreenNode node) => node.label?.call(context) ?? node.name;

@@ -16,7 +16,16 @@ import 'community_home_controller.dart';
 /// the privacy notice. Links to screens that don't exist yet are left out.
 /// A long-press on the title opens the admin login.
 class CommunityHomeScreen extends StatelessWidget {
-  const CommunityHomeScreen({super.key, this.postGate, this.adminGate, this.createController});
+  const CommunityHomeScreen({
+    super.key,
+    this.postGate,
+    this.adminGate,
+    this.createController,
+    this.paymentLinkUrl,
+  });
+
+  /// For tests. Defaults to the host's `CommunityConfig.paymentLinkUrl`.
+  final String? paymentLinkUrl;
 
   /// For tests. Defaults to a controller on the registered repository.
   final CommunityHomeController Function()? createController;
@@ -41,6 +50,7 @@ class CommunityHomeScreen extends StatelessWidget {
     final l = CommunityLocalizations.of(context);
     final theme = Theme.of(context);
     final onSurface = theme.colorScheme.onSurface;
+    final tipLink = paymentLinkUrl ?? CommunityDependencies.paymentLinkUrl;
     return Scaffold(
       appBar: CommunityAppBar(
         emoji: '❤️',
@@ -92,6 +102,18 @@ class CommunityHomeScreen extends StatelessWidget {
                           label: l.followProgress,
                           onTap: () => CommunityNavigator.openProgress(context),
                         ),
+                        CommunityLinkRow(
+                          emoji: '🤑',
+                          label: l.costsTips,
+                          onTap: () => CommunityNavigator.openCostsTips(context),
+                        ),
+                        // Left out without a Payment Link in the host's config.
+                        if (tipLink != null)
+                          CommunityLinkRow(
+                            emoji: '🧧',
+                            label: l.giveTip,
+                            onTap: () => CommunityNavigator.openExternalUrl(context, tipLink),
+                          ),
                       ],
                     ),
                   ),

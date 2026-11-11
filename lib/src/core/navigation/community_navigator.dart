@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../features/community_home/presentation/community_home_screen.dart';
+import '../../features/costs_tips/presentation/costs_tips_screen.dart';
 import '../../features/feedback_detail/presentation/feedback_detail_screen.dart';
 import '../../features/feedback_list/presentation/feedback_list_screen.dart';
 import '../../data/models/feedback_query.dart';
@@ -20,6 +21,7 @@ abstract final class CommunityRoutes {
   static const newFeedback = '/feedback/new';
   static const myHistory = '/feedback/mine';
   static const progress = '/feedback/progress';
+  static const costsTips = '/costs-tips';
 
   /// Takes the feedback's number as the route's arguments.
   static const feedbackDetail = '/feedback/detail';
@@ -52,6 +54,10 @@ class CommunityNavigator extends StatefulWidget {
   /// Follow the Progress, on top of the current package screen.
   static Future<void> openProgress(BuildContext context) =>
       Navigator.of(context).pushNamed(CommunityRoutes.progress);
+
+  /// Costs & Tips, on top of the current package screen.
+  static Future<void> openCostsTips(BuildContext context) =>
+      Navigator.of(context).pushNamed(CommunityRoutes.costsTips);
 
   /// New Feedback, on top of the current package screen. With
   /// [thenAllFeedback] the post lands on All Feedback instead of the screen
@@ -160,6 +166,11 @@ class _CommunityNavigatorState extends State<CommunityNavigator> {
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => const FeedbackListScreen(scope: FeedbackScope.progress),
+        );
+      case CommunityRoutes.costsTips:
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => const CostsTipsScreen(),
         );
       case CommunityRoutes.newFeedback:
         return MaterialPageRoute<void>(

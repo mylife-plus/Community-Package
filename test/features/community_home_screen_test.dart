@@ -40,7 +40,7 @@ void main() {
 
   final notice = find.byType(PrivacyNoticeSheet);
 
-  testWidgets('shows the intro, all Feedback, follow the Progress and the Privacy Notice link only', (tester) async {
+  testWidgets('shows the intro, the four rows and the Privacy Notice link; give a Tip only with a Payment Link', (tester) async {
     await tester.pumpWidget(app());
 
     expect(find.text('Community App'), findsOneWidget);
@@ -48,8 +48,8 @@ void main() {
     expect(find.text('all Feedback'), findsOneWidget);
     expect(find.text('Privacy Notice'), findsOneWidget);
     expect(find.text('follow the Progress'), findsOneWidget);
-    // These screens come in later slices.
-    expect(find.text('Costs & Tips'), findsNothing);
+    expect(find.text('Costs & Tips'), findsOneWidget);
+    // No Payment Link in this host's config.
     expect(find.text('give a Tip'), findsNothing);
   });
 

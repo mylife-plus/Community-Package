@@ -106,6 +106,7 @@ class CommunityColors {
     required this.unread,
     required this.unreadCount,
     required this.unlink,
+    required this.tip,
   });
 
   static const _dark = CommunityColors._(
@@ -120,6 +121,7 @@ class CommunityColors {
     unread: Color(0xFF0088FF),
     unreadCount: Color(0xFF2C9DFF),
     unlink: Color(0xFFFF0000),
+    tip: Color(0xFF00C00D),
   );
 
   static const _light = CommunityColors._(
@@ -134,6 +136,7 @@ class CommunityColors {
     unread: Color(0xFF0077E6),
     unreadCount: Color(0xFF0066CC),
     unlink: Color(0xFFD00000),
+    tip: Color(0xFF00850A),
   );
 
   static CommunityColors of(BuildContext context) =>
@@ -170,6 +173,22 @@ class CommunityColors {
 
   /// The 🗑 of My History (Settings-17: #FF0000 on dark).
   final Color unlink;
+
+  /// Tip amounts and totals (specs.md: #00C00D on dark).
+  final Color tip;
+
+  /// Year and month headers of the Tips tab: Figma's #707070 on black.
+  static Color groupHeader(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.44);
+
+  /// Outer border of the Costs & Tips switch: Figma's #005AAE is #0088FF
+  /// at 65% on the screen background.
+  static Color segmentBorder(BuildContext context) =>
+      Theme.of(context).colorScheme.primary.withValues(alpha: 0.65);
+
+  /// The unselected half of the Costs & Tips switch: Figma's #838383.
+  static Color segmentUnselected(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.51);
 
   /// Card and chip borders: Figma's #404040 on black is white at 25%.
   static Color border(BuildContext context) =>

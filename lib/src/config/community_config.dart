@@ -6,6 +6,7 @@ class CommunityConfig {
     required this.backendUrl,
     required this.appId,
     this.privacyPolicyUrl,
+    this.paymentLinkUrl,
     this.screens = const [],
   });
 
@@ -20,6 +21,13 @@ class CommunityConfig {
   /// The full Privacy Policy, linked from the privacy notice. Without it the
   /// notice leaves out the link and the sentence around it.
   final String? privacyPolicyUrl;
+
+  /// The app's Stripe Payment Link, for example
+  /// `https://buy.stripe.com/...`. The 🧧 Tip button and "give a Tip" open
+  /// it in the browser. Without it both are left out. The backend reads
+  /// the tips by the same link's ID (`apps.payment_link_id`, see the
+  /// README).
+  final String? paymentLinkUrl;
 
   /// The app's screens, top level first, for the Problem form's screen
   /// picker. Empty: the form asks no screen.

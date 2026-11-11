@@ -41,6 +41,7 @@ void main() {
       'Community > New Feedback',
       'Community > My History',
       'Community > Follow the Progress',
+      'Community > Costs & Tips',
     ]);
   });
 

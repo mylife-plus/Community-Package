@@ -192,6 +192,7 @@ void main() {
       'New Feedback',
       'My History',
       'Follow the Progress',
+      'Costs & Tips',
     ]);
     double left(String name) => tester.getTopLeft(find.descendant(of: picker, matching: find.text(name))).dx;
     expect(left('Sell Items'), greaterThan(left('Inventory')));

@@ -26,7 +26,7 @@ class FakeBackend {
   /// Answers the next `[method] [path]` request, for example
   /// `answerAt('GET', '/v1/feedback/3', ...)`.
   void answerAt(String method, String path, Map<String, dynamic> json, {int status = 200}) =>
-      _queue(method, path).add((_) => http.Response(jsonEncode(json), status));
+      _queue(method, path).add((_) => _json(json, status));
 
   /// Answers the next `[method] [path]` request once [gate] completes.
   void answerAtLater(
@@ -37,8 +37,13 @@ class FakeBackend {
     int status = 200,
   }) => _queue(method, path).add((_) async {
     await gate;
-    return http.Response(jsonEncode(json), status);
+    return _json(json, status);
   });
+
+  /// UTF-8, like the Worker: `http.Response` would encode a String as
+  /// Latin-1 and fail on emoji.
+  static http.Response _json(Map<String, dynamic> json, int status) =>
+      http.Response.bytes(utf8.encode(jsonEncode(json)), status, headers: {'content-type': 'application/json; charset=utf-8'});
 
   void failAt(
     String method,

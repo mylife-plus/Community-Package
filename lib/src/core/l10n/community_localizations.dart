@@ -195,6 +195,19 @@ class CommunityLocalizations {
     required this.screenProgress,
     required this.emptyProgressTitle,
     required this.emptyProgressBody,
+    required this.costsTips,
+    required this.costsTab,
+    required this.tipsTab,
+    required this.total,
+    required this.giveTip,
+    required this.tipButton,
+    required this.emptyCostsTitle,
+    required this.emptyCostsBody,
+    required this.emptyTipsTitle,
+    required this.emptyTipsBody,
+    required this.tipsJustChecked,
+    required this.tipsCheckFailed,
+    required this.monthNames,
   });
 
   /// Add to the host app's `localizationsDelegates`.
@@ -535,6 +548,31 @@ class CommunityLocalizations {
   final String screenProgress;
   final String emptyProgressTitle;
   final String emptyProgressBody;
+
+  /// Costs & Tips (Settings-19, -21): the screen title, the Community App
+  /// row and the picker entry; the two tabs; the Total row.
+  final String costsTips;
+  final String costsTab;
+  final String tipsTab;
+  final String total;
+
+  /// The Community App row (Hashtag Groups) and the 🧧 header button's
+  /// tooltip. Both open the app's Stripe Payment Link.
+  final String giveTip;
+  final String tipButton;
+
+  final String emptyCostsTitle;
+  final String emptyCostsBody;
+  final String emptyTipsTitle;
+  final String emptyTipsBody;
+
+  /// After a pull-to-refresh of the Tips tab: Stripe was read less than a
+  /// minute ago (it is read at most once a minute), or could not be read.
+  final String tipsJustChecked;
+  final String tipsCheckFailed;
+
+  /// January to December, for the month headers of the Tips tab.
+  final List<String> monthNames;
 }
 
 class _CommunityLocalizationsDelegate extends LocalizationsDelegate<CommunityLocalizations> {
