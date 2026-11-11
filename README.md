@@ -194,8 +194,14 @@ Feedback routes need `X-App-Id`; writes also need `X-Anon-Id`. Admin requests se
 | POST | `/v1/admin/login` | `{"email", "password"}` → `{"token"}`. Needs no `X-App-Id` |
 | PATCH | `/v1/admin/feedback/:number` | Admin: any of `status` (`planned`, `in_progress`, `done`), `costCents` (0 to 100000000) and `githubUrl` (a `https://github.com/` link); `null` clears one. A new status is added to the timeline |
 | POST | `/v1/admin/blocks` | Admin: `{"feedbackNumber"}` or `{"commentId"}`, plus `reason` (`private_info`, `unrelated`, `hate`) and `days` (1 to 365). Blocks the author in this app and deletes the content; returns `{"block": {"reason", "until"}, "feedback"}` (`feedback` is null when the feedback itself was deleted) |
-| GET | `/v1/costs` | `{"totalCents", "items"}`: the feedback the admin set a cost on, newest first, and the sum of their costs |
-| GET | `/v1/tips` | `{"totalCents", "items": [{"name", "amountCents", "createdAt"}]}`: the app's tips, newest first. Reads Stripe first when the last read is older than 15 minutes |
+| GET | `/v1/costs` | `{"totalCents", "items", "manual"}`: the feedback the admin set a cost on and the costs the admin added (`manual`: `{"id", "date", "description", "amountCents", "category": {"id", "emoji", "name"}}`), each newest first, and the sum of all of them |
+| GET | `/v1/tips` | `{"totalCents", "items": [{"name", "amountCents", "createdAt"}]}`: the app's tips, newest first, including the ones the admin added (these also have `"manual": true`, `id`, `emoji`, `title` and `date`). Reads Stripe first when the last read is older than 15 minutes |
+| GET | `/v1/admin/cost-categories` | Admin: `{"items": [{"id", "emoji", "name"}]}`, oldest first. Every app starts with 🔄 Maintenance |
+| POST | `/v1/admin/cost-categories` | Admin: `{"emoji", "name"}` (one emoji; name up to 25 characters). A name the app already has returns that category |
+| POST | `/v1/admin/costs` | Admin: `{"date": "YYYY-MM-DD", "categoryId", "description", "amountCents"}` (description up to 100 characters, 1 to 100000000 cents): a cost that belongs to no feedback |
+| DELETE | `/v1/admin/costs/:id` | Admin: deletes such a cost |
+| POST | `/v1/admin/tips` | Admin: `{"date": "YYYY-MM-DD", "emoji", "title", "amountCents"}` (title up to 25 characters): a tip given outside Stripe |
+| DELETE | `/v1/admin/tips/:id` | Admin: deletes such a tip |
 | POST | `/v1/similar` | `{"text": "..."}` (15 to 2000 characters) → `{"items": [...]}`: up to 5 feedback items of the same app with a similar meaning, in any language, best first. The text is never stored or logged |
 
 Errors always use this shape:
