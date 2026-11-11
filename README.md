@@ -30,6 +30,7 @@ await CommunityPackage.init(const CommunityConfig(
   backendUrl: 'https://<worker>.workers.dev',
   appId: 'inventory',
   privacyPolicyUrl: 'https://example.com/privacy', // optional
+  paymentLinkUrl: 'https://buy.stripe.com/...',     // optional: tips (see "Tips")
   screens: [ // optional: the Problem form's screen picker
     ScreenNode('Inventory', children: [
       ScreenNode('Sell Items', children: [ScreenNode('Add Items')]),
@@ -60,6 +61,7 @@ ValueListenableBuilder<int>(
 
 - `hasUnread` and `unreadCount` tell how many of the user's own feedback have news: comments from someone else or a new status since they last opened it. They show the last known answer at startup, and ask the server again at `init`, when the app comes back to the foreground and when the community screens close. `CommunityPackage.refreshUnread()` asks now. Before `init` they read false and 0.
 - Labels come in English, German, Spanish, French and Portuguese (Portugal), picked by the app's language code (`de_AT` gets German, `pt_BR` Portuguese). Other languages, and apps without the delegate, get English.
+- `paymentLinkUrl` is the app's Stripe Payment Link. "give a Tip" on the Community App screen and the 🧧 button on Costs & Tips open it in the browser; without it both are left out. The Costs & Tips screen is always there.
 - Without `privacyPolicyUrl` the privacy notice leaves out the "Read our full Privacy Policy" sentence.
 - `screens` lists the app's screens, top level first, in the order they should appear. Write the names in English: they are saved with each Problem as a path (`Inventory > Sell Items > Add Items`), so everyone reads the same names in every language. Give each screen a `label` (`label: (context) => ...`) to show its title in the app's language in the picker and on Problem cards; the saved path stays in English, and screens without a label show their name. The picker adds the package's own screens under "Community", with their own labels. Without `screens` the Problem form asks no screen.
 - Problems carry the OS version, the app version and the phone model, read with `device_info_plus` and `package_info_plus`. Both are kept below the versions that need Android Gradle Plugin 8.12.1.
@@ -101,11 +103,12 @@ npx wrangler d1 execute community --remote \
 npx wrangler secret put ADMIN_EMAIL
 npx wrangler secret put ADMIN_PASSWORD
 npx wrangler secret put JWT_SECRET    # a long random value: openssl rand -base64 64
+npx wrangler secret put STRIPE_SECRET_KEY   # see "Tips" below
 
 npm run deploy      # prints https://<name>.<your-subdomain>.workers.dev
 ```
 
-Use that URL as `backendUrl` in the app. Check it with `GET /v1/health`. The deploy stops with an error while one of the three secrets is missing.
+Use that URL as `backendUrl` in the app. Check it with `GET /v1/health`. The deploy stops with an error while one of the four secrets is missing.
 
 New feedback goes into the index as it is posted. Feedback that is already in the database (from an older version, an import, or `seed/dev.sql`) needs one run of:
 
@@ -118,6 +121,23 @@ It uses your `wrangler.jsonc` and `wrangler login`. New vectors can take a minut
 `seed/dev.sql` fills a database with invented sample data for development. It deletes everything first, so never run it on a database in use.
 
 Each rate limit's `namespace_id` must be unique within your Cloudflare account; change them if another Worker already uses 1001–1008.
+
+### Tips (Stripe)
+
+Each app gets its own Stripe Payment Link, so each app shows only its own tips. The app opens the link in the browser; the Worker reads the completed payments from the Stripe API and keeps them in D1. The apps never talk to Stripe, and no personal data of the person tipping is stored or shown: only the product name, the amount and the time. Amounts are in USD; payments in another currency are left out.
+
+1. In the Stripe Dashboard, for each app: create a product (its name shows on each tip, for example "☕️ Coffee Tip") with a one-time USD price where the customer chooses the amount, then a Payment Link for it. Note the link's ID (`plink_...`) and URL (`https://buy.stripe.com/...`).
+2. Create a restricted key (Developers → API keys → Create restricted key) with **Read** on **Checkout Sessions** and nothing else, and store it on the Worker: `npx wrangler secret put STRIPE_SECRET_KEY`. Use a test-mode key while testing.
+3. Put each link's ID on its app's row:
+
+   ```bash
+   npx wrangler d1 execute community --remote \
+     --command "UPDATE apps SET payment_link_id = 'plink_...' WHERE id = 'myapp'"
+   ```
+
+4. Put each link's URL in that app's `CommunityConfig(paymentLinkUrl: ...)`.
+
+A cron trigger (every 15 minutes, `triggers.crons` in the wrangler config) reads new payments for every app with a link; `GET /v1/tips` also reads them first when the last read is older than 15 minutes. If Stripe can't be reached, the tips already read are shown. A payment counts once Stripe reports it as paid.
 
 ### Admin
 
@@ -135,6 +155,7 @@ The admin can also block the author of a feedback or comment (🚫 in the edit s
   ADMIN_EMAIL=admin@example.com
   ADMIN_PASSWORD=<a password>
   JWT_SECRET=<openssl rand -base64 64>
+  STRIPE_SECRET_KEY=<a test-mode restricted key>
   ```
 
 ### Develop
@@ -150,7 +171,7 @@ Change bindings or limits in both `wrangler.example.jsonc` and your `wrangler.js
 
 Writes are rate-limited per anonymous ID and per IP with the Workers Rate Limiting binding: posts 10 per minute per ID and 60 per IP, hearts 30 per minute per ID and 120 per IP, comments 10 per minute per ID and 60 per IP, each counted apart so hearts or comments never block a post. Similar searches are limited to 60 per minute per IP, admin logins to 5 per minute per IP. The limits are set in `ratelimits` in the wrangler config.
 
-The tests use made-up admin secrets from `vitest.config.ts`, not `.dev.vars`.
+The tests use made-up admin secrets and a made-up Stripe key from `vitest.config.ts`, not `.dev.vars`, and answer Stripe's API with a fake, so they never call Stripe.
 
 ### Endpoints
 
@@ -173,6 +194,8 @@ Feedback routes need `X-App-Id`; writes also need `X-Anon-Id`. Admin requests se
 | POST | `/v1/admin/login` | `{"email", "password"}` → `{"token"}`. Needs no `X-App-Id` |
 | PATCH | `/v1/admin/feedback/:number` | Admin: any of `status` (`planned`, `in_progress`, `done`), `costCents` (0 to 100000000) and `githubUrl` (a `https://github.com/` link); `null` clears one. A new status is added to the timeline |
 | POST | `/v1/admin/blocks` | Admin: `{"feedbackNumber"}` or `{"commentId"}`, plus `reason` (`private_info`, `unrelated`, `hate`) and `days` (1 to 365). Blocks the author in this app and deletes the content; returns `{"block": {"reason", "until"}, "feedback"}` (`feedback` is null when the feedback itself was deleted) |
+| GET | `/v1/costs` | `{"totalCents", "items"}`: the feedback the admin set a cost on, newest first, and the sum of their costs |
+| GET | `/v1/tips` | `{"totalCents", "items": [{"name", "amountCents", "createdAt"}]}`: the app's tips, newest first. Reads Stripe first when the last read is older than 15 minutes |
 | POST | `/v1/similar` | `{"text": "..."}` (15 to 2000 characters) → `{"items": [...]}`: up to 5 feedback items of the same app with a similar meaning, in any language, best first. The text is never stored or logged |
 
 Errors always use this shape:
