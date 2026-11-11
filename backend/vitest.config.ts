@@ -79,6 +79,8 @@ export default defineConfig({
             ADMIN_EMAIL: 'admin@example.com',
             ADMIN_PASSWORD: 'test-password',
             JWT_SECRET: 'test-jwt-secret-that-is-long-enough-for-hs256',
+            // Made-up Stripe key; test/tips.test.ts fakes Stripe's API.
+            STRIPE_SECRET_KEY: 'rk_test_fake',
           },
           serviceBindings: {
             AI: { name: 'fake-bindings', entrypoint: 'FakeAi' },

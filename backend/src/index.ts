@@ -1,12 +1,15 @@
 import { Hono } from 'hono';
 import { appContext } from './lib/context';
 import { ApiError, errorResponse } from './lib/errors';
+import { syncAllTips } from './lib/stripe';
 import { admin } from './routes/admin';
 import { comments } from './routes/comments';
+import { costs } from './routes/costs';
 import { feedback } from './routes/feedback';
 import { health } from './routes/health';
 import { me } from './routes/me';
 import { similar } from './routes/similar';
+import { tips } from './routes/tips';
 
 const app = new Hono<{ Bindings: Env }>().basePath('/v1');
 
@@ -23,6 +26,10 @@ app.use('/me/*', appContext);
 app.route('/me', me);
 app.use('/similar', appContext);
 app.route('/similar', similar);
+app.use('/costs', appContext);
+app.route('/costs', costs);
+app.use('/tips', appContext);
+app.route('/tips', tips);
 // The login needs no X-App-Id; the admin's feedback routes add it themselves.
 app.route('/admin', admin);
 
@@ -34,4 +41,10 @@ app.onError((err, c) => {
   return errorResponse(c, new ApiError('server_error', 'Something went wrong', 500));
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  // Cron trigger (wrangler config): reads new tips from Stripe.
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(syncAllTips(env));
+  },
+} satisfies ExportedHandler<Env>;

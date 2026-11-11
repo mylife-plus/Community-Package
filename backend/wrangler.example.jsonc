@@ -97,6 +97,12 @@
   // Set each with `npx wrangler secret put <NAME>` (see the README). Deploys
   // fail while one is missing. For `wrangler dev`, put them in .dev.vars.
   "secrets": {
-    "required": ["ADMIN_EMAIL", "ADMIN_PASSWORD", "JWT_SECRET"]
+    "required": ["ADMIN_EMAIL", "ADMIN_PASSWORD", "JWT_SECRET", "STRIPE_SECRET_KEY"]
+  },
+  // Reads new tips from Stripe for every app with a Payment Link
+  // (src/lib/stripe.ts). GET /v1/tips also refreshes them when they are
+  // older than 15 minutes.
+  "triggers": {
+    "crons": ["*/15 * * * *"]
   }
 }
