@@ -3,7 +3,7 @@ import { login } from '../lib/admin';
 import { BLOCK_REASONS, type BlockReason, MAX_BLOCK_DAYS, blockUntil } from '../lib/blocks';
 import { type AppEnv, appContext, requireAdmin } from '../lib/context';
 import { ApiError } from '../lib/errors';
-import { FEEDBACK_SELECT, type FeedbackRow, toFeedbackJson } from '../lib/feedback';
+import { FEEDBACK_SELECT, type FeedbackRow, feedbackJson } from '../lib/feedback';
 import { adminLoginRateLimit } from '../lib/rateLimit';
 import { removeFeedback } from '../lib/similar';
 import { graphemeCount, readJsonBody, readPathId } from '../lib/text';
@@ -92,7 +92,7 @@ admin.patch('/feedback/:number', appContext, requireAdmin, async (c) => {
   const results = await db.batch(statements);
   const row = results.at(-1)?.results[0] as FeedbackRow | undefined;
   if (!row) throw new ApiError('not_found', 'Feedback not found', 404);
-  return c.json(toFeedbackJson(row));
+  return c.json((await feedbackJson(c, [row]))[0]);
 });
 
 function readChanges(fields: Record<string, unknown>): AdminChanges {
@@ -173,7 +173,7 @@ admin.post('/blocks', appContext, requireAdmin, async (c) => {
       )
       .bind(appId, author, targetType, targetId, reason, until, now, text, feedbackNumber);
 
-  let feedback: ReturnType<typeof toFeedbackJson> | null = null;
+  let feedback: Awaited<ReturnType<typeof feedbackJson>>[number] | null = null;
   if (target.type === 'feedback') {
     const row = await db
       .prepare('SELECT id, number, text, author_id, is_admin FROM feedback WHERE app_id = ?1 AND number = ?2')
@@ -209,7 +209,7 @@ admin.post('/blocks', appContext, requireAdmin, async (c) => {
       db.prepare(`SELECT ${FEEDBACK_SELECT} FROM feedback f WHERE f.id = ?2`).bind(c.get('anonId'), row.feedback_id),
     ]);
     const item = results.at(-1)?.results[0] as FeedbackRow | undefined;
-    feedback = item ? toFeedbackJson(item) : null;
+    feedback = item ? ((await feedbackJson(c, [item]))[0] ?? null) : null;
   }
 
   return c.json({ block: { reason, until: new Date(until).toISOString() }, feedback }, 201);

@@ -74,6 +74,8 @@ describe('POST /v1/feedback', () => {
       unreadStatus: false,
       createdAt: expect.any(String),
       updatedAt: item.createdAt,
+      translation: null,
+      translationPending: false,
     });
     expect(await nextNumber('inventory')).toBe(27);
   });

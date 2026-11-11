@@ -76,7 +76,7 @@ CREATE TABLE blocks (
 );
 
 CREATE TABLE translations (
-  source_hash TEXT NOT NULL,           -- sha256(text), so an edit changes the hash
+  source_hash TEXT NOT NULL,           -- sha256(lang + '\n' + text), so an edit changes the hash
   target_lang TEXT NOT NULL,
   text TEXT NOT NULL,
   PRIMARY KEY (source_hash, target_lang)

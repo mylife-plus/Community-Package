@@ -140,6 +140,8 @@ describe('GET /v1/feedback/:number/comments', () => {
       parentId: null,
       text: 'Second',
       lang: 'en',
+      translatedText: null,
+      translationPending: false,
       isAdmin: true,
       isMine: false,
       deleted: false,

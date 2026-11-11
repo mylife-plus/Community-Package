@@ -154,6 +154,8 @@ describe('GET /v1/feedback list', () => {
       unreadStatus: false,
       createdAt: new Date(T0 + 25 * HOUR).toISOString(),
       updatedAt: new Date(T0 + 25 * HOUR).toISOString(),
+      translation: null,
+      translationPending: false,
     });
     expect(body.items[2]).toMatchObject({ number: 23, status: 'in_progress', costCents: 5000 });
     expect(JSON.stringify(body)).not.toContain(ANON_B);

@@ -3,12 +3,14 @@ import { refuseBlocked } from '../lib/blocks';
 import { type AppEnv, requireAnonId, requireAnonIdOrAdmin } from '../lib/context';
 import { encodeCursor } from '../lib/cursor';
 import { ApiError } from '../lib/errors';
-import { FEEDBACK_SELECT, type FeedbackRow, toFeedbackJson } from '../lib/feedback';
+import { FEEDBACK_SELECT, type FeedbackRow, feedbackJson, problemText } from '../lib/feedback';
 import { cursorAfter, listSql, readListQuery } from '../lib/listQuery';
 import { commentRateLimit, reactionRateLimit, writeRateLimit } from '../lib/rateLimit';
 import { indexFeedback, removeFeedback } from '../lib/similar';
 import { MAX_TEXT_LENGTH, graphemeCount, readJsonBody, readLang, readPathId, readText } from '../lib/text';
 import { createComment, listComments } from './comments';
+
+export { problemText };
 
 export const PAGE_SIZE = 20;
 
@@ -49,7 +51,7 @@ feedback.get('/', async (c) => {
   const last = page.at(-1);
   const nextCursor = results.length > PAGE_SIZE && last ? encodeCursor(cursorAfter(query.sort, last)) : null;
 
-  return c.json({ items: page.map(toFeedbackJson), nextCursor });
+  return c.json({ items: await feedbackJson(c, page), nextCursor });
 });
 
 // One feedback, for the detail screen.
@@ -59,7 +61,7 @@ feedback.get('/:number', async (c) => {
     .bind(c.get('anonId'), c.get('appId'), number)
     .first<FeedbackRow>();
   if (!row) throw new ApiError('not_found', 'Feedback not found', 404);
-  return c.json(toFeedbackJson(row));
+  return c.json((await feedbackJson(c, [row]))[0]);
 });
 
 // The author opened their feedback: its comments and status so far are
@@ -156,7 +158,7 @@ feedback.patch('/:number', requireAnonIdOrAdmin, refuseBlocked, writeRateLimit, 
       ),
     );
   }
-  return c.json(toFeedbackJson(item));
+  return c.json((await feedbackJson(c, [item]))[0]);
 });
 
 type EditableRow = {
@@ -278,7 +280,7 @@ async function setReaction(c: Context<AppEnv>, on: boolean) {
 
   const row = results[2]?.results[0] as FeedbackRow | undefined;
   if (!row) throw new ApiError('not_found', 'Feedback not found', 404);
-  return c.json(toFeedbackJson(row));
+  return c.json((await feedbackJson(c, [row]))[0]);
 }
 
 /** A feedback number from the path. */
@@ -348,7 +350,7 @@ feedback.post('/', requireAnonId, refuseBlocked, writeRateLimit, async (c) => {
       (err) => console.error('similar: indexing failed', { id: row.id, error: err instanceof Error ? err.message : String(err) }),
     ),
   );
-  return c.json(toFeedbackJson(row), 201);
+  return c.json((await feedbackJson(c, [row]))[0], 201);
 });
 
 async function readCreateBody(request: Request): Promise<NewFeedback> {
@@ -422,11 +424,3 @@ function readOptional(value: unknown, field: string, maxLength: number): string 
   return trimmed;
 }
 
-/**
- * The text of a Problem, kept for search, similar search and translation:
- * the description (if any), a blank line, then the numbered steps.
- */
-export function problemText(description: string | null, steps: string[]): string {
-  const numbered = steps.map((step, i) => `${i + 1}. ${step}`).join('\n');
-  return description === null ? numbered : `${description}\n\n${numbered}`;
-}

@@ -32,8 +32,24 @@ function cosine(a, b) {
   return dot;
 }
 
+/** Every translation asked for: { text, source_lang, target_lang }. */
+const translations = [];
+let failNextTranslations = 0;
+let translateDelayMs = 0;
+
+// "[de] text": shows which language a text was translated into. A text
+// starting with "same:" comes back unchanged, like a name or a number; one
+// starting with "Padded" comes back with three words added.
+function fakeTranslation(input) {
+  if (input.text.startsWith('same:')) return input.text;
+  // A single word the model pads out with words of its own.
+  if (input.text.startsWith('Padded')) return `${input.text} ist sehr gut`;
+  return `[${input.target_lang}] ${input.text}`;
+}
+
 export class FakeAi extends WorkerEntrypoint {
   async run(model, input) {
+    if (model === '@cf/meta/m2m100-1.2b') return this.translate(input);
     if (model !== '@cf/baai/bge-m3') throw new Error(`Unexpected model ${model}`);
     const texts = Array.isArray(input.text) ? input.text : [input.text];
     embedded.push(...texts);
@@ -45,7 +61,28 @@ export class FakeAi extends WorkerEntrypoint {
     return { shape: [texts.length, DIMENSIONS], data: texts.map(fakeEmbedding) };
   }
 
+  async translate(input) {
+    translations.push({ text: input.text, source_lang: input.source_lang, target_lang: input.target_lang });
+    if (translateDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, translateDelayMs));
+    if (failNextTranslations > 0) {
+      failNextTranslations--;
+      throw new Error('Translation failed');
+    }
+    return { translated_text: fakeTranslation(input) };
+  }
+
   // Test controls, not part of the real binding.
+  translatedInputs() {
+    return [...translations];
+  }
+  /** The next [count] translations throw. */
+  failNextTranslations(count = 1) {
+    failNextTranslations = count;
+  }
+  /** Every translation takes this long from now on (0 to stop). */
+  delayTranslations(ms) {
+    translateDelayMs = ms;
+  }
   embeddedTexts() {
     return [...embedded];
   }

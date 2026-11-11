@@ -1,3 +1,7 @@
+import type { Context } from 'hono';
+import type { AppEnv } from './context';
+import { Translator } from './translate';
+
 /**
  * When the caller last opened their own feedback `f`: the read mark, or the
  * time they posted it. `?1` is the caller's anonymous ID.
@@ -92,6 +96,69 @@ export function toFeedbackJson(row: FeedbackRow) {
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
   };
+}
+
+/**
+ * [rows] as JSON, each with `translation` (the reader's language, or null
+ * to show the original) and `translationPending`. See lib/translate.ts.
+ */
+export async function feedbackJson(c: Context<AppEnv>, rows: FeedbackRow[], translator = new Translator(c)) {
+  for (const row of rows) wantFeedback(translator, row);
+  await translator.run();
+  return rows.map((row) => translatedFeedbackJson(translator, row));
+}
+
+/** Asks [translator] for the texts of [row] that a reader sees. */
+export function wantFeedback(translator: Translator, row: FeedbackRow): void {
+  const steps = parseSteps(row);
+  if (row.type === 'problem' && steps !== null) {
+    translator.want(row.lang, row.description);
+    for (const step of steps) translator.want(row.lang, step);
+  } else {
+    translator.want(row.lang, row.text);
+  }
+}
+
+/**
+ * [row] as JSON with its translation, once [translator] has run.
+ *
+ * A Problem's description and steps are translated one by one; any part
+ * not translated keeps its original, and its `text` is rebuilt from the
+ * parts. `translation` is null when no part is translated.
+ */
+export function translatedFeedbackJson(translator: Translator, row: FeedbackRow) {
+  const json = toFeedbackJson(row);
+  const steps = json.steps;
+  if (row.type === 'problem' && steps !== null) {
+    const description = row.description === null ? null : translator.get(row.lang, row.description);
+    const translatedSteps = steps.map((step) => translator.get(row.lang, step));
+    const parts = description === null ? translatedSteps : [description, ...translatedSteps];
+    const anyText = parts.some((part) => part.text !== null);
+    const newDescription = description === null ? null : (description.text ?? row.description);
+    const newSteps = translatedSteps.map((part, i) => part.text ?? steps[i]!);
+    return {
+      ...json,
+      translation: anyText
+        ? { text: problemText(newDescription, newSteps), description: newDescription, steps: newSteps }
+        : null,
+      translationPending: parts.some((part) => part.pending),
+    };
+  }
+  const text = translator.get(row.lang, row.text);
+  return {
+    ...json,
+    translation: text.text === null ? null : { text: text.text, description: null, steps: null },
+    translationPending: text.pending,
+  };
+}
+
+/**
+ * The text of a Problem, kept for search, similar search and translation:
+ * the description (if any), a blank line, then the numbered steps.
+ */
+export function problemText(description: string | null, steps: string[]): string {
+  const numbered = steps.map((step, i) => `${i + 1}. ${step}`).join('\n');
+  return description === null ? numbered : `${description}\n\n${numbered}`;
 }
 
 function parseSteps(row: FeedbackRow): string[] | null {

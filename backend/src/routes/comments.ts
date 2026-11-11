@@ -3,10 +3,11 @@ import { refuseBlocked } from '../lib/blocks';
 import { type AppEnv, requireAnonIdOrAdmin } from '../lib/context';
 import { type Cursor, decodeCursor, encodeCursor } from '../lib/cursor';
 import { ApiError } from '../lib/errors';
-import { FEEDBACK_SELECT, type FeedbackRow, toFeedbackJson } from '../lib/feedback';
+import { FEEDBACK_SELECT, type FeedbackRow, feedbackJson, translatedFeedbackJson, wantFeedback } from '../lib/feedback';
 import { readSearchMatch } from '../lib/listQuery';
 import { commentRateLimit } from '../lib/rateLimit';
 import { readJsonBody, readLang, readPathId, readText } from '../lib/text';
+import { Translator } from '../lib/translate';
 
 /** Top-level comments per page. Each comes with all its replies. */
 export const COMMENT_PAGE_SIZE = 20;
@@ -41,14 +42,26 @@ type CommentRow = {
 
 type ThreadRow = CommentRow & { reply_count: number };
 
-/** The JSON shape of a comment. Top-level comments carry their replies, oldest first. */
-function toCommentJson(row: CommentRow, replies: CommentRow[]): Record<string, unknown> {
+/** Asks [translator] for the texts of [rows] that a reader sees. */
+function wantComments(translator: Translator, rows: CommentRow[]): void {
+  for (const row of rows) if (row.deleted_at === null) translator.want(row.lang, row.text);
+}
+
+/**
+ * The JSON shape of a comment, once [translator] has run. Top-level
+ * comments carry their replies, oldest first. `translatedText` is the text
+ * in the reader's language, or null to show the original.
+ */
+function toCommentJson(translator: Translator, row: CommentRow, replies: CommentRow[]): Record<string, unknown> {
   const deleted = row.deleted_at !== null;
+  const translated = deleted ? { text: null, pending: false } : translator.get(row.lang, row.text);
   return {
     id: row.id,
     parentId: row.parent_id,
     text: deleted ? '' : row.text,
     lang: row.lang,
+    translatedText: translated.text,
+    translationPending: translated.pending,
     isAdmin: row.is_admin === 1,
     isMine: !deleted && row.is_mine === 1,
     deleted,
@@ -56,7 +69,7 @@ function toCommentJson(row: CommentRow, replies: CommentRow[]): Record<string, u
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
     replyCount: replies.length,
-    replies: replies.map((reply) => toCommentJson(reply, [])),
+    replies: replies.map((reply) => toCommentJson(translator, reply, [])),
   };
 }
 
@@ -148,8 +161,13 @@ export async function listComments(c: Context<AppEnv>, number: number) {
   const nextCursor =
     results.length > COMMENT_PAGE_SIZE && last ? encodeCursor(threadCursor(sort, last)) : null;
 
+  const translator = new Translator(c);
+  wantComments(translator, page);
+  for (const list of replies.values()) wantComments(translator, list);
+  await translator.run();
+
   return c.json({
-    items: page.map((row) => toCommentJson(row, replies.get(row.id) ?? [])),
+    items: page.map((row) => toCommentJson(translator, row, replies.get(row.id) ?? [])),
     nextCursor,
   });
 }
@@ -237,7 +255,14 @@ export async function createComment(c: Context<AppEnv>, number: number) {
   if (!row) throw new ApiError('bad_request', 'Invalid parentId', 400, { field: 'parentId' });
   const item = results[2]?.results[0] as FeedbackRow | undefined;
   if (!item) throw new ApiError('not_found', 'Feedback not found', 404);
-  return c.json({ comment: toCommentJson(row, []), feedback: toFeedbackJson(item) }, 201);
+  const translator = new Translator(c);
+  wantComments(translator, [row]);
+  wantFeedback(translator, item);
+  await translator.run();
+  return c.json(
+    { comment: toCommentJson(translator, row, []), feedback: translatedFeedbackJson(translator, item) },
+    201,
+  );
 }
 
 function readParentId(value: unknown): number | null {
@@ -294,7 +319,10 @@ comments.patch('/:id', requireAnonIdOrAdmin, refuseBlocked, commentRateLimit, as
     .first<CommentRow>();
   if (!row) throw new ApiError('not_found', 'Comment not found', 404);
   const replies = own.parent_id === null ? ((await repliesOf(db, anonId, [own.id])).get(own.id) ?? []) : [];
-  return c.json({ comment: toCommentJson(row, replies) });
+  const translator = new Translator(c);
+  wantComments(translator, [row, ...replies]);
+  await translator.run();
+  return c.json({ comment: toCommentJson(translator, row, replies) });
 });
 
 // Delete. A top-level comment with replies stays as an empty placeholder
@@ -312,7 +340,7 @@ comments.delete('/:id', requireAnonIdOrAdmin, commentRateLimit, async (c) => {
 
   const item = results.at(-1)?.results[0] as FeedbackRow | undefined;
   if (!item) throw new ApiError('not_found', 'Feedback not found', 404);
-  return c.json({ feedback: toFeedbackJson(item) });
+  return c.json({ feedback: (await feedbackJson(c, [item]))[0] });
 });
 
 /**

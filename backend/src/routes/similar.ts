@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { type AppEnv } from '../lib/context';
 import { ApiError } from '../lib/errors';
-import { FEEDBACK_SELECT, type FeedbackRow, toFeedbackJson } from '../lib/feedback';
+import { FEEDBACK_SELECT, type FeedbackRow, feedbackJson } from '../lib/feedback';
 import { similarRateLimit } from '../lib/rateLimit';
 import { findSimilar } from '../lib/similar';
 import { graphemeCount, readJsonBody } from '../lib/text';
@@ -45,11 +45,11 @@ similar.post('/', similarRateLimit, async (c) => {
     .all<FeedbackRow>();
 
   const byId = new Map(results.map((row) => [row.id, row]));
-  const items = ids.flatMap((id) => {
+  const rows = ids.flatMap((id) => {
     const row = byId.get(id);
-    return row ? [toFeedbackJson(row)] : [];
+    return row ? [row] : [];
   });
-  return c.json({ items });
+  return c.json({ items: await feedbackJson(c, rows) });
 });
 
 function readSearchText(fields: Record<string, unknown>): string {
