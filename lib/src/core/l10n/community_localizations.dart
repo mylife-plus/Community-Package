@@ -207,6 +207,22 @@ class CommunityLocalizations {
     required this.emptyTipsBody,
     required this.tipsJustChecked,
     required this.tipsCheckFailed,
+    required this.today,
+    required this.addCost,
+    required this.addTip,
+    required this.date,
+    required this.category,
+    required this.description,
+    required this.tipTitle,
+    required this.tipAmount,
+    required this.newCategory,
+    required this.categoryName,
+    required this.chooseEmoji,
+    required this.enterDescription,
+    required this.enterTitle,
+    required this.enterName,
+    required this.deleteCostTitle,
+    required this.deleteTipTitle,
     required this.monthNames,
   });
 
@@ -570,6 +586,29 @@ class CommunityLocalizations {
   /// minute ago (it is read at most once a minute), or could not be read.
   final String tipsJustChecked;
   final String tipsCheckFailed;
+
+  /// The age of a manual cost or tip added today (they have a day only).
+  final String today;
+
+  /// The admin's add Cost and add Tip sheets (Settings-20, -22), and the
+  /// new Category popup.
+  final String addCost;
+  final String addTip;
+  final String date;
+  final String category;
+  final String description;
+  final String tipTitle;
+  final String tipAmount;
+  final String newCategory;
+  final String categoryName;
+  final String chooseEmoji;
+  final String enterDescription;
+  final String enterTitle;
+  final String enterName;
+
+  /// Asked before the admin deletes a manual cost or tip.
+  final String deleteCostTitle;
+  final String deleteTipTitle;
 
   /// January to December, for the month headers of the Tips tab.
   final List<String> monthNames;

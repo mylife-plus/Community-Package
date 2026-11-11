@@ -1,10 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/di/community_dependencies.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/l10n/community_localizations.dart';
 import '../../../core/navigation/community_navigator.dart';
 import '../../../core/state/loading_state.dart';
+import '../../../core/theme/community_icons.dart';
 import '../../../core/theme/community_tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/community_app_bar.dart';
@@ -18,11 +22,16 @@ import '../../../core/widgets/feedback_card_skeleton.dart';
 import '../../../data/models/costs_tips.dart';
 import '../../../data/models/feedback_item.dart';
 import '../../privacy/presentation/post_gate.dart';
+import 'add_cost_tip_sheets.dart';
 import 'costs_tips_controller.dart';
 
 /// Costs & Tips (Settings-19, -21): the 🧧 button opens the app's Stripe
 /// Payment Link; the switch shows the costs (feedback with a cost set by
 /// the admin) or the tips by year and month. All amounts in USD.
+///
+/// The admin also gets a + next to Total, for a cost that belongs to no
+/// feedback (Settings-20) or a tip given outside Stripe (Settings-22), and
+/// deletes those by tapping them.
 class CostsTipsScreen extends StatelessWidget {
   const CostsTipsScreen({super.key, this.createController, this.paymentLinkUrl, this.postGate});
 
@@ -51,54 +60,64 @@ class CostsTipsScreen extends StatelessWidget {
           () => CostsTipsController(
             CommunityDependencies.costsTipsRepository,
             CommunityDependencies.feedbackRepository,
+            CommunityDependencies.adminRepository,
           ),
-      builder: (controller) => Scaffold(
-        appBar: CommunityAppBar(
-          emoji: '🤑',
-          title: l.costsTips,
-          actions: [
-            if (link != null) ...[
-              TipButton(
-                tooltip: l.tipButton,
-                onPressed: () {
-                  controller.onTipLinkOpened();
-                  CommunityNavigator.openExternalUrl(context, link);
-                },
+      builder:
+          (controller) => Scaffold(
+            appBar: CommunityAppBar(
+              emoji: '🤑',
+              title: l.costsTips,
+              actions: [
+                if (link != null) ...[
+                  TipButton(
+                    tooltip: l.tipButton,
+                    onPressed: () {
+                      controller.onTipLinkOpened();
+                      CommunityNavigator.openExternalUrl(context, link);
+                    },
+                  ),
+                  const SizedBox(width: TipButton.endGap),
+                ],
+              ],
+            ),
+            body: SafeArea(
+              top: false,
+              bottom: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CommunityOfflineBanner(
+                    visible: controller.showOfflineBar,
+                    message: l.offlineShowingSaved,
+                    actionLabel: l.retry,
+                    onAction: () => _refresh(context, controller),
+                  ),
+                  const SizedBox(height: _switchTop),
+                  Center(child: CostsTipsSwitch(selected: controller.tab, onSelected: controller.selectTab)),
+                  const SizedBox(height: _totalRowTop),
+                  SizedBox(
+                    height: _totalRowHeight,
+                    child: _TotalRow(controller: controller, onAdd: () => _add(context, controller)),
+                  ),
+                  Expanded(
+                    child:
+                        controller.tab == CostsTipsTab.costs
+                            ? _CostsBody(
+                              controller: controller,
+                              onRefresh: () => _refresh(context, controller),
+                              onReact: (item) => _react(context, controller, item),
+                              onDelete: (cost) => _deleteCost(context, controller, cost),
+                            )
+                            : _TipsBody(
+                              controller: controller,
+                              onRefresh: () => _refresh(context, controller),
+                              onDelete: (tip) => _deleteTip(context, controller, tip),
+                            ),
+                  ),
+                ],
               ),
-              const SizedBox(width: TipButton.endGap),
-            ],
-          ],
-        ),
-        body: SafeArea(
-          top: false,
-          bottom: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              CommunityOfflineBanner(
-                visible: controller.showOfflineBar,
-                message: l.offlineShowingSaved,
-                actionLabel: l.retry,
-                onAction: () => _refresh(context, controller),
-              ),
-              const SizedBox(height: _switchTop),
-              Center(
-                child: CostsTipsSwitch(selected: controller.tab, onSelected: controller.selectTab),
-              ),
-              const SizedBox(height: _totalRowTop),
-              SizedBox(
-                height: _totalRowHeight,
-                child: _TotalRow(controller: controller),
-              ),
-              Expanded(
-                child: controller.tab == CostsTipsTab.costs
-                    ? _CostsBody(controller: controller, onRefresh: () => _refresh(context, controller), onReact: (item) => _react(context, controller, item))
-                    : _TipsBody(controller: controller, onRefresh: () => _refresh(context, controller)),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
     );
   }
 
@@ -113,6 +132,49 @@ class CostsTipsScreen extends StatelessWidget {
       _ => null,
     };
     if (message != null) showCommunitySnackBar(context, message);
+  }
+
+  /// The admin's + next to Total: add Cost or add Tip, for the tab on
+  /// screen.
+  Future<void> _add(BuildContext context, CostsTipsController controller) {
+    return showCommunitySheet<void>(
+      context,
+      builder:
+          (_) =>
+              controller.tab == CostsTipsTab.costs
+                  ? AddCostSheet(
+                    loadCategories: controller.loadCategories,
+                    addCategory: controller.addCategory,
+                    onSave: controller.addCost,
+                  )
+                  : AddTipSheet(onSave: controller.addTip),
+    );
+  }
+
+  Future<void> _deleteCost(BuildContext context, CostsTipsController controller, ManualCost cost) async {
+    final l = CommunityLocalizations.of(context);
+    final confirmed = await showCommunityConfirm(
+      context,
+      title: l.deleteCostTitle,
+      confirmLabel: l.delete,
+      cancelLabel: l.keep,
+    );
+    if (!confirmed || !context.mounted) return;
+    final error = await runWithLoading(context, () => controller.deleteCost(cost));
+    if (error != null && context.mounted) showCommunitySnackBar(context, errorMessage(l, error));
+  }
+
+  Future<void> _deleteTip(BuildContext context, CostsTipsController controller, Tip tip) async {
+    final l = CommunityLocalizations.of(context);
+    final confirmed = await showCommunityConfirm(
+      context,
+      title: l.deleteTipTitle,
+      confirmLabel: l.delete,
+      cancelLabel: l.keep,
+    );
+    if (!confirmed || !context.mounted) return;
+    final error = await runWithLoading(context, () => controller.deleteTip(tip));
+    if (error != null && context.mounted) showCommunitySnackBar(context, errorMessage(l, error));
   }
 
   /// A heart needs the privacy notice once, not the rules.
@@ -266,10 +328,16 @@ class CostsTipsSwitch extends StatelessWidget {
 }
 
 /// "Total" and the tab's total, centred: red for costs, green for tips.
+/// For the admin, a + at the right (specs.md: x353, 21×21, #909090).
 class _TotalRow extends StatelessWidget {
-  const _TotalRow({required this.controller});
+  const _TotalRow({required this.controller, required this.onAdd});
 
   final CostsTipsController controller;
+  final VoidCallback onAdd;
+
+  /// The + ends 16 from the screen's right edge; its tap area is wider.
+  static const _addTapSize = Size(44, 40);
+  static const _addRight = 16.0 - (44 - CommunityTokens.toolbarIconSize) / 2;
 
   @override
   Widget build(BuildContext context) {
@@ -280,18 +348,54 @@ class _TotalRow extends StatelessWidget {
     final totalCents = isCosts ? controller.costs?.totalCents : controller.tips?.totalCents;
     if (totalCents == null) return const SizedBox.shrink();
     final style = theme.textTheme.bodyLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w500);
-    return Center(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(l.total, style: style?.copyWith(color: theme.colorScheme.onSurface)),
-          const SizedBox(width: CostsTipsScreen._totalGap),
-          Text(
-            formatUsd(l, totalCents),
-            style: style?.copyWith(color: isCosts ? colors.cost : colors.tip),
+    final total = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(l.total, style: style?.copyWith(color: theme.colorScheme.onSurface)),
+        const SizedBox(width: CostsTipsScreen._totalGap),
+        Text(formatUsd(l, totalCents), style: style?.copyWith(color: isCosts ? colors.cost : colors.tip)),
+      ],
+    );
+    if (!controller.isAdmin) return Center(child: total);
+    return Stack(
+      children: [
+        // Room for the + on both sides keeps the total centred.
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: _addRight + _addTapSize.width),
+          child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: total)),
+        ),
+        Positioned(
+          right: _addRight,
+          top: 0,
+          bottom: 0,
+          child: Center(
+            child: Tooltip(
+              message: isCosts ? l.addCost : l.addTip,
+              child: Semantics(
+                button: true,
+                label: isCosts ? l.addCost : l.addTip,
+                excludeSemantics: true,
+                child: InkResponse(
+                  onTap: onAdd,
+                  radius: _addTapSize.height / 2,
+                  child: SizedBox.fromSize(
+                    size: _addTapSize,
+                    child: Center(
+                      child: SvgPicture.asset(
+                        CommunityIcons.add,
+                        package: CommunityIcons.package,
+                        width: CommunityTokens.toolbarIconSize,
+                        height: CommunityTokens.toolbarIconSize,
+                        colorFilter: ColorFilter.mode(CommunityColors.muted(context), BlendMode.srcIn),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -308,10 +412,11 @@ class _Refreshable extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: SizedBox(height: constraints.maxHeight, child: child),
-        ),
+        builder:
+            (context, constraints) => SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: SizedBox(height: constraints.maxHeight, child: child),
+            ),
       ),
     );
   }
@@ -325,11 +430,12 @@ const _listPadding = EdgeInsets.fromLTRB(
 );
 
 class _CostsBody extends StatelessWidget {
-  const _CostsBody({required this.controller, required this.onRefresh, required this.onReact});
+  const _CostsBody({required this.controller, required this.onRefresh, required this.onReact, required this.onDelete});
 
   final CostsTipsController controller;
   final Future<void> Function() onRefresh;
   final ValueChanged<FeedbackItem> onReact;
+  final ValueChanged<ManualCost> onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -358,23 +464,28 @@ class _CostsBody extends StatelessWidget {
           child: CommunityMessage(emoji: '💰', title: l.emptyCostsTitle, body: l.emptyCostsBody),
         );
       case LoadingState.success:
-        final items = controller.costs?.items ?? const <FeedbackItem>[];
+        final entries = controller.costEntries;
         return RefreshIndicator(
           onRefresh: onRefresh,
           child: ListView.separated(
             padding: _listPadding,
             physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: items.length,
+            itemCount: entries.length,
             separatorBuilder: (_, _) => const SizedBox(height: CommunityTokens.cardGap),
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return FeedbackCard(
-                key: ValueKey(item.number),
-                item: item,
-                onTap: () => CommunityNavigator.openFeedbackDetail(context, item.number),
-                onReact: () => onReact(item),
-              );
-            },
+            itemBuilder:
+                (context, index) => switch (entries[index]) {
+                  FeedbackCostEntry(:final item) => FeedbackCard(
+                    key: ValueKey(item.number),
+                    item: item,
+                    onTap: () => CommunityNavigator.openFeedbackDetail(context, item.number),
+                    onReact: () => onReact(item),
+                  ),
+                  ManualCostEntry(:final cost) => ManualCostRow(
+                    key: ValueKey('cost-${cost.id}'),
+                    cost: cost,
+                    onTap: controller.isAdmin ? () => onDelete(cost) : null,
+                  ),
+                },
           ),
         );
     }
@@ -382,10 +493,11 @@ class _CostsBody extends StatelessWidget {
 }
 
 class _TipsBody extends StatelessWidget {
-  const _TipsBody({required this.controller, required this.onRefresh});
+  const _TipsBody({required this.controller, required this.onRefresh, required this.onDelete});
 
   final CostsTipsController controller;
   final Future<void> Function() onRefresh;
+  final ValueChanged<Tip> onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -446,7 +558,7 @@ class _TipsBody extends StatelessWidget {
             rows.add(const SizedBox(height: TipGroupHeader.rowGap));
             for (final tip in month.tips) {
               rows
-                ..add(TipRow(tip: tip))
+                ..add(TipRow(tip: tip, onTap: controller.isAdmin && tip.manual ? () => onDelete(tip) : null))
                 ..add(const SizedBox(height: TipGroupHeader.rowGap));
             }
           }
@@ -567,60 +679,142 @@ class TipGroupHeader extends StatelessWidget {
 }
 
 /// One tip (Settings-21): 378×44, card fill, r5; name 16 Medium, age 14
-/// Light, amount 16 Light in green.
+/// Light, amount 16 Light in green. [onTap] is the admin deleting a manual
+/// tip.
 class TipRow extends StatelessWidget {
-  const TipRow({super.key, required this.tip});
+  const TipRow({super.key, required this.tip, this.onTap});
 
   final Tip tip;
+  final VoidCallback? onTap;
 
   static const height = 44.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = CommunityLocalizations.of(context);
+    return AmountRow(
+      label: tip.name,
+      age: tip.manual ? formatDayAge(l, tip.localTime) : formatAge(l, tip.createdAt),
+      amountCents: tip.amountCents,
+      color: CommunityColors.of(context).tip,
+      onTap: onTap,
+    );
+  }
+}
+
+/// A cost the admin added that belongs to no feedback: the tip row's look
+/// (not in Figma) with the category's emoji, the description and the
+/// amount in red. [onTap] is the admin deleting it.
+class ManualCostRow extends StatelessWidget {
+  const ManualCostRow({super.key, required this.cost, this.onTap});
+
+  final ManualCost cost;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = CommunityLocalizations.of(context);
+    return AmountRow(
+      label: '${cost.category.emoji} ${cost.description}',
+      age: formatDayAge(l, cost.day),
+      amountCents: cost.amountCents,
+      color: CommunityColors.of(context).cost,
+      onTap: onTap,
+      semanticsHint: cost.category.name,
+    );
+  }
+}
+
+/// The row of [TipRow] and [ManualCostRow].
+class AmountRow extends StatelessWidget {
+  const AmountRow({
+    super.key,
+    required this.label,
+    required this.age,
+    required this.amountCents,
+    required this.color,
+    this.onTap,
+    this.semanticsHint,
+  });
+
+  final String label;
+  final String age;
+  final int amountCents;
+  final Color color;
+  final VoidCallback? onTap;
+  final String? semanticsHint;
+
   static const _padding = EdgeInsets.only(left: 13, right: 15);
   static const _ageGap = 16.5;
   static const _ageMaxWidth = 110.0;
+  static const _ageMaxShare = 0.3;
 
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
     final theme = Theme.of(context);
     final onSurface = theme.colorScheme.onSurface;
-    return Container(
-      height: height,
-      padding: _padding,
-      decoration: BoxDecoration(
+    final radius = BorderRadius.circular(CommunityTokens.rowRadius);
+    return Semantics(
+      hint: semanticsHint,
+      child: Material(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(CommunityTokens.rowRadius),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              tip.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w500, color: onSurface),
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Container(
+            height: TipRow.height,
+            padding: _padding,
+            // The age may take at most 30% of the row, so a large amount
+            // still fits on a 320 px phone.
+            child: LayoutBuilder(
+              builder:
+                  (context, constraints) => Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                            color: onSurface,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // On narrow phones with long languages the age gives way first.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: math.min(_ageMaxWidth, constraints.maxWidth * _ageMaxShare),
+                        ),
+                        child: Text(
+                          age,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w300,
+                            color: onSurface,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: _ageGap),
+                      Text(
+                        formatUsd(l, amountCents),
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w300,
+                          color: color,
+                        ),
+                      ),
+                    ],
+                  ),
             ),
           ),
-          const SizedBox(width: 8),
-          // On narrow phones with long languages the age gives way first.
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _ageMaxWidth),
-            child: Text(
-              formatAge(l, tip.createdAt),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.w300, color: onSurface),
-            ),
-          ),
-          const SizedBox(width: _ageGap),
-          Text(
-            formatUsd(l, tip.amountCents),
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontSize: 16,
-              fontWeight: FontWeight.w300,
-              color: CommunityColors.of(context).tip,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -685,11 +879,12 @@ class _DownArrowPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width, 0)
-      ..lineTo(size.width / 2, size.height)
-      ..close();
+    final path =
+        Path()
+          ..moveTo(0, 0)
+          ..lineTo(size.width, 0)
+          ..lineTo(size.width / 2, size.height)
+          ..close();
     canvas.drawPath(path, Paint()..color = color);
   }
 

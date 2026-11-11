@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
@@ -7,11 +8,59 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/state/loading_state.dart';
 import '../../../data/models/costs_tips.dart';
 import '../../../data/models/feedback_item.dart';
+import '../../../data/repositories/admin_repository.dart';
 import '../../../data/repositories/costs_tips_repository.dart';
 import '../../../data/repositories/feedback_repository.dart';
 
 /// The two tabs of Costs & Tips.
 enum CostsTipsTab { costs, tips }
+
+/// One row of the Costs tab: a feedback with a cost, or a cost the admin
+/// added on its own.
+sealed class CostEntry {
+  const CostEntry();
+
+  /// For the order, newest first.
+  DateTime get time;
+}
+
+class FeedbackCostEntry extends CostEntry {
+  const FeedbackCostEntry(this.item);
+
+  final FeedbackItem item;
+
+  @override
+  DateTime get time => item.createdAt.toLocal();
+}
+
+class ManualCostEntry extends CostEntry {
+  const ManualCostEntry(this.cost);
+
+  final ManualCost cost;
+
+  @override
+  DateTime get time => cost.day;
+}
+
+/// What the admin entered in the add Cost sheet.
+class NewCost {
+  const NewCost({required this.day, required this.categoryId, required this.description, required this.amountCents});
+
+  final DateTime day;
+  final int categoryId;
+  final String description;
+  final int amountCents;
+}
+
+/// What the admin entered in the add Tip sheet.
+class NewTip {
+  const NewTip({required this.day, required this.emoji, required this.title, required this.amountCents});
+
+  final DateTime day;
+  final String emoji;
+  final String title;
+  final int amountCents;
+}
 
 /// Tips of one month, newest first, in the phone's time zone.
 class TipMonth {
@@ -38,14 +87,16 @@ class TipYear {
 /// opens, so switching is instant. Data arrives through the repository
 /// streams.
 class CostsTipsController extends GetxController {
-  CostsTipsController(this._repository, this._feedback);
+  CostsTipsController(this._repository, this._feedback, this._admin);
 
   final CostsTipsRepository _repository;
   final FeedbackRepository _feedback;
+  final AdminRepository _admin;
 
   StreamSubscription<CostsSummary>? _costsSubscription;
   StreamSubscription<TipsSummary>? _tipsSubscription;
   StreamSubscription<bool>? _reachableSubscription;
+  StreamSubscription<bool>? _adminSubscription;
   AppLifecycleListener? _lifecycle;
   bool _closed = false;
 
@@ -63,8 +114,15 @@ class CostsTipsController extends GetxController {
   TipsSummary? tips;
   AppError? tipsError;
 
+  /// [costs]' feedback and manual costs together, newest first.
+  List<CostEntry> costEntries = const [];
+
   /// [tips] by year and month.
   List<TipYear> tipYears = const [];
+
+  /// Signed in as admin: the + next to Total, and manual rows can be
+  /// deleted.
+  bool isAdmin = false;
 
   /// Collapsed years (`2026`) and months (`2026-12`).
   final Set<String> _collapsed = {};
@@ -81,7 +139,11 @@ class CostsTipsController extends GetxController {
     _costsSubscription = _repository.costsStream.listen(_onCosts);
     _tipsSubscription = _repository.tipsStream.listen(_onTips);
     _reachableSubscription = _repository.reachableStream.listen(_onReachable);
+    _adminSubscription = _admin.adminStream.listen(_onAdmin);
     offline = !_repository.reachable;
+    isAdmin = _admin.isAdmin;
+    // Reads the saved login the first time; a change arrives on the stream.
+    unawaited(_admin.load());
     _lifecycle = AppLifecycleListener(onResume: _onResume);
     loadCosts();
     loadTips();
@@ -93,6 +155,7 @@ class CostsTipsController extends GetxController {
     _costsSubscription?.cancel();
     _tipsSubscription?.cancel();
     _reachableSubscription?.cancel();
+    _adminSubscription?.cancel();
     _lifecycle?.dispose();
     super.onClose();
   }
@@ -164,9 +227,14 @@ class CostsTipsController extends GetxController {
     _awaitingTip = false;
     selectTab(CostsTipsTab.tips);
     unawaited(
-      _repository.getTips(forceRefresh: true).then<void>((_) {}, onError: (Object e) {
-        debugPrint('community: tips check after the Payment Link failed: $e');
-      }),
+      _repository
+          .getTips(forceRefresh: true)
+          .then<void>(
+            (_) {},
+            onError: (Object e) {
+              debugPrint('community: tips check after the Payment Link failed: $e');
+            },
+          ),
     );
   }
 
@@ -175,6 +243,40 @@ class CostsTipsController extends GetxController {
   Future<AppError?> toggleReaction(FeedbackItem item) async {
     try {
       await _feedback.setReaction(item, on: !item.reacted);
+      return null;
+    } on AppError catch (e) {
+      return e;
+    }
+  }
+
+  /// The categories for the add Cost sheet.
+  Future<List<CostCategory>> loadCategories() => _repository.getCategories();
+
+  /// A new category from the add Cost sheet.
+  Future<CostCategory> addCategory({required String emoji, required String name}) =>
+      _repository.addCategory(emoji: emoji, name: name);
+
+  /// Saves [cost]. Returns the error to tell the admin about, if any.
+  Future<AppError?> addCost(NewCost cost) => _run(
+    () => _repository.addCost(
+      day: cost.day,
+      categoryId: cost.categoryId,
+      description: cost.description,
+      amountCents: cost.amountCents,
+    ),
+  );
+
+  /// Saves [tip]. Returns the error to tell the admin about, if any.
+  Future<AppError?> addTip(NewTip tip) =>
+      _run(() => _repository.addTip(day: tip.day, emoji: tip.emoji, title: tip.title, amountCents: tip.amountCents));
+
+  Future<AppError?> deleteCost(ManualCost cost) => _run(() => _repository.deleteCost(cost));
+
+  Future<AppError?> deleteTip(Tip tip) => _run(() => _repository.deleteTip(tip));
+
+  Future<AppError?> _run(Future<Object?> Function() action) async {
+    try {
+      await action();
       return null;
     } on AppError catch (e) {
       return e;
@@ -197,8 +299,9 @@ class CostsTipsController extends GetxController {
   void _onCosts(CostsSummary next) {
     if (_closed) return;
     costs = next;
+    costEntries = mergeCosts(next);
     costsError = null;
-    costsState = next.items.isEmpty ? LoadingState.empty : LoadingState.success;
+    costsState = next.isEmpty ? LoadingState.empty : LoadingState.success;
     update();
   }
 
@@ -211,23 +314,42 @@ class CostsTipsController extends GetxController {
     update();
   }
 
+  void _onAdmin(bool signedIn) {
+    if (_closed) return;
+    isAdmin = signedIn;
+    update();
+  }
+
   void _onReachable(bool reachable) {
     if (_closed) return;
     offline = !reachable;
     update();
   }
 
+  /// The feedback and the manual costs of [costs], newest first. A manual
+  /// cost has a day only; on the same day it comes after the feedback.
+  static List<CostEntry> mergeCosts(CostsSummary costs) {
+    final entries = <CostEntry>[
+      for (final item in costs.items) FeedbackCostEntry(item),
+      for (final cost in costs.manual) ManualCostEntry(cost),
+    ];
+    // Stable: each list is already newest first.
+    mergeSort(entries, compare: (a, b) => b.time.compareTo(a.time));
+    return entries;
+  }
+
   /// [tips] by year and month in the phone's time zone, newest first.
   static List<TipYear> groupTips(List<Tip> tips) {
     final byMonth = <(int, int), List<Tip>>{};
     for (final tip in tips) {
-      final local = tip.createdAt.toLocal();
+      final local = tip.localTime;
       byMonth.putIfAbsent((local.year, local.month), () => []).add(tip);
     }
     final keys = byMonth.keys.toList()..sort((a, b) => a.$1 != b.$1 ? b.$1 - a.$1 : b.$2 - a.$2);
     final years = <TipYear>[];
     for (final (year, month) in keys) {
-      final monthTips = byMonth[(year, month)]!..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      final monthTips = byMonth[(year, month)]!;
+      mergeSort(monthTips, compare: (a, b) => b.localTime.compareTo(a.localTime));
       final entry = TipMonth(
         year: year,
         month: month,
@@ -236,9 +358,7 @@ class CostsTipsController extends GetxController {
       );
       if (years.isNotEmpty && years.last.year == year) {
         final last = years.removeLast();
-        years.add(
-          TipYear(year: year, totalCents: last.totalCents + entry.totalCents, months: [...last.months, entry]),
-        );
+        years.add(TipYear(year: year, totalCents: last.totalCents + entry.totalCents, months: [...last.months, entry]));
       } else {
         years.add(TipYear(year: year, totalCents: entry.totalCents, months: [entry]));
       }

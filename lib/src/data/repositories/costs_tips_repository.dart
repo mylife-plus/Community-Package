@@ -30,6 +30,9 @@ class CostsTipsRepository {
   final FeedbackRepository _feedback;
   late final StreamSubscription<FeedbackItem> _itemSubscription;
 
+  List<CostCategory>? _categories;
+  String? _categoriesApp;
+
   late final _costs = _Slot<CostsSummary>(
     path: '/costs',
     diskKey: () => 'costs_${_api.appId}_${_api.languageCode}',
@@ -67,8 +70,111 @@ class CostsTipsRepository {
   /// answer's [TipsSummary.refresh] says what it did.
   Future<TipsSummary> getTips({bool forceRefresh = false}) => _get(_tips, forceRefresh);
 
+  /// The admin's cost categories, oldest first ("🔄 Maintenance" leads).
+  /// Kept in memory for this app; admin only.
+  Future<List<CostCategory>> getCategories() async {
+    final appId = _api.appId;
+    final saved = _categories;
+    if (saved != null && _categoriesApp == appId) return saved;
+    final json = await _api.getJson('/admin/cost-categories', admin: true);
+    final fresh = readResponse(
+      () => [for (final item in json['items'] as List) CostCategory.fromJson(item as Map<String, dynamic>)],
+      what: 'cost categories',
+    );
+    if (_api.appId == appId) {
+      _categories = fresh;
+      _categoriesApp = appId;
+    }
+    return fresh;
+  }
+
+  /// Adds a category; a name the app already has gives that category.
+  Future<CostCategory> addCategory({required String emoji, required String name}) async {
+    final appId = _api.appId;
+    final json = await _api.postJson('/admin/cost-categories', {'emoji': emoji, 'name': name});
+    final category = readResponse(() => CostCategory.fromJson(json), what: 'cost category');
+    final saved = _categories;
+    if (saved != null && _categoriesApp == appId && !saved.any((c) => c.id == category.id)) {
+      _categories = [...saved, category];
+    }
+    return category;
+  }
+
+  /// Adds a cost that belongs to no feedback. The Costs tab shows it at
+  /// once, then loads again behind it.
+  Future<ManualCost> addCost({
+    required DateTime day,
+    required int categoryId,
+    required String description,
+    required int amountCents,
+  }) async {
+    final json = await _api.postJson('/admin/costs', {
+      'date': formatDay(day),
+      'categoryId': categoryId,
+      'description': description,
+      'amountCents': amountCents,
+    });
+    final cost = readResponse(() => ManualCost.fromJson(json), what: 'cost');
+    await _changed(_costs, (costs) {
+      final manual = [...costs.manual, cost]..sort(_newestCostFirst);
+      return costs.copyWith(totalCents: costs.totalCents + cost.amountCents, manual: manual);
+    });
+    return cost;
+  }
+
+  /// Deletes a cost [addCost] added.
+  Future<void> deleteCost(ManualCost cost) async {
+    await _api.deleteJson('/admin/costs/${cost.id}');
+    await _changed(_costs, (costs) {
+      if (!costs.manual.any((c) => c.id == cost.id)) return costs;
+      return costs.copyWith(
+        totalCents: costs.totalCents - cost.amountCents,
+        manual: [for (final c in costs.manual) if (c.id != cost.id) c],
+      );
+    });
+  }
+
+  /// Adds a tip given outside Stripe. The Tips tab shows it at once, then
+  /// loads again behind it.
+  Future<Tip> addTip({
+    required DateTime day,
+    required String emoji,
+    required String title,
+    required int amountCents,
+  }) async {
+    final json = await _api.postJson('/admin/tips', {
+      'date': formatDay(day),
+      'emoji': emoji,
+      'title': title,
+      'amountCents': amountCents,
+    });
+    final tip = readResponse(() => Tip.fromJson(json), what: 'tip');
+    await _changed(_tips, (tips) {
+      final items = [...tips.items, tip]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return tips.copyWith(totalCents: tips.totalCents + tip.amountCents, items: items, refresh: null);
+    });
+    return tip;
+  }
+
+  /// Deletes a tip [addTip] added.
+  Future<void> deleteTip(Tip tip) async {
+    final id = tip.id;
+    if (!tip.manual || id == null) throw ArgumentError('Only manual tips can be deleted');
+    await _api.deleteJson('/admin/tips/$id');
+    await _changed(_tips, (tips) {
+      if (!tips.items.any((t) => t.manual && t.id == id)) return tips;
+      return tips.copyWith(
+        totalCents: tips.totalCents - tip.amountCents,
+        items: [for (final t in tips.items) if (!(t.manual && t.id == id)) t],
+        refresh: null,
+      );
+    });
+  }
+
   /// Drops everything saved, for example when the app ID changes.
   Future<void> clearCache() async {
+    _categories = null;
+    _categoriesApp = null;
     for (final slot in [_costs, _tips]) {
       final key = slot.diskKey();
       slot.clear();
@@ -142,6 +248,31 @@ class CostsTipsRepository {
     });
     slot.request = request;
     return request;
+  }
+
+  /// After a successful change on the backend: what is on screen changes
+  /// with [apply] at once and is saved; a request started before the
+  /// change writes nothing, and the tab loads again behind it.
+  Future<void> _changed<T>(_Slot<T> slot, T Function(T) apply) async {
+    slot.request = null;
+    final key = slot.diskKey();
+    final current = slot.key == key ? slot.value : null;
+    if (current != null) {
+      final next = apply(current);
+      slot.set(key, next);
+      slot.publish(next);
+      try {
+        await _cache.write(key, slot.toJson(next));
+      } catch (e) {
+        debugPrint('community: could not save ${slot.what}: $e');
+      }
+    }
+    unawaited(_revalidate(slot));
+  }
+
+  static int _newestCostFirst(ManualCost a, ManualCost b) {
+    final byDate = b.date.compareTo(a.date);
+    return byDate != 0 ? byDate : b.id - a.id;
   }
 
   /// Background refresh behind a cache hit. Never throws.

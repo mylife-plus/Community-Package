@@ -16,6 +16,20 @@ String formatAge(CommunityLocalizations l, DateTime time, {DateTime? now}) {
   return l.yearsAgo(diff.inDays ~/ 365);
 }
 
+/// Age of a calendar [day] that has no time, such as a cost the admin
+/// added: `today`, then whole days, months and years, like [formatAge].
+String formatDayAge(CommunityLocalizations l, DateTime day, {DateTime? now}) {
+  final today = now ?? DateTime.now();
+  // Calendar days, by UTC dates so a daylight saving change counts as one.
+  final days = DateTime.utc(today.year, today.month, today.day)
+      .difference(DateTime.utc(day.year, day.month, day.day))
+      .inDays;
+  if (days < 1) return l.today;
+  if (days < 60) return l.daysAgo(days);
+  if (days < 365) return l.monthsAgo(days ~/ 30);
+  return l.yearsAgo(days ~/ 365);
+}
+
 /// USD amount from cents: `50` for whole dollars, `12.50` otherwise.
 String formatUsd(CommunityLocalizations l, int cents) {
   final dollars = cents ~/ 100;

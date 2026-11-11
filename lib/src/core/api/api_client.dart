@@ -39,9 +39,9 @@ class ApiClient {
   /// user agreed to the privacy notice, and then no `X-Anon-Id` is sent.
   final Future<String?> Function() _anonId;
 
-  /// The admin token, sent as `Authorization: Bearer` on writes only: reads
-  /// are the same for everyone, and must keep working when the token is
-  /// no longer valid.
+  /// The admin token, sent as `Authorization: Bearer` on writes and on
+  /// admin-only reads: other reads are the same for everyone, and must keep
+  /// working when the token is no longer valid.
   final Future<String?> Function() _adminToken;
 
   /// Told when the backend rejects the admin token that was sent.
@@ -57,13 +57,15 @@ class ApiClient {
   /// Each change of [reachable].
   Stream<bool> get reachableStream => _reachableController.stream;
 
-  /// GET `/v1[path]` and decode the JSON object it returns.
+  /// GET `/v1[path]` and decode the JSON object it returns. [admin] sends
+  /// the admin token, for reads only the admin may make.
   Future<Map<String, dynamic>> getJson(
     String path, {
     Map<String, String?> query = const {},
+    bool admin = false,
   }) async {
     final uri = _uri(path, query);
-    final headers = await _headers();
+    final headers = await _headers(admin: admin);
     return _send(() => _http.get(uri, headers: headers), headers);
   }
 

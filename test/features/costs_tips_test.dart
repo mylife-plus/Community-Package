@@ -1,11 +1,14 @@
+import 'dart:convert';
 import 'dart:async';
 
 import 'package:community_package/community_package.dart';
 import 'package:community_package/src/core/di/community_dependencies.dart';
 import 'package:community_package/src/core/identity/admin_token_store.dart';
+import 'package:community_package/src/core/utils/formatters.dart';
 import 'package:community_package/src/core/widgets/feedback_card.dart';
 import 'package:community_package/src/data/models/costs_tips.dart';
 import 'package:community_package/src/data/repositories/identity_repository.dart';
+import 'package:community_package/src/features/costs_tips/presentation/add_cost_tip_sheets.dart';
 import 'package:community_package/src/features/costs_tips/presentation/costs_tips_controller.dart';
 import 'package:community_package/src/features/costs_tips/presentation/costs_tips_screen.dart';
 import 'package:flutter/material.dart';
@@ -32,6 +35,33 @@ Map<String, dynamic> tip(String name, int cents, DateTime at) => {
   'amountCents': cents,
   'createdAt': at.toUtc().toIso8601String(),
 };
+
+Map<String, dynamic> manualCost(int id, String date, String description, int cents, {String emoji = '🔄'}) => {
+  'id': id,
+  'date': date,
+  'description': description,
+  'amountCents': cents,
+  'category': {'id': 1, 'emoji': emoji, 'name': 'Maintenance'},
+};
+
+Map<String, dynamic> manualTip(int id, String date, String emoji, String title, int cents) => {
+  'id': id,
+  'manual': true,
+  'name': '$emoji $title',
+  'emoji': emoji,
+  'title': title,
+  'date': date,
+  'amountCents': cents,
+  'createdAt': '${date}T12:00:00.000Z',
+};
+
+const _categories = {
+  'items': [
+    {'id': 1, 'emoji': '🔄', 'name': 'Maintenance'},
+  ],
+};
+
+String _today() => formatDay(DateTime.now());
 
 Map<String, dynamic> tipsJson(List<Map<String, dynamic>> items) => {
   'totalCents': items.fold<int>(0, (a, t) => a + (t['amountCents'] as int)),
@@ -61,13 +91,14 @@ void main() {
     String? link = _link,
     Locale locale = const Locale('en'),
     bool dark = true,
+    bool admin = false,
   }) async {
     backend = FakeBackend();
     final config = CommunityConfig(backendUrl: 'https://example.com', appId: 'inventory', paymentLinkUrl: link);
     await CommunityPackage.init(config);
     CommunityDependencies.register(
       config,
-      adminTokenStore: MemoryAdminTokenStore(),
+      adminTokenStore: MemoryAdminTokenStore(admin ? 'tok' : null),
       httpClient: backend.client,
       anonIdSource: FakeAnonIdSource(id: _id),
     );
@@ -292,6 +323,261 @@ void main() {
     expect(find.byType(FeedbackCard), findsOneWidget);
   });
 
+  group('admin: manual costs and tips', () {
+    testWidgets('not signed in: no +, and a manual row does nothing when tapped', (tester) async {
+      await start(tester);
+      await open(
+        tester,
+        costs: {
+          'totalCents': 700,
+          'items': <Object>[],
+          'manual': [manualCost(5, '2026-11-01', 'Server', 700)],
+        },
+      );
+      expect(find.byTooltip('add Cost'), findsNothing);
+      expect(find.text('🔄 Server'), findsOneWidget);
+      await tap(tester, find.text('🔄 Server'));
+      expect(find.text('Delete this cost?'), findsNothing);
+    });
+
+    testWidgets('not signed in: a manual tip shows with its day age and does nothing when tapped', (tester) async {
+      await start(tester);
+      await open(tester, tips: tipsJson([manualTip(3, _today(), '🍺', 'Beer', 2000)]));
+      await tap(tester, find.text('Tips'));
+      expect(find.byTooltip('add Tip'), findsNothing);
+      expect(find.text('today'), findsOneWidget);
+      await tap(tester, find.text('🍺 Beer'));
+      expect(find.text('Delete this tip?'), findsNothing);
+    });
+
+    testWidgets('manual costs mix with the feedback by date, in red, and count in the total', (tester) async {
+      await start(tester, admin: true);
+      final costs = costsJson({2: 5000, 7: 30}); // 3 Nov and 8 Nov
+      await open(
+        tester,
+        costs: {
+          ...costs,
+          'totalCents': 5030 + 700 + 100,
+          'manual': [manualCost(6, '2026-11-05', 'Domain', 100), manualCost(5, '2026-11-01', 'Server', 700)],
+        },
+      );
+      expect(find.text('58.30 \$'), findsOneWidget);
+      final ys = [
+        for (final f in [
+          find.text('Feedback 7'),
+          find.text('🔄 Domain'),
+          find.text('Feedback 2'),
+          find.text('🔄 Server'),
+        ])
+          tester.getTopLeft(f).dy,
+      ];
+      expect(ys, [...ys]..sort());
+      final amount = tester.widget<Text>(find.text('7 \$'));
+      expect(amount.style?.color, const Color(0xFFFF0000));
+    });
+
+    testWidgets('add Cost: today and Maintenance by default, checks the fields, saves, shows the cost', (tester) async {
+      await start(tester, admin: true);
+      await open(tester, costs: costsJson({2: 5000}));
+      backend.answerAt('GET', '/v1/admin/cost-categories', _categories);
+      await tap(tester, find.byTooltip('add Cost'));
+
+      expect(find.text('add Cost'), findsWidgets);
+      final now = DateTime.now();
+      expect(find.text('${now.month}/${now.day}/${now.year}'), findsOneWidget);
+      expect(find.text('Maintenance'), findsOneWidget);
+      // Settings-20: the Cost box starts where the Category box starts.
+      expect(
+        tester.getTopLeft(find.widgetWithText(TextField, 'Cost').first).dx,
+        closeTo(tester.getTopLeft(find.byType(InputDecorator).first).dx, 0.5),
+      );
+      final categoriesRequest = backend.requests.lastWhere((r) => r.url.path == '/v1/admin/cost-categories');
+      expect(categoriesRequest.headers['Authorization'], 'Bearer tok');
+
+      await tap(tester, find.byTooltip('save'));
+      expect(find.text('Enter a description.'), findsOneWidget);
+      expect(find.text('Enter an amount like 50 or 49.99.'), findsOneWidget);
+      expect(backend.requests.where((r) => r.url.path == '/v1/admin/costs'), isEmpty);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Description'), '  Apple developer fee ');
+      await tester.enterText(find.widgetWithText(TextField, 'Cost'), '99,5');
+      backend.answerAt('POST', '/v1/admin/costs', manualCost(9, _today(), 'Apple developer fee', 9950), status: 201);
+      backend.answerAt('GET', '/v1/costs', {
+        ...costsJson({2: 5000}),
+        'totalCents': 14950,
+        'manual': [manualCost(9, _today(), 'Apple developer fee', 9950)],
+      });
+      await tap(tester, find.byTooltip('save'));
+
+      final post = backend.requests.lastWhere((r) => r.url.path == '/v1/admin/costs');
+      expect(jsonDecode(post.body), {
+        'date': _today(),
+        'categoryId': 1,
+        'description': 'Apple developer fee',
+        'amountCents': 9950,
+      });
+      expect(post.headers['Authorization'], 'Bearer tok');
+      expect(find.byType(AddCostSheet), findsNothing);
+      expect(find.text('🔄 Apple developer fee'), findsOneWidget);
+      expect(find.text('today'), findsOneWidget);
+      expect(find.text('149.50 \$'), findsOneWidget);
+    });
+
+    testWidgets('add Cost: a new category with an emoji from the grid', (tester) async {
+      await start(tester, admin: true);
+      await open(tester);
+      backend.answerAt('GET', '/v1/admin/cost-categories', _categories);
+      await tap(tester, find.byTooltip('add Cost'));
+
+      await tap(tester, find.text('Maintenance'));
+      await tap(tester, find.text('new Category'));
+      expect(find.byType(NewCategoryDialog), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Servers');
+      await tap(tester, find.descendant(of: find.byType(NewCategoryDialog), matching: find.byTooltip('save')));
+      expect(find.text('Choose an emoji.'), findsOneWidget);
+
+      await tap(tester, find.descendant(of: find.byType(NewCategoryDialog), matching: find.byType(EmojiBox)));
+      expect(find.text('🛠️'), findsOneWidget);
+      expect(find.text('🍕'), findsOneWidget);
+      await tap(tester, find.text('🖥️'));
+      backend.answerAt('POST', '/v1/admin/cost-categories', {'id': 2, 'emoji': '🖥️', 'name': 'Servers'}, status: 201);
+      await tap(tester, find.descendant(of: find.byType(NewCategoryDialog), matching: find.byTooltip('save')));
+
+      final post = backend.requests.lastWhere((r) => r.url.path == '/v1/admin/cost-categories' && r.method == 'POST');
+      expect(jsonDecode(post.body), {'emoji': '🖥️', 'name': 'Servers'});
+      expect(find.byType(NewCategoryDialog), findsNothing);
+      expect(find.text('Servers'), findsOneWidget);
+      expect(find.text('Maintenance'), findsNothing);
+    });
+
+    testWidgets('a failed save keeps the sheet open with the error', (tester) async {
+      await start(tester, admin: true);
+      await open(tester);
+      backend.answerAt('GET', '/v1/admin/cost-categories', _categories);
+      await tap(tester, find.byTooltip('add Cost'));
+      await tester.enterText(find.widgetWithText(TextField, 'Description'), 'Fee');
+      await tester.enterText(find.widgetWithText(TextField, 'Cost'), '5');
+      backend.offlineAt('POST', '/v1/admin/costs');
+      await tap(tester, find.byTooltip('save'));
+      expect(find.byType(AddCostSheet), findsOneWidget);
+      expect(find.textContaining('connection'), findsWidgets);
+    });
+
+    testWidgets('tapping a manual cost asks, then deletes it', (tester) async {
+      await start(tester, admin: true);
+      await open(
+        tester,
+        costs: {
+          'totalCents': 800,
+          'items': <Object>[],
+          'manual': [manualCost(5, '2026-11-01', 'Server', 700), manualCost(4, '2026-10-01', 'Domain', 100)],
+        },
+      );
+      await tap(tester, find.text('🔄 Server'));
+      expect(find.text('Delete this cost?'), findsOneWidget);
+      await tap(tester, find.text('keep'));
+      expect(backend.requests.where((r) => r.method == 'DELETE'), isEmpty);
+
+      await tap(tester, find.text('🔄 Server'));
+      backend.answerAt('DELETE', '/v1/admin/costs/5', {'id': 5});
+      backend.answerAt('GET', '/v1/costs', {
+        'totalCents': 100,
+        'items': <Object>[],
+        'manual': [manualCost(4, '2026-10-01', 'Domain', 100)],
+      });
+      await tap(tester, find.text('delete'));
+      expect(backend.requests.last.method == 'DELETE' || backend.requests.any((r) => r.method == 'DELETE'), isTrue);
+      expect(find.text('🔄 Server'), findsNothing);
+      expect(find.text('1 \$'), findsWidgets);
+    });
+
+    testWidgets('add Tip: needs an emoji, a title and an amount; the tip shows this month', (tester) async {
+      await start(tester, admin: true);
+      await open(tester);
+      await tap(tester, find.text('Tips'));
+      await tap(tester, find.byTooltip('add Tip'));
+      expect(find.byType(AddTipSheet), findsOneWidget);
+      // Settings-22: the Tip box starts where the Title box starts.
+      final titleLeft = tester.getTopLeft(find.widgetWithText(TextField, 'Title')).dx;
+      expect(tester.getTopLeft(find.widgetWithText(TextField, 'Tip').first).dx, closeTo(titleLeft, 0.5));
+
+      await tap(tester, find.byTooltip('save'));
+      expect(find.text('Choose an emoji.'), findsOneWidget);
+      expect(find.text('Enter an amount like 50 or 49.99.'), findsOneWidget);
+
+      await tap(tester, find.byType(EmojiBox));
+      await tap(tester, find.text('🍺'));
+      await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Beer from Max');
+      await tester.enterText(find.widgetWithText(TextField, 'Tip'), '20');
+      await tester.pump();
+      expect(find.text('Choose an emoji.'), findsNothing);
+      backend.answerAt('POST', '/v1/admin/tips', manualTip(3, _today(), '🍺', 'Beer from Max', 2000), status: 201);
+      backend.answerAt('GET', '/v1/tips', tipsJson([manualTip(3, _today(), '🍺', 'Beer from Max', 2000)]));
+      await tap(tester, find.byTooltip('save'));
+
+      final post = backend.requests.lastWhere((r) => r.url.path == '/v1/admin/tips');
+      expect(jsonDecode(post.body), {'date': _today(), 'emoji': '🍺', 'title': 'Beer from Max', 'amountCents': 2000});
+      expect(find.byType(AddTipSheet), findsNothing);
+      expect(find.text('🍺 Beer from Max'), findsOneWidget);
+      expect(find.text('today'), findsOneWidget);
+      final l = CommunityLocalizations.forLocale(const Locale('en'));
+      expect(find.text(l.monthNames[DateTime.now().month - 1]), findsOneWidget);
+    });
+
+    testWidgets('a manual tip can be deleted; a Stripe tip cannot', (tester) async {
+      await start(tester, admin: true);
+      await open(
+        tester,
+        tips: tipsJson([
+          manualTip(3, '2026-11-02', '🍺', 'Beer', 2000),
+          tip('☕️ Coffee Tip', 289, DateTime(2026, 11, 1, 12)),
+        ]),
+      );
+      await tap(tester, find.text('Tips'));
+      await tap(tester, find.text('☕️ Coffee Tip'));
+      expect(find.text('Delete this tip?'), findsNothing);
+
+      await tap(tester, find.text('🍺 Beer'));
+      expect(find.text('Delete this tip?'), findsOneWidget);
+      backend.answerAt('DELETE', '/v1/admin/tips/3', {'id': 3});
+      backend.answerAt('GET', '/v1/tips', tipsJson([tip('☕️ Coffee Tip', 289, DateTime(2026, 11, 1, 12))]));
+      await tap(tester, find.text('delete'));
+      expect(backend.requests.any((r) => r.method == 'DELETE' && r.url.path == '/v1/admin/tips/3'), isTrue);
+      expect(find.text('🍺 Beer'), findsNothing);
+      expect(find.text('2.89 \$'), findsWidgets);
+    });
+  });
+
+  test('manual costs sort after feedback of the same day, newest first', () {
+    final costs = CostsSummary.fromJson({
+      'totalCents': 0,
+      'items': [feedbackJson(7), feedbackJson(2)], // 8 Nov and 3 Nov, 10:00 UTC
+      'manual': [manualCost(1, '2026-11-08', 'a', 1), manualCost(2, '2026-11-01', 'b', 1)],
+    });
+    final order = [
+      for (final e in CostsTipsController.mergeCosts(costs))
+        switch (e) {
+          FeedbackCostEntry(:final item) => '#${item.number}',
+          ManualCostEntry(:final cost) => cost.description,
+        },
+    ];
+    expect(order, ['#7', 'a', '#2', 'b']);
+  });
+
+  test('a manual tip keeps its day in every time zone', () {
+    final tip = Tip.fromJson(manualTip(1, '2026-01-01', '🍺', 'x', 1));
+    expect(tip.localTime, DateTime(2026, 1, 1));
+    expect(CostsTipsController.groupTips([tip]).single.months.single.month, 1);
+  });
+
+  test('day ages count calendar days', () {
+    final l = CommunityLocalizations.forLocale(const Locale('en'));
+    final now = DateTime(2026, 11, 11, 0, 5);
+    expect(formatDayAge(l, DateTime(2026, 11, 11), now: now), 'today');
+    expect(formatDayAge(l, DateTime(2026, 11, 10), now: now), '1d ago');
+    expect(formatDayAge(l, DateTime(2026, 8, 1), now: now), '3mo ago');
+  });
+
   test('tips group by local year and month, newest first', () {
     final years = CostsTipsController.groupTips([
       Tip(name: 'a', amountCents: 100, createdAt: DateTime(2026, 3, 2, 12)),
@@ -312,23 +598,52 @@ void main() {
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
           final l = CommunityLocalizations.forLocale(Locale(code));
-          await start(tester, locale: Locale(code), dark: dark);
+          await start(tester, locale: Locale(code), dark: dark, admin: true);
           expect(find.text(l.giveTip), findsOneWidget);
 
           await open(
             tester,
             row: l.costsTips,
-            costs: costsJson({2: 1234567, 3: 50}),
+            costs: {
+              ...costsJson({2: 1234567, 3: 50}),
+              'manual': [manualCost(5, '2026-01-01', 'A long description of a cost that goes on and on', 9999999)],
+            },
             tips: tipsJson([
               tip('☕️ A very long coffee tip name for testing', 99999, DateTime(2026, 9, 3)),
+              manualTip(2, '2026-09-01', '🍺', 'Twenty-five letters long!', 9999999),
             ]),
           );
           expect(find.byType(FeedbackCard), findsNWidgets(2));
+          expect(find.byType(ManualCostRow), findsOneWidget);
           expect(tester.takeException(), isNull);
+
+          backend.answerAt('GET', '/v1/admin/cost-categories', _categories);
+          await tap(tester, find.byTooltip(l.addCost));
+          expect(find.byType(AddCostSheet), findsOneWidget);
+          await tap(tester, find.byTooltip(l.save));
+          expect(find.text(l.enterDescription), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          // The sheet scrolls on a small phone.
+          await tester.ensureVisible(find.byTooltip(l.cancel));
+          await tap(tester, find.byTooltip(l.cancel));
+          expect(find.byType(AddCostSheet), findsNothing);
+
           await tap(tester, find.text(l.tipsTab));
-          expect(find.byType(TipRow), findsOneWidget);
+          expect(find.byType(TipRow), findsNWidgets(2));
           expect(find.text(l.monthNames[8]), findsOneWidget);
           expect(tester.takeException(), isNull);
+
+          await tap(tester, find.byTooltip(l.addTip));
+          await tap(tester, find.byTooltip(l.save));
+          expect(find.text(l.chooseEmoji), findsOneWidget);
+          await tap(tester, find.byType(EmojiBox));
+          expect(find.text('🧧'), findsWidgets);
+          expect(tester.takeException(), isNull);
+          await tester.tapAt(const Offset(5, 5));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.byTooltip(l.cancel));
+          await tap(tester, find.byTooltip(l.cancel));
+          expect(find.byType(AddTipSheet), findsNothing);
 
           await tap(tester, find.byTooltip(l.back).last);
           await open(tester, row: l.costsTips);
