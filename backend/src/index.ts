@@ -3,6 +3,7 @@ import { appContext } from './lib/context';
 import { ApiError, errorResponse } from './lib/errors';
 import { syncAllTips } from './lib/stripe';
 import { admin } from './routes/admin';
+import { adminCosts } from './routes/adminCosts';
 import { comments } from './routes/comments';
 import { costs } from './routes/costs';
 import { feedback } from './routes/feedback';
@@ -32,6 +33,7 @@ app.use('/tips', appContext);
 app.route('/tips', tips);
 // The login needs no X-App-Id; the admin's feedback routes add it themselves.
 app.route('/admin', admin);
+app.route('/admin', adminCosts);
 
 app.notFound((c) => errorResponse(c, new ApiError('not_found', 'Not found', 404)));
 

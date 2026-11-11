@@ -34,7 +34,7 @@ beforeAll(async () => {
 
 describe('GET /v1/costs', () => {
   it('is empty with a zero total when nothing has a cost', async () => {
-    expect(await getCosts('money')).toEqual({ totalCents: 0, items: [] });
+    expect(await getCosts('money')).toEqual({ totalCents: 0, items: [], manual: [] });
   });
 
   it('lists only this app’s feedback with a cost, newest first, with the total', async () => {

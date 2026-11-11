@@ -1,15 +1,19 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../lib/context';
 import { FEEDBACK_SELECT, type FeedbackRow, toFeedbackJson } from '../lib/feedback';
+import { MANUAL_COST_SELECT, type ManualCostRow, toManualCostJson } from '../lib/manual';
 
-/** The Costs tab: the total and the feedback the admin set a cost on. */
+/**
+ * The Costs tab: the total, the feedback the admin set a cost on, and the
+ * costs the admin added on their own (`manual`, newest day first).
+ */
 export const costs = new Hono<AppEnv>();
 
 // Newest first. Few items carry a cost, so the list is not paged.
 costs.get('/', async (c) => {
   const db = c.env.DB;
   const appId = c.get('appId');
-  const [list, total] = await db.batch([
+  const [list, total, manual] = await db.batch([
     db
       .prepare(
         `SELECT ${FEEDBACK_SELECT} FROM feedback f
@@ -18,10 +22,15 @@ costs.get('/', async (c) => {
       )
       .bind(c.get('anonId'), appId),
     db
-      .prepare('SELECT COALESCE(SUM(cost_cents), 0) AS total FROM feedback WHERE app_id = ? AND cost_cents > 0')
+      .prepare(
+        `SELECT (SELECT COALESCE(SUM(cost_cents), 0) FROM feedback WHERE app_id = ?1 AND cost_cents > 0)
+              + (SELECT COALESCE(SUM(amount_cents), 0) FROM costs WHERE app_id = ?1) AS total`,
+      )
       .bind(appId),
+    db.prepare(`SELECT ${MANUAL_COST_SELECT} WHERE c.app_id = ? ORDER BY c.date DESC, c.id DESC`).bind(appId),
   ]);
   const rows = (list?.results ?? []) as FeedbackRow[];
   const totalCents = (total?.results[0] as { total: number } | undefined)?.total ?? 0;
-  return c.json({ totalCents, items: rows.map(toFeedbackJson) });
+  const manualRows = (manual?.results ?? []) as ManualCostRow[];
+  return c.json({ totalCents, items: rows.map(toFeedbackJson), manual: manualRows.map(toManualCostJson) });
 });

@@ -1,0 +1,166 @@
+import { env, exports } from 'cloudflare:workers';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+// The admin secrets are test values from vitest.config.ts.
+const BASE = 'https://example.com/v1';
+let token = '';
+
+type Category = { id: number; emoji: string; name: string };
+type Cost = { id: number; date: string; description: string; amountCents: number; category: Category };
+type TipItem = { id?: number; manual?: boolean; name: string; emoji?: string; title?: string; date?: string; amountCents: number; createdAt: string };
+
+function call(method: string, path: string, { app = 'inventory', admin = true, body }: { app?: string; admin?: boolean; body?: unknown } = {}) {
+  const headers: Record<string, string> = { 'X-App-Id': app };
+  if (admin) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  return exports.default.fetch(`${BASE}${path}?lang=en`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+}
+
+async function json<T>(res: Response, status = 200): Promise<T> {
+  expect(res.status).toBe(status);
+  return (await res.json()) as T;
+}
+
+const categories = async (app = 'inventory') => (await json<{ items: Category[] }>(await call('GET', '/admin/cost-categories', { app }))).items;
+
+beforeAll(async () => {
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO apps (id, name) VALUES ('inventory', 'Inventory')"),
+    env.DB.prepare("INSERT INTO apps (id, name) VALUES ('money', 'money')"),
+  ]);
+  const res = await exports.default.fetch(`${BASE}/admin/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@example.com', password: 'test-password' }),
+  });
+  token = (await json<{ token: string }>(res)).token;
+});
+
+describe('admin only', () => {
+  it('refuses every route without the admin token', async () => {
+    for (const [method, path] of [
+      ['GET', '/admin/cost-categories'],
+      ['POST', '/admin/cost-categories'],
+      ['POST', '/admin/costs'],
+      ['DELETE', '/admin/costs/1'],
+      ['POST', '/admin/tips'],
+      ['DELETE', '/admin/tips/1'],
+    ] as const) {
+      const res = await call(method, path, { admin: false, body: method === 'POST' ? {} : undefined });
+      expect(res.status, `${method} ${path}`).toBe(401);
+    }
+  });
+});
+
+describe('cost categories', () => {
+  it('every app starts with 🔄 Maintenance, and the admin adds more per app', async () => {
+    const [first] = await categories();
+    expect(first).toMatchObject({ emoji: '🔄', name: 'Maintenance' });
+
+    const added = await json<Category>(await call('POST', '/admin/cost-categories', { body: { emoji: '🖥️', name: ' Servers ' } }), 201);
+    expect(added).toMatchObject({ emoji: '🖥️', name: 'Servers' });
+    expect((await categories()).map((k) => k.name)).toEqual(['Maintenance', 'Servers']);
+    expect((await categories('money')).map((k) => k.name)).toEqual(['Maintenance']);
+
+    // The same name again gives the same category.
+    const again = await json<Category>(await call('POST', '/admin/cost-categories', { body: { emoji: '💾', name: 'Servers' } }), 201);
+    expect(again.id).toBe(added.id);
+  });
+
+  it('checks the emoji and the name', async () => {
+    for (const body of [{ emoji: 'ab', name: 'X' }, { emoji: '', name: 'X' }, { emoji: '🔧', name: '' }, { emoji: '🔧', name: 'x'.repeat(26) }]) {
+      expect((await call('POST', '/admin/cost-categories', { body })).status).toBe(400);
+    }
+  });
+});
+
+describe('manual costs', () => {
+  it('adds a cost that shows on the Costs tab and in the total; delete takes it out', async () => {
+    const [maintenance] = await categories();
+    await env.DB.prepare(
+      `INSERT INTO feedback (app_id, number, type, text, lang, cost_cents, created_at, updated_at, last_activity_at)
+       VALUES ('inventory', 1, 'idea', 'x', 'en', 5000, 1, 1, 1)`,
+    ).run();
+    const cost = await json<Cost>(
+      await call('POST', '/admin/costs', { body: { date: '2026-11-02', categoryId: maintenance!.id, description: ' Domain renewal ', amountCents: 1299 } }),
+      201,
+    );
+    expect(cost).toMatchObject({ date: '2026-11-02', description: 'Domain renewal', amountCents: 1299, category: maintenance });
+    const older = await json<Cost>(
+      await call('POST', '/admin/costs', { body: { date: '2026-10-01', categoryId: maintenance!.id, description: 'Server', amountCents: 1 } }),
+      201,
+    );
+
+    const costs = await json<{ totalCents: number; manual: Cost[] }>(await call('GET', '/costs', { admin: false }));
+    expect(costs.totalCents).toBe(5000 + 1299 + 1);
+    expect(costs.manual.map((m) => m.id)).toEqual([cost.id, older.id]);
+    // Other apps see nothing of it.
+    expect((await json<{ manual: Cost[] }>(await call('GET', '/costs', { app: 'money', admin: false }))).manual).toEqual([]);
+
+    expect((await call('DELETE', `/admin/costs/${cost.id}`, { app: 'money' })).status).toBe(404);
+    await json(await call('DELETE', `/admin/costs/${cost.id}`));
+    const after = await json<{ totalCents: number; manual: Cost[] }>(await call('GET', '/costs', { admin: false }));
+    expect(after.totalCents).toBe(5001);
+    expect(after.manual.map((m) => m.id)).toEqual([older.id]);
+  });
+
+  it('checks the date, the category, the description and the amount', async () => {
+    const [maintenance] = await categories();
+    const [moneyCategory] = await categories('money');
+    const ok = { date: '2026-11-02', categoryId: maintenance!.id, description: 'x', amountCents: 100 };
+    const bad: [Record<string, unknown>, string][] = [
+      [{ ...ok, date: '2026-02-30' }, 'date'],
+      [{ ...ok, date: '2999-01-01' }, 'date'],
+      [{ ...ok, date: '02.11.2026' }, 'date'],
+      [{ ...ok, categoryId: moneyCategory!.id }, 'categoryId'],
+      [{ ...ok, description: '' }, 'description'],
+      [{ ...ok, description: 'x'.repeat(101) }, 'description'],
+      [{ ...ok, amountCents: 0 }, 'amountCents'],
+      [{ ...ok, amountCents: 1.5 }, 'amountCents'],
+    ];
+    for (const [body, field] of bad) {
+      const res = await json<{ error: { details: { field: string } } }>(await call('POST', '/admin/costs', { body }), 400);
+      expect(res.error.details.field, JSON.stringify(body)).toBe(field);
+    }
+  });
+});
+
+describe('manual tips', () => {
+  it('adds a tip that mixes into the Tips list by its day and counts in the total; delete takes it out', async () => {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO tip_sync (app_id, synced_at) VALUES ('inventory', ?)").bind(Date.now()),
+      env.DB.prepare("INSERT INTO tips VALUES ('cs_a', 'inventory', '☕️ Coffee Tip', 289, ?)").bind(Date.UTC(2026, 10, 3, 8)),
+      env.DB.prepare("INSERT INTO tips VALUES ('cs_b', 'inventory', '☕️ Coffee Tip', 500, ?)").bind(Date.UTC(2026, 10, 1, 8)),
+    ]);
+    const tip = await json<TipItem>(
+      await call('POST', '/admin/tips', { body: { date: '2026-11-02', emoji: '🍺', title: ' Beer at the meetup ', amountCents: 1000 } }),
+      201,
+    );
+    expect(tip).toMatchObject({ manual: true, name: '🍺 Beer at the meetup', emoji: '🍺', title: 'Beer at the meetup', date: '2026-11-02', amountCents: 1000 });
+
+    const tips = await json<{ totalCents: number; items: TipItem[] }>(await call('GET', '/tips', { admin: false }));
+    expect(tips.totalCents).toBe(1789);
+    expect(tips.items.map((t) => t.amountCents)).toEqual([289, 1000, 500]);
+    expect(tips.items.filter((t) => t.manual).map((t) => t.id)).toEqual([tip.id]);
+
+    await json(await call('DELETE', `/admin/tips/${tip.id}`));
+    expect((await json<{ totalCents: number }>(await call('GET', '/tips', { admin: false }))).totalCents).toBe(789);
+    expect((await call('DELETE', `/admin/tips/${tip.id}`)).status).toBe(404);
+  });
+
+  it('checks the title (max 25), the emoji, the date and the amount', async () => {
+    const ok = { date: '2026-11-02', emoji: '🍺', title: 'x', amountCents: 100 };
+    for (const [body, field] of [
+      [{ ...ok, title: 'x'.repeat(26) }, 'title'],
+      [{ ...ok, title: '  ' }, 'title'],
+      [{ ...ok, emoji: '🍺🍺' }, 'emoji'],
+      [{ ...ok, date: '' }, 'date'],
+      [{ ...ok, amountCents: -5 }, 'amountCents'],
+    ] as [Record<string, unknown>, string][]) {
+      const res = await json<{ error: { details: { field: string } } }>(await call('POST', '/admin/tips', { body }), 400);
+      expect(res.error.details.field).toBe(field);
+    }
+    // 25 characters, counted as the user sees them.
+    await json(await call('POST', '/admin/tips', { body: { ...ok, title: '🍺'.repeat(25) } }), 201);
+  });
+});

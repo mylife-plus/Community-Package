@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../lib/context';
+import { type ManualTipRow, toManualTipJson } from '../lib/manual';
 import { syncTips, TIPS_MIN_REFRESH_MS, TIPS_STALE_MS } from '../lib/stripe';
 
 /**
@@ -47,16 +48,25 @@ tips.get('/', async (c) => {
     .prepare('SELECT name, amount_cents, created_at FROM tips WHERE app_id = ? ORDER BY created_at DESC, session_id')
     .bind(appId)
     .all<{ name: string; amount_cents: number; created_at: number }>();
-  const totalCents = results.reduce((sum, t) => sum + t.amount_cents, 0);
+  const { results: manualRows } = await db
+    .prepare('SELECT id, date, emoji, title, amount_cents FROM manual_tips WHERE app_id = ?')
+    .bind(appId)
+    .all<ManualTipRow>();
+  const stripeItems = results.map((t) => ({
+    name: t.name,
+    amountCents: t.amount_cents,
+    createdAt: new Date(t.created_at).toISOString(),
+  }));
+  // Tips the admin added are mixed in by their day (noon UTC).
+  const items = [...stripeItems, ...manualRows.map(toManualTipJson)].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  );
+  const totalCents = items.reduce((sum, t) => sum + t.amountCents, 0);
   return c.json({
     // When Stripe was last read for this app; null before the first read.
     checkedAt: checkedAt === null ? null : new Date(checkedAt).toISOString(),
     ...(refresh && outcome ? { refresh: outcome } : {}),
     totalCents,
-    items: results.map((t) => ({
-      name: t.name,
-      amountCents: t.amount_cents,
-      createdAt: new Date(t.created_at).toISOString(),
-    })),
+    items,
   });
 });
