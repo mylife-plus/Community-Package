@@ -22,6 +22,7 @@ class CommunityTextField extends StatelessWidget {
     this.onSubmitted,
     this.autofocus = false,
     this.suffixText,
+    this.borderColor,
   });
 
   /// The counter shows from this share of [maxLength] on: 80 of 100, 400
@@ -61,6 +62,10 @@ class CommunityTextField extends StatelessWidget {
 
   /// After the text, for example a currency.
   final String? suffixText;
+
+  /// The border while not focused. Defaults to the forms' blue; sheets use
+  /// Figma's greys.
+  final Color? borderColor;
 
   bool get _singleLine => obscureText || keyboardType != null;
 
@@ -103,8 +108,10 @@ class CommunityTextField extends StatelessWidget {
     Widget? leading,
     String? errorText,
     String? suffixText,
+    Color? borderColor,
   }) {
     final theme = Theme.of(context);
+    final idle = borderColor ?? CommunityColors.fieldBorder(context);
     OutlineInputBorder border(Color color) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(CommunityTokens.fieldRadius),
       borderSide: BorderSide(color: color),
@@ -117,9 +124,9 @@ class CommunityTextField extends StatelessWidget {
       floatingLabelBehavior: FloatingLabelBehavior.auto,
       labelStyle: hintStyle(context),
       floatingLabelStyle: theme.textTheme.bodyMedium?.copyWith(
-        fontSize: 16,
+        fontSize: 14,
         fontWeight: FontWeight.w400,
-        color: CommunityColors.muted(context),
+        color: CommunityColors.placeholder(context),
       ),
       errorText: errorText,
       suffixText: suffixText,
@@ -134,8 +141,8 @@ class CommunityTextField extends StatelessWidget {
           : Padding(padding: EdgeInsets.only(left: padding.left, right: 6), child: leading),
       prefixIconConstraints: const BoxConstraints(),
       constraints: const BoxConstraints(minHeight: CommunityTokens.fieldMinHeight),
-      enabledBorder: border(CommunityColors.fieldBorder(context)),
-      disabledBorder: border(CommunityColors.fieldBorder(context)),
+      enabledBorder: border(idle),
+      disabledBorder: border(idle),
       focusedBorder: border(theme.colorScheme.primary),
       errorBorder: border(theme.colorScheme.error),
       focusedErrorBorder: border(theme.colorScheme.error),
@@ -169,6 +176,7 @@ class CommunityTextField extends StatelessWidget {
         leading: leading,
         errorText: errorText,
         suffixText: suffixText,
+        borderColor: borderColor,
       ),
     );
   }
