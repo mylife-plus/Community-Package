@@ -26,7 +26,7 @@ Requires Dart `>=3.7.0`.
 
 ```dart
 // At startup
-await CommunityPackage.init(const CommunityConfig(
+await CommunityPackage.init(CommunityConfig(
   backendUrl: 'https://<worker>.workers.dev',
   appId: 'inventory',
   privacyPolicyUrl: 'https://example.com/privacy', // optional
@@ -37,6 +37,8 @@ await CommunityPackage.init(const CommunityConfig(
     ]),
     ScreenNode('Settings'),
   ],
+  // optional: change some labels (see below)
+  labelOverrides: (labels, locale) => labels.copyWith(communityTitle: 'Our Community'),
 ));
 
 // MaterialApp / GetMaterialApp (optional; without it the labels are English)
@@ -61,6 +63,7 @@ ValueListenableBuilder<int>(
 
 - `hasUnread` and `unreadCount` tell how many of the user's own feedback have news: comments from someone else or a new status since they last opened it. They show the last known answer at startup, and ask the server again at `init`, when the app comes back to the foreground and when the community screens close. `CommunityPackage.refreshUnread()` asks now. Before `init` they read false and 0.
 - Labels come in English, German, Spanish, French and Portuguese (Portugal), picked by the app's language code (`de_AT` gets German, `pt_BR` Portuguese). Other languages, and apps without the delegate, get English.
+- `labelOverrides` changes some of these labels. It gets the labels the package would show and the app's locale, and returns the labels to show, usually `labels.copyWith(...)` with the labels to change; return `labels` unchanged for languages you don't override. Every label is a field of `CommunityLocalizations`. It applies with or without the delegate (without it, `labels` is English). The function runs once per language, not on every build.
 - `paymentLinkUrl` is the app's Stripe Payment Link. "give a Tip" on the Community App screen and the 🧧 button on Costs & Tips open it in the browser; without it both are left out. The Costs & Tips screen is always there.
 - Without `privacyPolicyUrl` the privacy notice leaves out the "Read our full Privacy Policy" sentence.
 - `screens` lists the app's screens, top level first, in the order they should appear. Write the names in English: they are saved with each Problem as a path (`Inventory > Sell Items > Add Items`), so everyone reads the same names in every language. Give each screen a `label` (`label: (context) => ...`) to show its title in the app's language in the picker and on Problem cards; the saved path stays in English, and screens without a label show their name. The picker adds the package's own screens under "Community", with their own labels. Without `screens` the Problem form asks no screen.
