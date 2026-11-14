@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import 'config/community_config.dart';
 import 'core/di/community_dependencies.dart';
+import 'core/l10n/label_overrides.dart';
 import 'core/navigation/community_navigator.dart';
 
 /// Entry point for host apps.
@@ -17,6 +18,7 @@ abstract final class CommunityPackage {
   /// doesn't slow down app start.
   static Future<void> init(CommunityConfig config) async {
     _config = config;
+    LabelOverrides.current = config.labelOverrides;
     CommunityDependencies.register(config);
     // Starts reading the anonymous ID now; requests wait for it, and a
     // failed read is retried on the next request.
@@ -82,6 +84,7 @@ abstract final class CommunityPackage {
   @visibleForTesting
   static void reset() {
     _config = null;
+    LabelOverrides.current = null;
     _lifecycle?.dispose();
     _lifecycle = null;
     CommunityDependencies.unregister();

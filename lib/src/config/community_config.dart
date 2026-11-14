@@ -1,3 +1,4 @@
+import '../core/l10n/label_overrides.dart';
 import 'screen_node.dart';
 
 /// Settings a host app passes to `CommunityPackage.init`.
@@ -8,6 +9,7 @@ class CommunityConfig {
     this.privacyPolicyUrl,
     this.paymentLinkUrl,
     this.screens = const [],
+    this.labelOverrides,
   });
 
   /// Base URL of the community Worker, without the `/v1` prefix.
@@ -32,4 +34,15 @@ class CommunityConfig {
   /// The app's screens, top level first, for the Problem form's screen
   /// picker. Empty: the form asks no screen.
   final List<ScreenNode> screens;
+
+  /// Replaces some of the package's labels, for example:
+  ///
+  /// ```dart
+  /// labelOverrides: (labels, locale) => labels.copyWith(
+  ///   communityTitle: locale.languageCode == 'de' ? 'Unsere Community' : 'Our Community',
+  /// ),
+  /// ```
+  ///
+  /// Without it the package shows its own labels.
+  final CommunityLabelOverrides? labelOverrides;
 }
