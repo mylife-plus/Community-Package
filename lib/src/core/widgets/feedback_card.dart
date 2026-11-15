@@ -81,9 +81,10 @@ class FeedbackCard extends StatelessWidget {
   /// Shows a ✏️ after the age (the admin on the detail card).
   final VoidCallback? onEdit;
 
-  /// The ✏️'s tap area: as high as the emoji's line, so the row keeps its
-  /// height.
+  /// The ✏️'s place: as high as the emoji's line, so the row keeps its
+  /// height. Its tap area reaches into the gap under the header.
   static const _editButtonSize = Size(40, 25);
+  static const _editTapSize = Size(48, 25 + _headerGap);
 
   /// The texts as written, not in the reader's language.
   final bool showOriginal;
@@ -126,64 +127,82 @@ class FeedbackCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Settings-15: the parts hang from the top, not centred.
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Stack(
                 children: [
-                  EmojiText(feedbackTypeEmoji(item.type), size: 20),
-                  const SizedBox(width: 4),
-                  Padding(
-                    padding: const EdgeInsets.only(top: _numberTop),
-                    child: Text(
-                      '#${item.number}',
-                      style: text.bodyLarge?.copyWith(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w200,
-                        color: onSurface,
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  Padding(
-                    padding: EdgeInsets.only(
-                      right: onEdit == null ? _ageRightInset - CommunityTokens.cardPadding.right : 0,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          formatAge(l, item.createdAt, now: now),
-                          style: text.bodyMedium?.copyWith(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w300,
-                            color: muted,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Settings-15: the parts hang from the top, not centred.
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          EmojiText(feedbackTypeEmoji(item.type), size: 20),
+                          const SizedBox(width: 4),
+                          Padding(
+                            padding: const EdgeInsets.only(top: _numberTop),
+                            child: Text(
+                              '#${item.number}',
+                              style: text.bodyLarge?.copyWith(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w200,
+                                color: onSurface,
+                              ),
+                            ),
                           ),
-                        ),
-                        // Own feedback with news (My History, Settings-17).
-                        if (item.unread) ...[
-                          const SizedBox(width: _unreadDotGap),
-                          UnreadDot(semanticsLabel: l.unreadUpdates),
+                          const Spacer(),
+                          Padding(
+                            padding: EdgeInsets.only(
+                              right: onEdit == null ? _ageRightInset - CommunityTokens.cardPadding.right : 0,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  formatAge(l, item.createdAt, now: now),
+                                  style: text.bodyMedium?.copyWith(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w300,
+                                    color: muted,
+                                  ),
+                                ),
+                                // Own feedback with news (My History, Settings-17).
+                                if (item.unread) ...[
+                                  const SizedBox(width: _unreadDotGap),
+                                  UnreadDot(semanticsLabel: l.unreadUpdates),
+                                ],
+                              ],
+                            ),
+                          ),
+                          // Its place in the row; the button is laid over it below.
+                          if (onEdit != null) SizedBox.fromSize(size: _editButtonSize),
                         ],
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: _headerGap),
+                    ],
                   ),
-                  // The SizedBox holds it to the emoji line's height; Material
-                  // would otherwise pad it to 48
-                  // (https://api.flutter.dev/flutter/material/MaterialTapTargetSize.html).
+                  // The ✏️ takes taps 8 px further left and down into the gap
+                  // under the header (48 × 35), while it stays where Figma has
+                  // it. The tight size also stops Material padding it to 48
+                  // high (https://api.flutter.dev/flutter/material/MaterialTapTargetSize.html).
                   if (onEdit != null)
-                    SizedBox.fromSize(
-                      size: _editButtonSize,
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      width: _editTapSize.width,
+                      height: _editTapSize.height,
                       child: IconButton(
                         tooltip: l.editFeedback,
                         onPressed: onEdit,
-                        padding: EdgeInsets.zero,
-                        constraints: BoxConstraints.tight(_editButtonSize),
+                        padding: EdgeInsets.only(
+                          left: _editTapSize.width - _editButtonSize.width,
+                          bottom: _editTapSize.height - _editButtonSize.height,
+                        ),
+                        constraints: BoxConstraints.tight(_editTapSize),
                         icon: const EmojiText('✏️', size: 16),
                       ),
                     ),
                 ],
               ),
-              const SizedBox(height: _headerGap),
               Padding(
                 padding: const EdgeInsets.only(left: _contentInset),
                 child: Column(
@@ -465,7 +484,9 @@ class _ReactionButton extends StatelessWidget {
 
   /// Space around the box that still takes taps. The left part is the gap
   /// to the comment count; top and bottom are the card's own spacing.
-  static const _tapTop = 8.0;
+  /// 9 is the whole gap between the text and the chip, so the tap area is
+  /// 48 × 40 without moving the chip.
+  static const _tapTop = 9.0;
   static const _tapBottom = 5.0;
   static const tapPadding = EdgeInsets.fromLTRB(8, _tapTop, 0, _tapBottom);
 

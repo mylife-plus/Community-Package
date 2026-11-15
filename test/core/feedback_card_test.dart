@@ -197,6 +197,47 @@ void main() {
       expect(await textTop(onEdit: () {}), plain);
     });
 
+    testWidgets('the heart takes taps in 48 × 40 around its 26 px box', (tester) async {
+      await pumpAt390(tester, feedbackJson(2, reactionCount: 5));
+
+      final chip = find.byType(InnerShadow);
+      final tapArea = find.ancestor(of: chip, matching: find.byType(GestureDetector)).first;
+      expect(tester.getSize(tapArea).height, 40);
+      expect(tester.getSize(tapArea).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(chip).height, 26);
+    });
+
+    testWidgets('the admin ✏️ takes taps in 48 × 35 and stays in its Figma place', (tester) async {
+      tester.view
+        ..physicalSize = const Size(390, 844)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var edits = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: communityTheme(ThemeData()),
+          home: Material(
+            child: Column(
+              children: [FeedbackCard(item: FeedbackItem.fromJson(feedbackJson(2)), onEdit: () => edits++)],
+            ),
+          ),
+        ),
+      );
+
+      final card = tester.getRect(find.byType(FeedbackCard));
+      final button = tester.getRect(find.byTooltip('Edit feedback'));
+      expect(button.size, const Size(48, 35));
+      // The ✏️ sits centred on the 40 × 25 place at the header's end, as
+      // before: 8 in from the card's edge (its padding) and on the emoji line.
+      final pencil = tester.getCenter(find.text('✏️'));
+      expect(pencil.dx, card.right - 8 - 20);
+      expect(pencil.dy, card.top + 6 + 12.5);
+
+      // In the gap under the header still counts.
+      await tester.tapAt(Offset(pencil.dx, button.bottom - 2));
+      expect(edits, 1);
+    });
+
     testWidgets('the age ends 13 before the card edge, the heart chip 8', (tester) async {
       final card = await pumpAt390(tester, feedbackJson(2, reactionCount: 5));
 

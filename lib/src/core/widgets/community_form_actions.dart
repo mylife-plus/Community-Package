@@ -27,6 +27,12 @@ class CommunityFormActions extends StatelessWidget {
   /// so all four buttons fit on a 320 px wide phone.
   static const blockButtonGap = 16.0;
 
+  /// The 🗑 and 🚫 take taps a little outside their 43 × 42 box, so the tap
+  /// area is 44 × 44. The gaps beside them are shorter by the same amount,
+  /// so nothing moves.
+  static const smallButtonTapInset = EdgeInsets.symmetric(horizontal: 0.5, vertical: 1);
+  static const _gapToSmall = CommunityTokens.deleteButtonGap - 0.5;
+
   /// Not tuned yet: how faint the ✓ is while the form can't be sent.
   static const disabledOpacity = 0.35;
 
@@ -68,14 +74,14 @@ class CommunityFormActions extends StatelessWidget {
           icon: CustomPaint(size: const Size(20, 20), painter: _CrossPainter(colors.cancel)),
         ),
         if (onBlock != null) ...[
-          const SizedBox(width: CommunityTokens.deleteButtonGap),
+          const SizedBox(width: _gapToSmall),
           _BlockButton(label: blockLabel ?? '', onPressed: onBlock),
-          if (onDelete == null) const SizedBox(width: CommunityTokens.deleteButtonGap),
+          if (onDelete == null) const SizedBox(width: _gapToSmall),
         ],
         if (onDelete != null) ...[
-          SizedBox(width: onBlock == null ? CommunityTokens.deleteButtonGap : blockButtonGap),
+          SizedBox(width: onBlock == null ? _gapToSmall : blockButtonGap - 1),
           _DeleteButton(label: deleteLabel ?? '', onPressed: onDelete),
-          const SizedBox(width: CommunityTokens.deleteButtonGap),
+          const SizedBox(width: _gapToSmall),
         ],
         if (onBlock == null && onDelete == null)
           SizedBox(
@@ -146,31 +152,17 @@ class _DeleteButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
+    return _SmallButton(
       label: label,
-      excludeSemantics: true,
-      child: Tooltip(
-        message: label,
-        child: Material(
-          color: scheme.error,
-          borderRadius: BorderRadius.circular(CommunityTokens.actionButtonRadius),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onPressed,
-            child: SizedBox.fromSize(
-              size: CommunityTokens.deleteButtonSize,
-              child: Center(
-                child: SvgPicture.asset(
-                  CommunityIcons.trash,
-                  package: CommunityIcons.package,
-                  width: 20,
-                  height: 22,
-                  colorFilter: ColorFilter.mode(scheme.onError, BlendMode.srcIn),
-                ),
-              ),
-            ),
-          ),
+      onPressed: onPressed,
+      color: scheme.error,
+      child: Center(
+        child: SvgPicture.asset(
+          CommunityIcons.trash,
+          package: CommunityIcons.package,
+          width: 20,
+          height: 22,
+          colorFilter: ColorFilter.mode(scheme.onError, BlendMode.srcIn),
         ),
       ),
     );
@@ -188,21 +180,47 @@ class _BlockButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    return _SmallButton(
+      label: label,
+      onPressed: onPressed,
+      color: scheme.surface,
+      child: Icon(Icons.block, size: 24, color: scheme.error),
+    );
+  }
+}
+
+/// The 43 × 42 box of the 🗑 and 🚫, taking taps up to 44 × 44.
+class _SmallButton extends StatelessWidget {
+  const _SmallButton({required this.label, required this.onPressed, required this.color, required this.child});
+
+  final String label;
+  final VoidCallback onPressed;
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
     return Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
       child: Tooltip(
         message: label,
-        child: Material(
-          color: scheme.surface,
-          borderRadius: BorderRadius.circular(CommunityTokens.actionButtonRadius),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onPressed,
-            child: SizedBox.fromSize(
-              size: CommunityTokens.deleteButtonSize,
-              child: Icon(Icons.block, size: 24, color: scheme.error),
+        // A tap on the box itself goes to its InkWell (the ripple); a tap
+        // just outside it to the GestureDetector.
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onPressed,
+          child: Padding(
+            padding: CommunityFormActions.smallButtonTapInset,
+            child: Material(
+              color: color,
+              borderRadius: BorderRadius.circular(CommunityTokens.actionButtonRadius),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onPressed,
+                child: SizedBox.fromSize(size: CommunityTokens.deleteButtonSize, child: child),
+              ),
             ),
           ),
         ),
