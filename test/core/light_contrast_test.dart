@@ -49,6 +49,8 @@ void main() {
         CommunityColors.muted(context),
         CommunityColors.groupHeader(context),
         CommunityColors.segmentUnselected(context),
+        CommunityColors.sheetPlaceholder(context),
+        CommunityColors.deviceLine(context),
       ]) {
         for (final bg in backgrounds) {
           expect(contrast(color, bg), greaterThanOrEqualTo(4.5));
@@ -62,6 +64,15 @@ void main() {
       context = await pump(tester, theme, sheet: true);
       borders.add(CommunityColors.fieldBorder(context));
       for (final color in borders) {
+        for (final bg in backgrounds) {
+          expect(contrast(color, bg), greaterThanOrEqualTo(3));
+        }
+      }
+    });
+
+    testWidgets('$name: grey icons are at least 3:1', (tester) async {
+      final context = await pump(tester, theme);
+      for (final color in [CommunityColors.icon(context), CommunityColors.commentAdd(context)]) {
         for (final bg in backgrounds) {
           expect(contrast(color, bg), greaterThanOrEqualTo(3));
         }
