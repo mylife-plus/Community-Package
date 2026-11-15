@@ -435,6 +435,10 @@ void main() {
       final side = (description.decoration!.enabledBorder! as OutlineInputBorder).borderSide;
       final scheme = Theme.of(tester.element(find.byType(AddCostSheet))).colorScheme;
       expect(side.color, Color.alphaBlend(scheme.onSurface.withValues(alpha: 0x52 / 0xFF), scheme.surface));
+      expect(
+        description.decoration!.hintStyle!.color,
+        Color.alphaBlend(scheme.onSurface.withValues(alpha: 0x9F / 0xFF), scheme.surface),
+      );
       expect(tester.getRect(find.byTooltip('save')).left - tester.getRect(find.byTooltip('cancel')).right, 74);
     });
 

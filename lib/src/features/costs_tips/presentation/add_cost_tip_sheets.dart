@@ -858,9 +858,11 @@ class _SheetFrame extends StatelessWidget {
   }
 }
 
-/// The description's hint: 20 Regular (Settings-20), not the forms' Light.
-TextStyle? _regularHint(BuildContext context) =>
-    CommunityTextField.hintStyle(context)?.copyWith(fontWeight: FontWeight.w400);
+/// The description's hint: 20 Regular in #9F9F9F (Settings-20), lighter
+/// than the forms' placeholder.
+TextStyle? _regularHint(BuildContext context) => CommunityTextField.hintStyle(
+  context,
+)?.copyWith(fontWeight: FontWeight.w400, color: CommunityColors.sheetPlaceholder(context));
 
 /// Cents of a typed amount, or null when blank, zero or not an amount.
 int? _amountCents(String text) {

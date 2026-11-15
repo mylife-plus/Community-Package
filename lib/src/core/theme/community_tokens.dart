@@ -270,6 +270,9 @@ class CommunityColors {
   /// Placeholders and field labels: Figma's #898989.
   static Color placeholder(BuildContext context) => _grey(context, 0x89);
 
+  /// The add Cost description placeholder: Figma's #9F9F9F (Settings-20).
+  static Color sheetPlaceholder(BuildContext context) => _grey(context, 0x9F);
+
   /// The device line on Problem cards: Figma's #BABABA.
   static Color deviceLine(BuildContext context) => _grey(context, 0xBA);
 
