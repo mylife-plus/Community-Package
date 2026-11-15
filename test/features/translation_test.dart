@@ -48,6 +48,10 @@ Map<String, dynamic> _germanComment(
   'translationPending': pending,
 };
 
+/// A widget whose own Semantics carries [label], such as a replies chip.
+Finder _semantics(String label) =>
+    find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == label);
+
 void main() {
   late FakeBackend backend;
   final en = CommunityLocalizations.forLocale(const Locale('en'));
@@ -202,7 +206,7 @@ void main() {
 
     testWidgets('comments and replies show translated, each with its own link', (tester) async {
       await openDetail(tester, item: feedbackJson(3), comments: thread());
-      await tapAndSettle(tester, find.byIcon(Icons.arrow_drop_down));
+      await tapAndSettle(tester, _semantics(en.showReplies(2)));
 
       expect(find.text('Good idea'), findsOneWidget);
       expect(find.text('Me too'), findsOneWidget);
@@ -289,7 +293,7 @@ void main() {
       backend.answerAt('GET', _comments, commentPageJson([withReply(done: true)]));
       await tester.pump(TranslationRetry.delay);
       await tester.pumpAndSettle();
-      await tapAndSettle(tester, find.byIcon(Icons.arrow_drop_down));
+      await tapAndSettle(tester, _semantics(en.showReplies(1)));
 
       expect(find.text('Me too'), findsOneWidget);
     });

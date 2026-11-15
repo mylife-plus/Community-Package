@@ -18,6 +18,8 @@ class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.onBack,
     this.titleColor,
     this.onTitleLongPress,
+    this.emojiSize = 27,
+    this.titleWeight = FontWeight.w600,
   });
 
   /// Before the title: an emoji, or [titleIcon] for screens whose Figma
@@ -35,6 +37,11 @@ class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   /// A hidden action on the title, such as the admin login.
   final VoidCallback? onTitleLongPress;
+
+  /// Screen titles have a 27 px emoji in SemiBold; the detail header's
+  /// status a 20 px one in Medium (specs.md §2).
+  final double emojiSize;
+  final FontWeight titleWeight;
 
   /// Settings-16: the person icon is 19×21, 18 before "my History".
   static const _titleIconSize = Size(19, 21);
@@ -74,7 +81,7 @@ class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (emoji case final emoji?) ...[
-              EmojiText(emoji, size: 27),
+              EmojiText(emoji, size: emojiSize),
               const SizedBox(width: 8),
             ],
             if (titleIcon case final icon?) ...[
@@ -94,7 +101,7 @@ class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontSize: 18,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: titleWeight,
                   color: titleColor ?? color,
                 ),
               ),

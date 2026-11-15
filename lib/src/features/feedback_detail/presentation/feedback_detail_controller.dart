@@ -89,6 +89,10 @@ class FeedbackDetailController extends GetxController {
   final _openThreads = <int>{};
   final _closedThreads = <int>{};
 
+  /// Threads whose reply field is open. Otherwise an open thread ends in a
+  /// "+" that opens it (Settings-6, 11 Nov).
+  final _replying = <int>{};
+
   /// Comment fields whose text is on its way: [newCommentKey] or the
   /// top-level comment a reply goes to.
   final _sending = <int>{};
@@ -120,6 +124,21 @@ class FeedbackDetailController extends GetxController {
   bool isOpen(FeedbackComment thread) => query.narrows
       ? !_closedThreads.contains(thread.id)
       : _openThreads.contains(thread.id);
+
+  /// [thread] shows its reply field instead of the "+".
+  bool isReplying(FeedbackComment thread) => _replying.contains(thread.id);
+
+  /// The "+" under [thread]: shows the reply field in its place.
+  void openReply(FeedbackComment thread) {
+    if (_replying.add(thread.id)) update();
+  }
+
+  /// The reply field was left empty: back to the "+". Text still in it
+  /// keeps it open.
+  void closeReply(FeedbackComment thread) {
+    if (replyController(thread).text.trim().isNotEmpty) return;
+    if (_replying.remove(thread.id)) update();
+  }
 
   /// The reply field of [thread], made when first asked for.
   TextEditingController replyController(FeedbackComment thread) =>
@@ -297,7 +316,8 @@ class FeedbackDetailController extends GetxController {
     update();
   }
 
-  /// The replies chip: opens or closes [thread].
+  /// The replies chip: opens or closes [thread]. Without replies there is
+  /// nothing to show but the reply field, so opening opens it too.
   void toggleThread(FeedbackComment thread) {
     final id = thread.id;
     final open = isOpen(thread);
@@ -305,6 +325,11 @@ class FeedbackDetailController extends GetxController {
       open ? _closedThreads.add(id) : _closedThreads.remove(id);
     } else {
       open ? _openThreads.remove(id) : _openThreads.add(id);
+    }
+    if (!open && thread.replies.isEmpty) {
+      _replying.add(id);
+    } else if (open && replyController(thread).text.trim().isEmpty) {
+      _replying.remove(id);
     }
     update();
   }
@@ -335,15 +360,18 @@ class FeedbackDetailController extends GetxController {
         searchOpen = false;
         _openThreads.clear();
         _closedThreads.clear();
+        _replying.removeWhere((id) => _replyControllers[id]?.text.trim().isEmpty ?? true);
         _show(const CommentQuery());
       });
 
-  /// Sends [thread]'s reply field. The thread stays open.
+  /// Sends [thread]'s reply field. The thread stays open and ends in the
+  /// "+" again.
   Future<AppError?> sendReply(FeedbackComment thread) {
     final field = replyController(thread);
     return _send(thread.id, field, () async {
       await _comments.createComment(number, field.text.trim(), parentId: thread.id);
       field.clear();
+      _replying.remove(thread.id);
       if (query.narrows) {
         _closedThreads.remove(thread.id);
       } else {
