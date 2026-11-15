@@ -139,6 +139,7 @@ class CostsTipsScreen extends StatelessWidget {
   Future<void> _add(BuildContext context, CostsTipsController controller) {
     return showCommunitySheet<void>(
       context,
+      barrierColor: CommunityTokens.addSheetScrim,
       builder:
           (_) =>
               controller.tab == CostsTipsTab.costs

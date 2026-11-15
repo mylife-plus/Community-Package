@@ -160,16 +160,18 @@ void showCommunitySnackBar(BuildContext context, String message, {double bottomC
 
 /// A popup in the package's style (like [showCommunityConfirm]) with
 /// [builder]'s content. Tapping outside or back closes it with null.
-/// [horizontalInset] is the gap to the screen's sides.
+/// [horizontalInset] is the gap to the screen's sides; [backgroundColor]
+/// defaults to the surface colour.
 Future<T?> showCommunityDialog<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   double horizontalInset = 9,
+  Color? backgroundColor,
 }) {
   return showDialog<T>(
     context: context,
     builder: (dialogContext) => Dialog(
-      backgroundColor: Theme.of(dialogContext).colorScheme.surface,
+      backgroundColor: backgroundColor ?? Theme.of(dialogContext).colorScheme.surface,
       insetPadding: EdgeInsets.symmetric(horizontal: horizontalInset, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(CommunityTokens.sheetRadius)),
       child: Builder(builder: builder),

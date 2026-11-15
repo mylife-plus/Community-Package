@@ -50,8 +50,8 @@ class CommunityLinkRow extends StatelessWidget {
   /// Read out for [count].
   final String? countLabel;
 
-  /// Not measured exactly: the count's gap to the arrow's 24 px box.
-  static const _countGap = 6.0;
+  /// Hashtag Groups: the count ends where the arrow's 24 px box starts.
+  static const _countGap = 0.0;
 
   @override
   Widget build(BuildContext context) {

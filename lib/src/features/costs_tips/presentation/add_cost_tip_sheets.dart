@@ -217,20 +217,23 @@ class _AddCostSheetState extends State<AddCostSheet> {
           ),
         ),
         const SizedBox(height: AddCostSheet.categoryGap),
-        TextField(
-          controller: _description,
-          minLines: 3,
-          maxLines: 4,
-          maxLength: maxCostDescription,
-          keyboardType: TextInputType.multiline,
-          textCapitalization: TextCapitalization.sentences,
-          style: CommunityTextField.textStyle(context),
-          buildCounter: CommunityTextField.counter,
-          decoration: CommunityTextField.decoration(
-            context,
-            hint: l.description,
-            errorText: _showErrors && !_descriptionValid ? l.enterDescription : null,
-          ).copyWith(hintStyle: _regularHint(context), alignLabelWithHint: true),
+        // Its own context, inside the frame's SheetFields.
+        Builder(
+          builder: (context) => TextField(
+            controller: _description,
+            minLines: 3,
+            maxLines: 4,
+            maxLength: maxCostDescription,
+            keyboardType: TextInputType.multiline,
+            textCapitalization: TextCapitalization.sentences,
+            style: CommunityTextField.textStyle(context),
+            buildCounter: CommunityTextField.counter,
+            decoration: CommunityTextField.decoration(
+              context,
+              hint: l.description,
+              errorText: _showErrors && !_descriptionValid ? l.enterDescription : null,
+            ).copyWith(hintStyle: _regularHint(context), alignLabelWithHint: true),
+          ),
         ),
         const SizedBox(height: AddCostSheet.descriptionGap),
         // Settings-20: the Cost box starts where the Category box starts.
@@ -558,6 +561,8 @@ class DateBox extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
+                // Tighter than the package's 1.25: Figma's caption and date
+                // don't fit its 41 px box at their full line heights.
                 children: [
                   Text(
                     l.date,
@@ -814,7 +819,8 @@ class _SheetFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
-    return Padding(
+    return SheetFields(
+      child: Padding(
       padding: EdgeInsets.only(bottom: bottom),
       child: SafeArea(
         top: false,
@@ -846,6 +852,7 @@ class _SheetFrame extends StatelessWidget {
                 ),
           ),
         ),
+      ),
       ),
     );
   }

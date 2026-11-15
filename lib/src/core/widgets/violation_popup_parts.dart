@@ -15,7 +15,10 @@ abstract final class ViolationPopupMetrics {
   static const iconSize = Size(20, 22);
   static const personSize = Size(19, 22);
   static const titleIconGap = 9.0;
-  static const titleFontSize = 19.0;
+  static const titleFontSize = 18.0;
+
+  /// Settings-10: the field boxes have r5 corners and a #404040 border.
+  static const fieldRadius = 5.0;
 
   /// Title row to the first field.
   static const titleGap = 17.5;
@@ -62,8 +65,8 @@ class ViolationTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SizedBox(
-      height: ViolationPopupMetrics.iconSize.height,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: ViolationPopupMetrics.iconSize.height),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -77,7 +80,6 @@ class ViolationTitle extends StatelessWidget {
               style: theme.textTheme.titleMedium?.copyWith(
                 fontSize: ViolationPopupMetrics.titleFontSize,
                 fontWeight: FontWeight.w600,
-                height: 1.15,
                 color: theme.colorScheme.onSurface,
               ),
             ),

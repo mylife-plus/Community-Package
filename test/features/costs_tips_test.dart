@@ -423,6 +423,21 @@ void main() {
       expect(find.text('149.50 \$'), findsOneWidget);
     });
 
+    // Settings-20: 80% scrim, grey #525252 field borders, ✗ and ✓ 74 apart.
+    testWidgets('add Cost has the sheet look', (tester) async {
+      await start(tester, admin: true);
+      await open(tester, costs: costsJson({2: 5000}));
+      backend.answerAt('GET', '/v1/admin/cost-categories', _categories);
+      await tap(tester, find.byTooltip('add Cost'));
+
+      expect(tester.widgetList<ModalBarrier>(find.byType(ModalBarrier)).last.color, const Color(0xCC000000));
+      final description = tester.widget<TextField>(find.widgetWithText(TextField, 'Description'));
+      final side = (description.decoration!.enabledBorder! as OutlineInputBorder).borderSide;
+      final scheme = Theme.of(tester.element(find.byType(AddCostSheet))).colorScheme;
+      expect(side.color, Color.alphaBlend(scheme.onSurface.withValues(alpha: 0x52 / 0xFF), scheme.surface));
+      expect(tester.getRect(find.byTooltip('save')).left - tester.getRect(find.byTooltip('cancel')).right, 74);
+    });
+
     testWidgets('add Cost: a new category with an emoji from the grid', (tester) async {
       await start(tester, admin: true);
       await open(tester);

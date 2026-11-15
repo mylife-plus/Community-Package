@@ -170,7 +170,8 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
     final l = CommunityLocalizations.of(context);
     final theme = Theme.of(context);
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
-    return Padding(
+    return SheetFields(
+      child: Padding(
       // Above the keyboard while typing.
       padding: EdgeInsets.only(bottom: bottom),
       child: SafeArea(
@@ -197,7 +198,9 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
                     color: theme.colorScheme.onSurface,
                   ),
                 ),
-                const SizedBox(height: 28),
+                // Settings-9: the card 36 under the title, ✗ / ✓ 43 under the
+                // fields.
+                const SizedBox(height: 36),
                 FeedbackCard(item: widget.item, onTap: () => closePopup(context, const EditContentEdit())),
                 const SizedBox(height: 8),
                 Row(
@@ -234,7 +237,7 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
                   textInputAction: TextInputAction.done,
                   errorText: _showErrors && !_githubValid ? l.invalidGithubLink : null,
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 43),
                 CommunityFormActions(
                   cancelLabel: l.cancel,
                   submitLabel: l.save,
@@ -252,6 +255,7 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

@@ -19,6 +19,7 @@ import '../../../core/widgets/community_popups.dart';
 import '../../../core/widgets/controller_scope.dart';
 import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/feedback_card.dart';
+import '../../../core/widgets/inner_shadow.dart';
 import '../../../core/widgets/feedback_card_skeleton.dart';
 import '../../../data/models/comment_query.dart';
 import '../../../data/models/feedback_comment.dart';
@@ -108,6 +109,11 @@ class FeedbackDetailScreen extends StatelessWidget {
   /// Settings-6, -7: the header's emoji is 20, like the card's.
   static const _headerEmojiSize = 20.0;
 
+  /// The GitHub button's box, and the logo in it (not measured: about
+  /// two thirds of the box).
+  static const _githubBoxSize = 34.0;
+  static const _githubLogoSize = 22.0;
+
   PreferredSizeWidget _appBar(BuildContext context, FeedbackDetailController controller) {
     final l = CommunityLocalizations.of(context);
     final item = controller.item;
@@ -123,16 +129,36 @@ class FeedbackDetailScreen extends StatelessWidget {
         IconButton(
           tooltip: l.openGithubIssue,
           onPressed: () => CommunityNavigator.openExternalUrl(context, githubUrl),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(
+            width: CommunityTokens.headerHeight,
+            height: CommunityTokens.headerHeight,
+          ),
+          // specs.md §3: a 34 px black box, r5, with an inner shadow 2.
           icon: Builder(
             builder: (context) {
-              final theme = Theme.of(context);
-              final color = theme.appBarTheme.foregroundColor ?? theme.colorScheme.onSurface;
-              return SvgPicture.asset(
-                CommunityIcons.github,
-                package: CommunityIcons.package,
-                width: 27,
-                height: 27,
-                colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+              final scheme = Theme.of(context).colorScheme;
+              return DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.surface,
+                  borderRadius: BorderRadius.circular(CommunityTokens.cardRadius),
+                ),
+                child: InnerShadow(
+                  radius: CommunityTokens.cardRadius,
+                  blur: 2,
+                  child: SizedBox.square(
+                    dimension: _githubBoxSize,
+                    child: Center(
+                      child: SvgPicture.asset(
+                        CommunityIcons.github,
+                        package: CommunityIcons.package,
+                        width: _githubLogoSize,
+                        height: _githubLogoSize,
+                        colorFilter: ColorFilter.mode(scheme.onSurface, BlendMode.srcIn),
+                      ),
+                    ),
+                  ),
+                ),
               );
             },
           ),
@@ -159,7 +185,11 @@ class FeedbackDetailScreen extends StatelessWidget {
   }
 
   void _openTimeline(BuildContext context, FeedbackDetailController controller) {
-    showCommunitySheet<void>(context, builder: (_) => TimelineSheet(load: controller.loadTimeline));
+    showCommunitySheet<void>(
+      context,
+      barrierColor: CommunityTokens.sheetScrim,
+      builder: (_) => TimelineSheet(load: controller.loadTimeline),
+    );
   }
 
   /// The admin's ✏️: status, cost, GitHub link, delete, or block the author.
@@ -168,6 +198,7 @@ class FeedbackDetailScreen extends StatelessWidget {
     if (item == null) return;
     final result = await showCommunitySheet<AdminEditResult>(
       context,
+      barrierColor: CommunityTokens.sheetScrim,
       builder: (_) => AdminEditFeedbackSheet(item: item),
     );
     if (result == null || !context.mounted) return;
@@ -211,6 +242,7 @@ class FeedbackDetailScreen extends StatelessWidget {
     if (item == null) return;
     final result = await showCommunitySheet<EditFeedbackResult>(
       context,
+      barrierColor: CommunityTokens.sheetScrim,
       builder: (_) => EditFeedbackSheet(
         item: item,
         maxLength: FeedbackDetailController.maxFeedbackLength,

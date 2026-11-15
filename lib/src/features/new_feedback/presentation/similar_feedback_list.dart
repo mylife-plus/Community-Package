@@ -33,7 +33,7 @@ class SimilarFeedbackList extends StatelessWidget {
           Text(
             CommunityLocalizations.of(context).similarFeedback,
             style: theme.textTheme.titleMedium?.copyWith(
-              fontSize: 18,
+              fontSize: 20,
               fontWeight: FontWeight.w300,
               color: theme.colorScheme.onSurface,
             ),

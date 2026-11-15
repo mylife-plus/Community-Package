@@ -39,6 +39,9 @@ abstract final class CommunityTokens {
 
   /// Behind the edit sheets: black at 70% (Settings-9, -12, -14).
   static const sheetScrim = Color(0xB3000000);
+
+  /// Behind add Cost and add Tip: black at 80% (Settings-20, -22).
+  static const addSheetScrim = Color(0xCC000000);
   static const buttonSize = Size(105, 42);
   static const buttonRadius = 5.0;
 
@@ -97,6 +100,9 @@ abstract final class CommunityTokens {
   static const actionButtonSize = Size(61, 59);
   static const actionButtonRadius = 11.0;
   static const actionButtonGap = 80.0;
+
+  /// The same in sheets (Settings-20, -22: x96 and x231).
+  static const sheetActionButtonGap = 74.0;
   static const actionButtonShadow = BoxShadow(color: Color(0x40000000), offset: Offset(0, 4), blurRadius: 4);
 
   /// The red 🗑 between ✗ and ✓ (Edit Comment, Settings-12): 43 × 42,
@@ -145,7 +151,6 @@ class CommunityColors {
     required this.blockUser,
     required this.unread,
     required this.unreadCount,
-    required this.unlink,
     required this.tip,
     required this.link,
   });
@@ -158,11 +163,10 @@ class CommunityColors {
     reacted: Color(0xFFFF0000),
     submit: Color(0xFF4BE000),
     cancel: Color(0xFFFF0000),
-    admin: Color(0xFF30D5D5),
+    admin: Color(0xFF00FFFB),
     blockUser: Color(0xFFFF8400),
     unread: Color(0xFF0088FF),
     unreadCount: Color(0xFF2C9DFF),
-    unlink: Color(0xFFFF0000),
     tip: Color(0xFF00C00D),
     link: Color(0xFF0088FF),
   );
@@ -179,7 +183,6 @@ class CommunityColors {
     blockUser: Color(0xFFB35C00),
     unread: Color(0xFF0077E6),
     unreadCount: Color(0xFF0066CC),
-    unlink: Color(0xFFD00000),
     tip: Color(0xFF00850A),
     link: Color(0xFF0066CC),
   );
@@ -207,8 +210,8 @@ class CommunityColors {
   /// (specs.md: #FF0000 on dark).
   final Color cancel;
 
-  /// The "Admin" label on comments: Figma's cyan on dark (Settings-8,
-  /// estimated from the export), a darker cyan on light.
+  /// The "Admin" label on comments: Figma's #00FFFB on dark (Settings-8),
+  /// a darker cyan on light.
   final Color admin;
 
   /// The person icon of "block User for" in the Violation popup
@@ -220,8 +223,6 @@ class CommunityColors {
   final Color unread;
   final Color unreadCount;
 
-  /// The 🗑 of My History (Settings-17: #FF0000 on dark).
-  final Color unlink;
 
   /// Tip amounts and totals (specs.md: #00C00D on dark).
   final Color tip;
@@ -276,11 +277,25 @@ class CommunityColors {
   static Color border(BuildContext context) =>
       Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.25);
 
-  /// Text field borders: Figma's #004C93 is #0088FF at 55% on black.
-  static Color fieldBorder(BuildContext context) =>
-      Theme.of(context).colorScheme.primary.withValues(alpha: 0.55);
+  /// Text field borders: Figma's #004C93 is #0088FF at 55% on black. Inside
+  /// [SheetFields], Figma's sheet grey #525252.
+  static Color fieldBorder(BuildContext context) => SheetFields.contains(context)
+      ? _grey(context, 0x52)
+      : Theme.of(context).colorScheme.primary.withValues(alpha: 0.55);
 
   /// Secondary text such as the age: Figma's #9B9B9B on black.
   static Color muted(BuildContext context) =>
       Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6);
+}
+
+/// Marks an add or edit sheet: its fields get Figma's grey sheet border
+/// instead of the forms' blue, and its ✗ / ✓ sit closer together
+/// (Settings-9, -20, -22).
+class SheetFields extends InheritedWidget {
+  const SheetFields({super.key, required super.child});
+
+  static bool contains(BuildContext context) => context.dependOnInheritedWidgetOfExactType<SheetFields>() != null;
+
+  @override
+  bool updateShouldNotify(SheetFields oldWidget) => false;
 }

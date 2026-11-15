@@ -77,7 +77,12 @@ class CommunityFormActions extends StatelessWidget {
           _DeleteButton(label: deleteLabel ?? '', onPressed: onDelete),
           const SizedBox(width: CommunityTokens.deleteButtonGap),
         ],
-        if (onBlock == null && onDelete == null) const SizedBox(width: CommunityTokens.actionButtonGap),
+        if (onBlock == null && onDelete == null)
+          SizedBox(
+            width: SheetFields.contains(context)
+                ? CommunityTokens.sheetActionButtonGap
+                : CommunityTokens.actionButtonGap,
+          ),
         _ActionButton(
           label: submitLabel,
           onPressed: onSubmit,

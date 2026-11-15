@@ -114,7 +114,7 @@ class FeedbackListScreen extends StatelessWidget {
 
   /// Settings-15: All Feedback has the My History icon on the right, with a
   /// dot while some own feedback has news. Settings-16/17: My History has a
-  /// person icon in the title and the red 🗑 on the right.
+  /// person icon in the title and the 🗑 on the right.
   PreferredSizeWidget _appBar(BuildContext context, FeedbackListController controller) {
     final l = CommunityLocalizations.of(context);
     if (controller.scope == FeedbackScope.progress) {
@@ -130,7 +130,9 @@ class FeedbackListScreen extends StatelessWidget {
             IconButton(
               tooltip: l.unlinkId,
               onPressed: () => _unlink(context, controller),
-              icon: _HeaderIcon(CommunityIcons.trash, color: CommunityColors.of(context).unlink),
+              // Figma's #343434 is too faint on the screen (about 1.4:1), so
+              // the 🗑 has the other icons' grey.
+              icon: _HeaderIcon(CommunityIcons.trash, color: CommunityColors.icon(context)),
             ),
             const SizedBox(width: _trashEndGap),
           ],

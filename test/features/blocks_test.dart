@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:community_package/src/core/errors/app_error.dart';
 import 'package:community_package/src/core/l10n/community_localizations.dart';
+import 'package:community_package/src/core/theme/community_theme.dart';
 import 'package:community_package/src/core/utils/formatters.dart';
 import 'package:community_package/src/core/widgets/blocked_popup.dart';
 import 'package:community_package/src/data/models/block_info.dart';
@@ -127,7 +128,8 @@ void main() {
     final feedback = backend.repository();
     await tester.pumpWidget(
       MaterialApp(
-        theme: theme ?? ThemeData.dark(),
+        // The package's line heights, as under its navigator.
+        theme: communityTheme(theme ?? ThemeData.dark()),
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(
@@ -279,8 +281,9 @@ void main() {
       expect(cancel.left - delete.right, 64);
       expect(delete.top - days.bottom, 28.5);
       expect(popup.bottom - delete.bottom, 27);
-      expect(tester.getTopLeft(svgs.at(0)).dy - popup.top, 18);
-      expect(reason.top - tester.getBottomLeft(svgs.at(0)).dy, 17.5);
+      // The 22.5 px title line centres the 22 px icon 0.25 lower.
+      expect(tester.getTopLeft(svgs.at(0)).dy - popup.top, closeTo(18, 0.5));
+      expect(reason.top - tester.getBottomLeft(svgs.at(0)).dy, closeTo(17.5, 0.5));
     });
 
     testWidgets('no 🚫 on admin comments, nor for users', (tester) async {

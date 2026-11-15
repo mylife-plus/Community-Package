@@ -68,12 +68,8 @@ class _TimelineSheetState extends State<TimelineSheet> {
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          CommunityTokens.screenPadding,
-          24,
-          CommunityTokens.screenPadding,
-          24,
-        ),
+        // Settings-14: rows 368 wide (x11), 43 high, 1 apart.
+        padding: const EdgeInsets.fromLTRB(_rowInset, 24, _rowInset, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -86,7 +82,7 @@ class _TimelineSheetState extends State<TimelineSheet> {
                 Text(
                   l.timeline,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 20,
+                    fontSize: 18,
                     fontWeight: FontWeight.w600,
                     color: theme.colorScheme.onSurface,
                   ),
@@ -166,7 +162,7 @@ class _EventRow extends StatelessWidget {
     return ColoredBox(
       color: theme.colorScheme.surface,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: CommunityTokens.rowHeight),
+        constraints: const BoxConstraints(minHeight: _rowHeight),
         child: Padding(
           padding: CommunityTokens.rowPadding,
           child: Row(
@@ -176,14 +172,14 @@ class _EventRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: theme.textTheme.bodyLarge?.copyWith(fontSize: 18, fontWeight: FontWeight.w500, color: color),
+                  style: theme.textTheme.bodyLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w500, color: color),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
                 formatAge(l, event.at, now: now),
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 16,
+                  fontSize: 14,
                   fontWeight: FontWeight.w300,
                   color: CommunityColors.muted(context),
                 ),
@@ -221,3 +217,6 @@ class _SkeletonRow extends StatelessWidget {
     );
   }
 }
+
+const _rowInset = 11.0;
+const _rowHeight = 43.0;

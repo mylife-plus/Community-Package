@@ -28,6 +28,8 @@ class BlockChoice {
 Future<BlockChoice?> showBlockUserDialog(BuildContext context) => showCommunityDialog<BlockChoice>(
   context,
   horizontalInset: ViolationPopupMetrics.screenInset,
+  // Settings-10: the popup has the screen's colour, not the cards'.
+  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
   builder: (_) => const BlockUserDialog(),
 );
 
@@ -128,8 +130,12 @@ class _BlockUserDialogState extends State<BlockUserDialog> {
   }
 }
 
-TextStyle? _fieldHintStyle(BuildContext context) =>
-    CommunityTextField.hintStyle(context)?.copyWith(fontSize: ViolationPopupMetrics.fieldFontSize);
+/// Settings-10: the field words are 16 Medium #909090.
+TextStyle? _fieldHintStyle(BuildContext context) => CommunityTextField.hintStyle(context)?.copyWith(
+  fontSize: ViolationPopupMetrics.fieldFontSize,
+  fontWeight: FontWeight.w500,
+  color: CommunityColors.caption(context),
+);
 
 /// The text-field look at the popup's sizes, with [icon] at [iconLeft] and
 /// the text at [ViolationPopupMetrics.fieldTextLeft].
@@ -148,7 +154,18 @@ InputDecoration _fieldDecoration(
   // (InputDecorator's prefixToInputGap, flutter/lib/src/material/input_decorator.dart),
   // so the text starts at Figma's offset only without it.
   final inputGap = Theme.of(context).useMaterial3 ? 4.0 : 0.0;
+  OutlineInputBorder border(Color color) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(ViolationPopupMetrics.fieldRadius),
+    borderSide: BorderSide(color: color),
+  );
+  final idle = border(CommunityColors.commentFieldBorder(context));
+  final error = border(Theme.of(context).colorScheme.error);
   return CommunityTextField.decoration(context, hint: hint, errorText: errorText).copyWith(
+    enabledBorder: idle,
+    disabledBorder: idle,
+    focusedBorder: border(Theme.of(context).colorScheme.primary),
+    errorBorder: error,
+    focusedErrorBorder: error,
     hintStyle: hintStyle ?? _fieldHintStyle(context),
     prefixIcon: Padding(
       padding: EdgeInsets.only(left: iconLeft),
@@ -166,7 +183,8 @@ InputDecoration _fieldDecoration(
     prefixIconConstraints: const BoxConstraints(),
     suffixIcon: suffix,
     suffixIconConstraints: const BoxConstraints(),
-    contentPadding: EdgeInsets.fromLTRB(0, 10.5, suffix == null ? ViolationPopupMetrics.fieldRight : 0, 10.5),
+    // The 20 px line in the middle of the 45 px box.
+    contentPadding: EdgeInsets.fromLTRB(0, 12.5, suffix == null ? ViolationPopupMetrics.fieldRight : 0, 12.5),
     constraints: const BoxConstraints(minHeight: ViolationPopupMetrics.fieldHeight),
   );
 }
@@ -212,7 +230,7 @@ class _ReasonField extends StatelessWidget {
           Positioned.fill(
             child: Material(
               type: MaterialType.transparency,
-              child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(CommunityTokens.fieldRadius)),
+              child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(ViolationPopupMetrics.fieldRadius)),
             ),
           ),
         ],
@@ -234,7 +252,11 @@ class _DaysField extends StatelessWidget {
     final l = CommunityLocalizations.of(context);
     final numberStyle = CommunityTextField.textStyle(
       context,
-    )?.copyWith(fontSize: ViolationPopupMetrics.fieldFontSize, color: Theme.of(context).colorScheme.primary);
+    )?.copyWith(
+      fontSize: ViolationPopupMetrics.fieldFontSize,
+      fontWeight: FontWeight.w500,
+      color: Theme.of(context).colorScheme.primary,
+    );
     // The words take what the number and the unit leave, and wrap to a
     // second line in long languages instead of overflowing.
     return LayoutBuilder(
