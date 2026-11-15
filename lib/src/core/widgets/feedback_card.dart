@@ -66,6 +66,10 @@ class FeedbackCard extends StatelessWidget {
   /// unread card has no age there (Settings-17), so the dot follows it.
   static const _unreadDotGap = 6.0;
 
+  /// Settings-15: the age ends 13 before the card's right edge; the heart
+  /// chip below it 8. A ✏️ after the age keeps its own spacing.
+  static const _ageRightInset = 13.0;
+
   final FeedbackItem item;
 
   /// Tapping the card outside the heart, for example to open its detail.
@@ -140,23 +144,28 @@ class FeedbackCard extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        formatAge(l, item.createdAt, now: now),
-                        style: text.bodyMedium?.copyWith(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w300,
-                          color: muted,
+                  Padding(
+                    padding: EdgeInsets.only(
+                      right: onEdit == null ? _ageRightInset - CommunityTokens.cardPadding.right : 0,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          formatAge(l, item.createdAt, now: now),
+                          style: text.bodyMedium?.copyWith(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w300,
+                            color: muted,
+                          ),
                         ),
-                      ),
-                      // Own feedback with news (My History, Settings-17).
-                      if (item.unread) ...[
-                        const SizedBox(width: _unreadDotGap),
-                        UnreadDot(semanticsLabel: l.unreadUpdates),
+                        // Own feedback with news (My History, Settings-17).
+                        if (item.unread) ...[
+                          const SizedBox(width: _unreadDotGap),
+                          UnreadDot(semanticsLabel: l.unreadUpdates),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                   if (onEdit != null)
                     IconButton(
