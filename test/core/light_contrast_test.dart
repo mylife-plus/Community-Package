@@ -47,6 +47,8 @@ void main() {
         CommunityColors.placeholder(context),
         CommunityColors.caption(context),
         CommunityColors.muted(context),
+        CommunityColors.groupHeader(context),
+        CommunityColors.segmentUnselected(context),
       ]) {
         for (final bg in backgrounds) {
           expect(contrast(color, bg), greaterThanOrEqualTo(4.5));
@@ -84,6 +86,8 @@ void main() {
     expect(CommunityColors.caption(context).toARGB32(), 0xFF909090);
     expect(CommunityColors.commentFieldBorder(context).toARGB32(), 0xFF404040);
     expect(CommunityColors.muted(context), const Color(0xFFFFFFFF).withValues(alpha: 0.6));
+    expect(CommunityColors.groupHeader(context), const Color(0xFFFFFFFF).withValues(alpha: 0.44));
+    expect(CommunityColors.segmentUnselected(context), const Color(0xFFFFFFFF).withValues(alpha: 0.51));
     final sheetContext = await pump(
       tester,
       ThemeData(colorScheme: const ColorScheme.dark(surface: Color(0xFF000000), onSurface: Color(0xFFFFFFFF))),

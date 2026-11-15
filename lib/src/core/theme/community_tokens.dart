@@ -239,18 +239,18 @@ class CommunityColors {
   /// a darker blue on light).
   final Color link;
 
-  /// Year and month headers of the Tips tab: Figma's #707070 on black.
-  static Color groupHeader(BuildContext context) =>
-      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.44);
+  /// Year and month headers of the Tips tab: Figma's #707070 on black; in
+  /// light mode at least 4.5:1.
+  static Color groupHeader(BuildContext context) => _translucentText(context, 0.44);
 
   /// Outer border of the Costs & Tips switch: Figma's #005AAE is #0088FF
   /// at 65% on the screen background.
   static Color segmentBorder(BuildContext context) =>
       Theme.of(context).colorScheme.primary.withValues(alpha: 0.65);
 
-  /// The unselected half of the Costs & Tips switch: Figma's #838383.
-  static Color segmentUnselected(BuildContext context) =>
-      Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.51);
+  /// The unselected half of the Costs & Tips switch: Figma's #838383; in
+  /// light mode at least 4.5:1.
+  static Color segmentUnselected(BuildContext context) => _translucentText(context, 0.51);
 
   /// A solid grey: [amount] of onSurface over the surface colour. On
   /// Figma's black it gives the exact Figma grey; in light mode the
