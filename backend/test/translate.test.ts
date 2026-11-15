@@ -175,6 +175,19 @@ describe('translation of feedback', () => {
     expect(await calls('Fehler beim Übersetzen', 'en')).toBe(2);
   });
 
+  it('shows the original when the translation comes back empty, saves nothing, and tries again', async () => {
+    const { number } = await post({ type: 'idea', text: 'empty: leere Antwort' }, 'de');
+    expect(await detail(number, 'en')).toMatchObject({
+      text: 'empty: leere Antwort',
+      translation: null,
+      translationPending: false,
+    });
+    expect(await saved('de', 'empty: leere Antwort', 'en')).toBeNull();
+
+    await detail(number, 'en');
+    expect(await calls('empty: leere Antwort', 'en')).toBe(2);
+  });
+
   it(
     'answers in the original when translating is slow, then saves it for the next read',
     async () => {

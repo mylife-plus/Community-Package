@@ -39,9 +39,11 @@ let translateDelayMs = 0;
 
 // "[de] text": shows which language a text was translated into. A text
 // starting with "same:" comes back unchanged, like a name or a number; one
-// starting with "Padded" comes back with three words added.
+// starting with "Padded" comes back with three words added; one starting
+// with "empty:" comes back blank.
 function fakeTranslation(input) {
   if (input.text.startsWith('same:')) return input.text;
+  if (input.text.startsWith('empty:')) return '';
   // A single word the model pads out with words of its own.
   if (input.text.startsWith('Padded')) return `${input.text} ist sehr gut`;
   return `[${input.target_lang}] ${input.text}`;
