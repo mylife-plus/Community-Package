@@ -167,13 +167,19 @@ class FeedbackCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  // The SizedBox holds it to the emoji line's height; Material
+                  // would otherwise pad it to 48
+                  // (https://api.flutter.dev/flutter/material/MaterialTapTargetSize.html).
                   if (onEdit != null)
-                    IconButton(
-                      tooltip: l.editFeedback,
-                      onPressed: onEdit,
-                      padding: EdgeInsets.zero,
-                      constraints: BoxConstraints.tight(_editButtonSize),
-                      icon: const EmojiText('✏️', size: 16),
+                    SizedBox.fromSize(
+                      size: _editButtonSize,
+                      child: IconButton(
+                        tooltip: l.editFeedback,
+                        onPressed: onEdit,
+                        padding: EdgeInsets.zero,
+                        constraints: BoxConstraints.tight(_editButtonSize),
+                        icon: const EmojiText('✏️', size: 16),
+                      ),
                     ),
                 ],
               ),

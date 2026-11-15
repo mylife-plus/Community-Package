@@ -173,6 +173,30 @@ void main() {
       expect(tester.getTopLeft(find.text('in progress')).dx - card.dx, moreOrLessEquals(34, epsilon: 0.5));
     });
 
+    testWidgets('the admin ✏️ keeps the header as high as without it', (tester) async {
+      Future<double> textTop({VoidCallback? onEdit}) async {
+        tester.view
+          ..physicalSize = const Size(390, 844)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: communityTheme(ThemeData()),
+            home: Material(
+              child: Column(
+                children: [FeedbackCard(item: FeedbackItem.fromJson(feedbackJson(2)), onEdit: onEdit)],
+              ),
+            ),
+          ),
+        );
+        final card = tester.getTopLeft(find.byType(FeedbackCard)).dy;
+        return tester.getTopLeft(find.text(FeedbackItem.fromJson(feedbackJson(2)).text)).dy - card;
+      }
+
+      final plain = await textTop();
+      expect(await textTop(onEdit: () {}), plain);
+    });
+
     testWidgets('the age ends 13 before the card edge, the heart chip 8', (tester) async {
       final card = await pumpAt390(tester, feedbackJson(2, reactionCount: 5));
 
