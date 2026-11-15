@@ -12,6 +12,7 @@ import 'package:community_package/src/features/costs_tips/presentation/add_cost_
 import 'package:community_package/src/features/costs_tips/presentation/costs_tips_controller.dart';
 import 'package:community_package/src/features/costs_tips/presentation/costs_tips_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -386,10 +387,12 @@ void main() {
       final now = DateTime.now();
       expect(find.text('${now.month}/${now.day}/${now.year}'), findsOneWidget);
       expect(find.text('Maintenance'), findsOneWidget);
-      // Settings-20: the Cost box starts where the Category box starts.
+      // Settings-20: the Cost box starts where the 185 px Category box
+      // starts; a longer category name widens only the Category box.
+      final sheet = tester.getRect(find.byType(AddCostSheet));
       expect(
         tester.getTopLeft(find.widgetWithText(TextField, 'Cost').first).dx,
-        closeTo(tester.getTopLeft(find.byType(InputDecorator).first).dx, 0.5),
+        closeTo(sheet.center.dx - AddCostSheet.categoryWidth / 2, 0.5),
       );
       final categoriesRequest = backend.requests.lastWhere((r) => r.url.path == '/v1/admin/cost-categories');
       expect(categoriesRequest.headers['Authorization'], 'Bearer tok');
@@ -440,6 +443,18 @@ void main() {
         Color.alphaBlend(scheme.onSurface.withValues(alpha: 0x9F / 0xFF), scheme.surface),
       );
       expect(tester.getRect(find.byTooltip('save')).left - tester.getRect(find.byTooltip('cancel')).right, 74);
+    });
+
+    testWidgets('add Cost: a long category name widens the box instead of being cut', (tester) async {
+      await start(tester, admin: true);
+      await open(tester);
+      backend.answerAt('GET', '/v1/admin/cost-categories', _categories);
+      await tap(tester, find.byTooltip('add Cost'));
+
+      final name = find.text('Maintenance');
+      expect(tester.renderObject<RenderParagraph>(name).didExceedMaxLines, isFalse);
+      final box = find.ancestor(of: name, matching: find.byType(InputDecorator));
+      expect(tester.getSize(box).width, greaterThan(AddCostSheet.categoryWidth));
     });
 
     testWidgets('add Cost: a new category with an emoji from the grid', (tester) async {

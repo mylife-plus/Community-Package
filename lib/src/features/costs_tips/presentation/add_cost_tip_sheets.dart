@@ -200,19 +200,23 @@ class _AddCostSheetState extends State<AddCostSheet> {
         const SizedBox(height: AddCostSheet.titleGap),
         Center(child: DateBox(day: _day, today: widget.today, onChanged: (day) => setState(() => _day = day))),
         const SizedBox(height: AddCostSheet.dateGap),
+        // Figma's 185 at least; a longer name widens the box up to the form's
+        // width before it is cut off.
         Center(
-          child: SizedBox(
-            width: AddCostSheet.categoryWidth,
-            child: Builder(
-              builder:
-                  (anchor) => _PickerField(
-                    label: l.category,
-                    emoji: category?.emoji,
-                    value: category?.name,
-                    loading: _categories == null && categoriesError == null,
-                    errorText: categoriesError == null ? null : errorMessage(l, categoriesError),
-                    onTap: () => _pickCategory(anchor),
-                  ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: AddCostSheet.categoryWidth),
+            child: IntrinsicWidth(
+              child: Builder(
+                builder:
+                    (anchor) => _PickerField(
+                      label: l.category,
+                      emoji: category?.emoji,
+                      value: category?.name,
+                      loading: _categories == null && categoriesError == null,
+                      errorText: categoriesError == null ? null : errorMessage(l, categoriesError),
+                      onTap: () => _pickCategory(anchor),
+                    ),
+              ),
             ),
           ),
         ),
@@ -236,7 +240,8 @@ class _AddCostSheetState extends State<AddCostSheet> {
           ),
         ),
         const SizedBox(height: AddCostSheet.descriptionGap),
-        // Settings-20: the Cost box starts where the Category box starts.
+        // Settings-20: the Cost box starts where Figma's 185 px Category box
+        // starts, also when a long name widens the Category box.
         Center(
           child: SizedBox(
             width: AddCostSheet.categoryWidth,
