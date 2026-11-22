@@ -11,6 +11,7 @@ import 'package:community_package/src/data/repositories/identity_repository.dart
 import 'package:community_package/src/features/costs_tips/presentation/add_cost_tip_sheets.dart';
 import 'package:community_package/src/features/costs_tips/presentation/costs_tips_controller.dart';
 import 'package:community_package/src/features/costs_tips/presentation/costs_tips_screen.dart';
+import 'package:community_package/src/core/widgets/refresh_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -139,26 +140,26 @@ void main() {
   }) async {
     backend.answerAt('GET', '/v1/costs', costs ?? costsJson({}));
     backend.answerAt('GET', '/v1/tips', tips ?? tipsJson([]));
-    await tap(tester, find.text(row));
+    await tap(tester, find.text(sentenceCase(row)));
   }
 
   group('Community App rows', () {
     testWidgets('Costs & Tips and give a Tip follow follow the Progress; give a Tip opens the link', (tester) async {
       await start(tester);
-      final labels = ['all Feedback', 'follow the Progress', 'Costs & Tips', 'give a Tip'];
+      final labels = ['All Feedback', 'Follow the Progress', 'Costs & Tips', 'Give a Tip'];
       final ys = [for (final l in labels) tester.getTopLeft(find.text(l)).dy];
       expect(ys, [...ys]..sort());
       expect(find.text('🤑'), findsOneWidget);
       expect(find.text('🧧'), findsOneWidget);
 
-      await tap(tester, find.text('give a Tip'));
+      await tap(tester, find.text('Give a Tip'));
       expect(launched, [_link]);
     });
 
     testWidgets('without a Payment Link there is no give a Tip row', (tester) async {
       await start(tester, link: null);
       expect(find.text('Costs & Tips'), findsOneWidget);
-      expect(find.text('give a Tip'), findsNothing);
+      expect(find.text('Give a Tip'), findsNothing);
     });
   });
 
@@ -633,7 +634,7 @@ void main() {
           addTearDown(tester.view.reset);
           final l = CommunityLocalizations.forLocale(Locale(code));
           await start(tester, locale: Locale(code), dark: dark, admin: true);
-          expect(find.text(l.giveTip), findsOneWidget);
+          expect(find.text(sentenceCase(l.giveTip)), findsOneWidget);
 
           await open(
             tester,

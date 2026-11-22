@@ -67,9 +67,9 @@ void main() {
 
   http.Request lastList() => backend.requests.lastWhere((r) => r.url.path == '/v1/feedback');
 
-  Future<void> openProgress(WidgetTester tester, Map<String, dynamic> page, {String row = 'follow the Progress'}) async {
+  Future<void> openProgress(WidgetTester tester, Map<String, dynamic> page, {String row = 'Follow the Progress'}) async {
     backend.answerAt('GET', '/v1/feedback', page);
-    await tap(tester, find.text(row));
+    await tap(tester, find.text(sentenceCase(row)));
   }
 
   final screens = find.byType(FeedbackListScreen, skipOffstage: false);
