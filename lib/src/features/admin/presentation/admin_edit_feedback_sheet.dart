@@ -131,7 +131,7 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
               emoji: '💪',
               label: Text(
                 feedbackStatusLabel(l, status),
-                style: TextStyle(color: CommunityColors.of(menuContext).status(status)),
+                style: TextStyle(color: CommunityMenuFrame.readable(menuContext, CommunityColors.of(menuContext).status(status))),
               ),
               selected: _status == status,
               onTap: () => closePopup(menuContext, _StatusChoice(status)),
