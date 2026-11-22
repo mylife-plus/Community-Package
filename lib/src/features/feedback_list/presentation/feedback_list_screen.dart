@@ -157,11 +157,15 @@ class FeedbackListScreen extends StatelessWidget {
       title: l.feedbackTitle,
       refreshed: true,
       actions: [
-        IconButton(
+        // The refreshed header action: a round tonal 48 button with a line
+        // person icon; the dot on the icon's corner.
+        RefreshIconButton(
           tooltip: controller.hasUnread ? '${l.screenMyHistory}, ${l.unreadUpdates}' : l.screenMyHistory,
           onPressed: () => CommunityNavigator.openMyHistory(context),
-          icon: UnreadBadge(visible: controller.hasUnread, child: const _HeaderIcon(CommunityIcons.person)),
+          tonal: true,
+          icon: UnreadBadge(visible: controller.hasUnread, child: const Icon(Icons.person_outline_rounded)),
         ),
+        const SizedBox(width: 8),
       ],
     );
   }

@@ -78,6 +78,18 @@ void main() {
     expect(tester.getSize(retry).height, 48);
   });
 
+  testWidgets('the My History icon: a round tonal 48 button with a line icon and the dot', (tester) async {
+    backend.answer(page());
+    await pumpLocalized(tester, screen());
+    await tester.pumpAndSettle();
+
+    final button = find.ancestor(of: find.byIcon(Icons.person_outline_rounded), matching: find.byType(RefreshIconButton));
+    expect(tester.widget<RefreshIconButton>(button).tonal, isTrue);
+    expect(tester.getSize(find.ancestor(of: find.byIcon(Icons.person_outline_rounded), matching: find.byType(InkWell)).first).width, 48);
+    // 8 from the screen's right edge.
+    expect(tester.getRect(button).right, 390 - 8);
+  });
+
   testWidgets('My History and Follow the Progress keep the old look until batch 4', (tester) async {
     for (final scope in [FeedbackScope.mine, FeedbackScope.progress]) {
       backend.answer(page());
