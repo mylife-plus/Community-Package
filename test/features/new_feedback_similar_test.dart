@@ -282,7 +282,7 @@ void main() {
       expect(find.text('Feedback 22'), findsOneWidget);
       expect(find.text('Feedback 3'), findsOneWidget);
       // The heading sits under the rules link.
-      expect(tester.getTopLeft(heading).dy, greaterThan(tester.getBottomLeft(find.text('agree to Rules')).dy));
+      expect(tester.getTopLeft(heading).dy, greaterThan(tester.getBottomLeft(find.text('Agree to Rules')).dy));
     });
 
     testWidgets('sends no anonymous ID before the privacy notice, and one after', (tester) async {

@@ -7,6 +7,7 @@ import 'package:community_package/src/core/widgets/feedback_card.dart';
 import 'package:community_package/src/data/models/feedback_query.dart';
 import 'package:community_package/src/data/repositories/identity_repository.dart';
 import 'package:community_package/src/features/feedback_list/presentation/feedback_list_screen.dart';
+import 'package:community_package/src/core/widgets/refresh_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -145,7 +146,7 @@ void main() {
     // All Feedback loads, and Progress underneath reloads after the post.
     backend.answerAt('GET', '/v1/feedback', pageJson([6, 5]));
     backend.answerAt('GET', '/v1/feedback', pageJson([6, 5]));
-    await tap(tester, find.byTooltip('submit'));
+    await tap(tester, find.widgetWithText(RefreshButton, 'Submit'));
 
     final top = tester.widget<FeedbackListScreen>(screens.last);
     expect(top.scope, FeedbackScope.all);
