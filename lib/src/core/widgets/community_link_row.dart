@@ -166,6 +166,26 @@ extension on CommunityLinkRow {
                   style: RefreshTokens.body(context, weight: FontWeight.w500),
                 ),
               ),
+              if (count > 0) ...[
+                Semantics(
+                  label: countLabel,
+                  excludeSemantics: countLabel != null,
+                  child: Text(
+                    '$count',
+                    style: RefreshTokens.body(
+                      context,
+                      weight: FontWeight.w600,
+                      color: RefreshColors.readable(
+                        CommunityColors.of(context).unreadCount,
+                        Theme.of(context).colorScheme.onSurface,
+                        card,
+                        4.5,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
               Icon(Icons.chevron_right_rounded, size: 24, color: RefreshColors.meta(context, on: card)),
             ],
           ),
