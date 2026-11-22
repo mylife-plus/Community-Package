@@ -8,6 +8,7 @@ import '../../../core/navigation/community_navigator.dart';
 import '../../../core/state/loading_state.dart';
 import '../../../core/theme/community_icons.dart';
 import '../../../core/theme/community_tokens.dart';
+import '../../../core/theme/refresh_style.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/community_app_bar.dart';
 import '../../../core/widgets/community_message.dart';
@@ -18,6 +19,7 @@ import '../../../core/widgets/feedback_card.dart';
 import '../../../core/widgets/feedback_card_skeleton.dart';
 import '../../../core/widgets/community_list_toolbar.dart';
 import '../../../core/widgets/feedback_query_menus.dart';
+import '../../../core/widgets/refresh_buttons.dart';
 import '../../../core/widgets/unread_dot.dart';
 import '../../../data/models/feedback_item.dart';
 import '../../../data/models/feedback_query.dart';
@@ -59,7 +61,7 @@ class FeedbackListScreen extends StatelessWidget {
             identity: CommunityDependencies.identityRepository,
             comments: CommunityDependencies.commentRepository,
           ),
-      builder: (controller) => Scaffold(
+      builder: (controller) => _look(Scaffold(
         appBar: _appBar(context, controller),
         body: Column(
           children: [
@@ -69,48 +71,59 @@ class FeedbackListScreen extends StatelessWidget {
               actionLabel: l.retry,
               onAction: () => _retry(context, controller),
             ),
-            const SizedBox(height: CommunityTokens.listToolbarTop),
-            CommunityListToolbar(
-              sortActive: controller.query.sort != FeedbackSort.newest,
-              filterActive: controller.query.hasFilter,
-              onSort: (anchor) => showFeedbackSortMenu(
-                anchor,
-                selected: controller.query.sort,
-                onSelected: controller.setSort,
+            SizedBox(height: _refreshed ? _refreshedToolbarTop : CommunityTokens.listToolbarTop),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: _refreshed ? RefreshTokens.screenPadding : 0),
+              child: CommunityListToolbar(
+                sortActive: controller.query.sort != FeedbackSort.newest,
+                filterActive: controller.query.hasFilter,
+                onSort: (anchor) => showFeedbackSortMenu(
+                  anchor,
+                  selected: controller.query.sort,
+                  onSelected: controller.setSort,
+                ),
+                onFilter: (anchor) => showFeedbackFilterMenu(
+                  anchor,
+                  types: controller.query.types,
+                  statuses: controller.query.statuses,
+                  onToggleType: controller.toggleType,
+                  onToggleStatus: controller.toggleStatus,
+                  onReset: controller.resetFilter,
+                ),
+                searchOpen: controller.searchOpen,
+                searchController: controller.searchController,
+                searchHint: l.searchHint,
+                maxSearchLength: FeedbackListController.maxSearchLength,
+                onOpenSearch: controller.openSearch,
+                onCloseSearch: controller.closeSearch,
+                onSearchChanged: controller.onSearchChanged,
+                onSearchSubmitted: controller.searchNow,
+                // My History has no + (Settings-16).
+                onAdd: scope == FeedbackScope.mine
+                    ? null
+                    : () => CommunityNavigator.openNewFeedback(
+                        context,
+                        thenAllFeedback: scope == FeedbackScope.progress,
+                      ),
+                addTooltip: l.newFeedbackTitle,
               ),
-              onFilter: (anchor) => showFeedbackFilterMenu(
-                anchor,
-                types: controller.query.types,
-                statuses: controller.query.statuses,
-                onToggleType: controller.toggleType,
-                onToggleStatus: controller.toggleStatus,
-                onReset: controller.resetFilter,
-              ),
-              searchOpen: controller.searchOpen,
-              searchController: controller.searchController,
-              searchHint: l.searchHint,
-              maxSearchLength: FeedbackListController.maxSearchLength,
-              onOpenSearch: controller.openSearch,
-              onCloseSearch: controller.closeSearch,
-              onSearchChanged: controller.onSearchChanged,
-              onSearchSubmitted: controller.searchNow,
-              // My History has no + (Settings-16).
-              onAdd: scope == FeedbackScope.mine
-                  ? null
-                  : () => CommunityNavigator.openNewFeedback(
-                      context,
-                      thenAllFeedback: scope == FeedbackScope.progress,
-                    ),
-              addTooltip: l.newFeedbackTitle,
             ),
             Expanded(
               child: _Body(controller: controller, onReact: (item) => _react(context, controller, item)),
             ),
           ],
         ),
-      ),
+      )),
     );
   }
+
+  /// Design refresh, batch 2: All Feedback has the refreshed look; My
+  /// History and Follow the Progress get it with the other M2 screens.
+  bool get _refreshed => scope == FeedbackScope.all;
+
+  static const _refreshedToolbarTop = 8.0;
+
+  Widget _look(Widget screen) => _refreshed ? CommunityRefresh(child: screen) : screen;
 
   /// Settings-15: All Feedback has the My History icon on the right, with a
   /// dot while some own feedback has news. Settings-16/17: My History has a
@@ -142,6 +155,7 @@ class FeedbackListScreen extends StatelessWidget {
     return CommunityAppBar(
       emoji: '✍️',
       title: l.feedbackTitle,
+      refreshed: true,
       actions: [
         IconButton(
           tooltip: controller.hasUnread ? '${l.screenMyHistory}, ${l.unreadUpdates}' : l.screenMyHistory,
@@ -222,10 +236,10 @@ class _Body extends StatelessWidget {
           );
         }
         return ListView.separated(
-          padding: _listPadding,
+          padding: _listPadding(context),
           physics: const NeverScrollableScrollPhysics(),
           itemCount: 4,
-          separatorBuilder: (_, _) => const SizedBox(height: CommunityTokens.cardGap),
+          separatorBuilder: (_, _) => SizedBox(height: _cardGap(context)),
           itemBuilder: (_, _) => const FeedbackCardSkeleton(),
         );
       case LoadingState.error:
@@ -288,12 +302,22 @@ class _Body extends StatelessWidget {
   }
 }
 
-const _listPadding = EdgeInsets.fromLTRB(
-  CommunityTokens.screenPadding,
-  CommunityTokens.listTop,
-  CommunityTokens.screenPadding,
-  CommunityTokens.cardGap * 3,
-);
+EdgeInsets _listPadding(BuildContext context) => CommunityRefresh.of(context)
+    ? const EdgeInsets.fromLTRB(
+        RefreshTokens.screenPadding,
+        8,
+        RefreshTokens.screenPadding,
+        RefreshTokens.screenPadding * 2,
+      )
+    : const EdgeInsets.fromLTRB(
+        CommunityTokens.screenPadding,
+        CommunityTokens.listTop,
+        CommunityTokens.screenPadding,
+        CommunityTokens.cardGap * 3,
+      );
+
+double _cardGap(BuildContext context) =>
+    CommunityRefresh.of(context) ? RefreshTokens.cardGap : CommunityTokens.cardGap;
 
 class _List extends StatelessWidget {
   const _List({required this.controller, required this.onRefresh, required this.onReact});
@@ -317,10 +341,10 @@ class _List extends StatelessWidget {
       child: RefreshIndicator(
         onRefresh: onRefresh,
         child: ListView.separated(
-          padding: _listPadding,
+          padding: _listPadding(context),
           physics: const AlwaysScrollableScrollPhysics(),
           itemCount: items.length + (showFooter ? 1 : 0),
-          separatorBuilder: (_, _) => const SizedBox(height: CommunityTokens.cardGap),
+          separatorBuilder: (_, _) => SizedBox(height: _cardGap(context)),
           itemBuilder: (context, index) {
             if (index < items.length) {
               final item = items[index];
@@ -348,6 +372,23 @@ class _LoadMoreError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
+    if (CommunityRefresh.of(context)) {
+      // The refreshed look: secondary text at 4.5:1, an outlined Retry.
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          children: [
+            Text(
+              l.loadMoreFailed,
+              textAlign: TextAlign.center,
+              style: RefreshTokens.meta(context, on: Theme.of(context).scaffoldBackgroundColor),
+            ),
+            const SizedBox(height: 8),
+            RefreshButton(label: l.retry, onPressed: controller.loadMore, kind: RefreshButtonKind.secondary),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
