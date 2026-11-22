@@ -5,6 +5,7 @@ import 'package:community_package/src/core/di/community_dependencies.dart';
 import 'package:community_package/src/core/identity/admin_token_store.dart';
 import 'package:community_package/src/core/widgets/feedback_card.dart';
 import 'package:community_package/src/core/widgets/unread_dot.dart';
+import 'package:community_package/src/core/widgets/refresh_buttons.dart';
 import 'package:community_package/src/data/models/feedback_item.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/feedback_detail_screen.dart';
 import 'package:flutter/material.dart';
@@ -135,13 +136,13 @@ void main() {
     );
 
     // Cancel changes nothing.
-    await tap(tester, find.text('cancel'));
+    await tap(tester, find.text('Cancel'));
     expect(backend.requests.where((r) => r.url.path == '/v1/me/unlink'), isEmpty);
 
     await tap(tester, find.byTooltip('Unlink your ID'));
     backend.answerAt('POST', '/v1/me/unlink', {'feedback': 1, 'comments': 0, 'reactions': 0});
     backend.answerAt('GET', '/v1/feedback', pageJson([]));
-    await tap(tester, find.text('delete'));
+    await tap(tester, find.text('Delete'));
 
     final unlink = backend.requests.singleWhere((r) => r.url.path == '/v1/me/unlink');
     expect(unlink.method, 'POST');
@@ -158,7 +159,7 @@ void main() {
     await openMyHistory(tester, [feedbackJson(4, isMine: true)]);
     await tap(tester, find.byTooltip('Unlink your ID'));
     backend.offlineAt('POST', '/v1/me/unlink');
-    await tap(tester, find.text('delete'));
+    await tap(tester, find.text('Delete'));
 
     expect(find.text('Feedback 4'), findsOneWidget);
     expect(find.byTooltip('Unlink your ID'), findsOneWidget);
@@ -323,7 +324,7 @@ void main() {
 
           await tap(tester, find.byTooltip(l.unlinkId));
           expect(find.text(l.unlinkConfirm(_id)), findsOneWidget);
-          expect(find.text(l.delete), findsOneWidget);
+          expect(find.text(sentenceCase(l.delete)), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
       }

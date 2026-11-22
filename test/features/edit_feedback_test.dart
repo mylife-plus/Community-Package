@@ -159,7 +159,7 @@ void main() {
       await tapAndSettle(tester, deleteButton);
       expect(find.text(l.deleteFeedbackTitle), findsOneWidget);
       backend.answerAt('DELETE', _item, {'number': 3});
-      await tapAndSettle(tester, find.text('delete').last);
+      await tapAndSettle(tester, find.text('Delete').last);
 
       expect(backend.requests.last.method, 'DELETE');
       expect(backend.requests.last.url.path, _item);
@@ -181,7 +181,7 @@ void main() {
       backend.failAt('DELETE', _item, status: 403, code: 'forbidden', details: {'field': 'status'});
       backend.answerAt('GET', _item, feedbackJson(3, isMine: true, status: 'planned'));
       backend.answerAt('GET', _comments, commentPageJson([]));
-      await tapAndSettle(tester, find.text('delete').last);
+      await tapAndSettle(tester, find.text('Delete').last);
 
       expect(find.byType(FeedbackDetailScreen), findsOneWidget);
       expect(find.text(l.feedbackKept), findsOneWidget);

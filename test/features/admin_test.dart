@@ -149,7 +149,7 @@ void main() {
       expect(find.byType(AdminLoginPopup), findsNothing);
       expect(find.text('Signed in as admin'), findsOneWidget);
 
-      await tapAndSettle(tester, find.text('log out'));
+      await tapAndSettle(tester, find.text('Log out'));
       expect(backend.adminTokens.token, isNull);
       expect(backend.admin.isAdmin, isFalse);
     });
@@ -317,12 +317,12 @@ void main() {
       await tapAndSettle(tester, pencil);
       await tapAndSettle(tester, find.byTooltip('delete'));
       expect(find.text('Delete this feedback and all its comments?'), findsOneWidget);
-      await tapAndSettle(tester, find.text('keep'));
+      await tapAndSettle(tester, find.text('Keep'));
       expect(backend.requests.where((r) => r.method == 'DELETE'), isEmpty);
 
       await tapAndSettle(tester, find.byTooltip('delete'));
       backend.answerAt('DELETE', _item, {'number': 3});
-      await tapAndSettle(tester, find.text('delete').last);
+      await tapAndSettle(tester, find.text('Delete').last);
 
       expect(backend.requests.last.method, 'DELETE');
       expect(find.byType(FeedbackDetailScreen), findsNothing);

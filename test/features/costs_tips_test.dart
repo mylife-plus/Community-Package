@@ -509,7 +509,7 @@ void main() {
       );
       await tap(tester, find.text('🔄 Server'));
       expect(find.text('Delete this cost?'), findsOneWidget);
-      await tap(tester, find.text('keep'));
+      await tap(tester, find.text('Keep'));
       expect(backend.requests.where((r) => r.method == 'DELETE'), isEmpty);
 
       await tap(tester, find.text('🔄 Server'));
@@ -519,7 +519,7 @@ void main() {
         'items': <Object>[],
         'manual': [manualCost(4, '2026-10-01', 'Domain', 100)],
       });
-      await tap(tester, find.text('delete'));
+      await tap(tester, find.text('Delete'));
       expect(backend.requests.last.method == 'DELETE' || backend.requests.any((r) => r.method == 'DELETE'), isTrue);
       expect(find.text('🔄 Server'), findsNothing);
       expect(find.text('1 \$'), findsWidgets);
@@ -575,7 +575,7 @@ void main() {
       expect(find.text('Delete this tip?'), findsOneWidget);
       backend.answerAt('DELETE', '/v1/admin/tips/3', {'id': 3});
       backend.answerAt('GET', '/v1/tips', tipsJson([tip('☕️ Coffee Tip', 289, DateTime(2026, 11, 1, 12))]));
-      await tap(tester, find.text('delete'));
+      await tap(tester, find.text('Delete'));
       expect(backend.requests.any((r) => r.method == 'DELETE' && r.url.path == '/v1/admin/tips/3'), isTrue);
       expect(find.text('🍺 Beer'), findsNothing);
       expect(find.text('2.89 \$'), findsWidgets);
