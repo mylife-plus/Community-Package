@@ -274,7 +274,7 @@ class FeedbackCard extends StatelessWidget {
                         tooltip: l.editFeedback,
                         onPressed: onEdit,
                         color: RefreshColors.meta(context, on: card),
-                        icon: const Icon(Icons.edit_rounded, size: 20),
+                        icon: const Icon(Icons.edit_outlined, size: 20),
                       )
                     else
                       const SizedBox(width: RefreshTokens.cardPadding - 4),
