@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../../data/models/block_info.dart';
 import '../errors/app_error.dart';
 import '../l10n/community_localizations.dart';
-import '../theme/community_tokens.dart';
+import '../theme/refresh_style.dart';
 import '../utils/formatters.dart';
-import 'community_button.dart';
 import 'community_popups.dart';
+import 'refresh_buttons.dart';
 import 'violation_popup_parts.dart';
 
 /// Shows [BlockedPopup] when [error] says the user is blocked. True when it
@@ -14,11 +14,7 @@ import 'violation_popup_parts.dart';
 Future<bool> showBlockedPopupFor(BuildContext context, AppError error) async {
   final block = blockInfoOf(error);
   if (block == null) return false;
-  await showCommunityDialog<void>(
-    context,
-    horizontalInset: ViolationPopupMetrics.screenInset,
-    builder: (_) => BlockedPopup(block: block),
-  );
+  await showCommunityDialog<void>(context, builder: (_) => BlockedPopup(block: block));
   return true;
 }
 
@@ -32,37 +28,37 @@ class BlockedPopup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final sheet = RefreshColors.sheet(context);
+    final card = RefreshColors.card(context);
     final reason = block.reason;
-    final muted = theme.textTheme.bodyMedium?.copyWith(fontSize: 14, color: CommunityColors.muted(context));
-    final body = theme.textTheme.bodyLarge?.copyWith(fontSize: 16, color: scheme.onSurface);
+    final label = RefreshTokens.meta(context, on: sheet);
+    final value = RefreshTokens.body(context);
     return SingleChildScrollView(
-      padding: ViolationPopupMetrics.padding,
+      padding: const EdgeInsets.all(RefreshTokens.sheetPadding),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ViolationTitle(title: l.blockedTitle),
-          const SizedBox(height: ViolationPopupMetrics.titleGap),
+          const SizedBox(height: RefreshTokens.sheetPadding),
           if (reason != null) ...[
-            Text(l.blockedReason, style: muted),
-            const SizedBox(height: 2),
-            Text(blockReasonLabel(l, reason), style: body),
-            const SizedBox(height: 12),
+            Text(l.blockedReason, style: label),
+            const SizedBox(height: _labelGap),
+            Text(blockReasonLabel(l, reason), style: value),
+            const SizedBox(height: RefreshTokens.cardGap),
           ],
-          Text(l.blockedUntil, style: muted),
-          const SizedBox(height: 2),
-          Text(_formatUntil(context), style: body),
-          const SizedBox(height: 16),
+          Text(l.blockedUntil, style: label),
+          const SizedBox(height: _labelGap),
+          Text(_formatUntil(context), style: value),
+          const SizedBox(height: RefreshTokens.cardPadding),
           DecoratedBox(
             decoration: BoxDecoration(
-              color: theme.scaffoldBackgroundColor,
-              border: Border.all(color: CommunityColors.border(context)),
-              borderRadius: BorderRadius.circular(CommunityTokens.cardRadius),
+              color: card,
+              border: Border.all(color: RefreshColors.faintBorder(context)),
+              borderRadius: BorderRadius.circular(RefreshTokens.controlRadius),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(RefreshTokens.cardPadding),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -70,20 +66,22 @@ class BlockedPopup extends StatelessWidget {
                     block.targetType == BlockTarget.feedback
                         ? l.blockedFeedback(block.feedbackNumber)
                         : l.blockedComment(block.feedbackNumber),
-                    style: muted,
+                    style: RefreshTokens.meta(context, on: card),
                   ),
-                  const SizedBox(height: 6),
-                  Text(block.targetText, style: body),
+                  const SizedBox(height: 8),
+                  Text(block.targetText, style: value),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: ViolationPopupMetrics.buttonsGap),
-          Center(child: CommunityButton(label: l.close, onPressed: () => closePopup(context))),
+          const SizedBox(height: RefreshTokens.sheetPadding),
+          RefreshButton(label: l.close, kind: RefreshButtonKind.secondary, onPressed: () => closePopup(context)),
         ],
       ),
     );
   }
+
+  static const _labelGap = 4.0;
 
   /// The end of the block in the phone's time zone, with the host's date
   /// and time format (MaterialLocalizations).

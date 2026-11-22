@@ -377,7 +377,7 @@ void main() {
       expect(find.text('Your comment on #3'), findsOneWidget);
       expect(find.descendant(of: popup, matching: find.text('Rude words')), findsOneWidget);
 
-      await tapAndSettle(tester, find.text('close'));
+      await tapAndSettle(tester, find.text('Close'));
       expect(popup, findsNothing);
       expect(find.widgetWithText(TextField, 'Hello again'), findsOneWidget);
     });

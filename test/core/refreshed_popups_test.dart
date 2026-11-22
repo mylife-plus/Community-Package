@@ -1,5 +1,7 @@
+import 'package:community_package/src/core/errors/app_error.dart';
 import 'package:community_package/src/core/l10n/community_localizations.dart';
 import 'package:community_package/src/core/theme/refresh_style.dart';
+import 'package:community_package/src/core/widgets/blocked_popup.dart';
 import 'package:community_package/src/core/widgets/community_popups.dart';
 import 'package:community_package/src/core/widgets/refresh_buttons.dart';
 import 'package:flutter/material.dart';
@@ -147,5 +149,59 @@ void main() {
         expect(await result, expected);
       }
     });
+  });
+
+  group('blocked popup', () {
+    final error = AppError(
+      AppErrorType.blocked,
+      code: 'blocked',
+      details: {
+        'reason': 'private_info',
+        'until': '2026-12-31T21:45:00Z',
+        'targetType': 'comment',
+        'targetText': 'Call me on 0171 2345678 any time after work, I have the whole list ready.',
+        'feedbackNumber': 1234,
+      },
+    );
+
+    testWidgets('24 inside, the item in a card, Close full width and 48 high', (tester) async {
+      final context = await _pump(tester);
+      showBlockedPopupFor(context, error);
+      await tester.pumpAndSettle();
+
+      final popup = tester.getRect(find.byType(BlockedPopup));
+      final close = tester.getRect(find.widgetWithText(RefreshButton, 'Close'));
+      expect(close.height, 48);
+      expect(close.left - popup.left, 24);
+      expect(popup.right - close.right, 24);
+      final dialog = tester.getRect(find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first);
+      expect(dialog.left, 16);
+      final box = tester.widget<DecoratedBox>(
+        find.ancestor(of: find.text('Your comment on #1234'), matching: find.byType(DecoratedBox)).first,
+      );
+      expect((box.decoration as BoxDecoration).borderRadius, BorderRadius.circular(12));
+    });
+
+    for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
+      for (final code in _languages) {
+        testWidgets('$name, $code at 320 px: fits, labels read at 4.5:1', (tester) async {
+          final context = await _pump(tester, theme: theme, locale: code, size: const Size(320, 568));
+          showBlockedPopupFor(context, error);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+
+          final l = CommunityLocalizations.of(context);
+          final popupContext = tester.element(find.byType(BlockedPopup));
+          final sheet = RefreshColors.sheet(popupContext);
+          final label = tester.widget<Text>(find.text(l.blockedUntil));
+          expect(RefreshColors.contrast(label.style!.color!, sheet), greaterThanOrEqualTo(4.5));
+          final itemLabel = tester.widget<Text>(find.text(l.blockedComment(1234)));
+          expect(
+            RefreshColors.contrast(itemLabel.style!.color!, RefreshColors.card(popupContext)),
+            greaterThanOrEqualTo(4.5),
+          );
+        });
+      }
+    }
   });
 }

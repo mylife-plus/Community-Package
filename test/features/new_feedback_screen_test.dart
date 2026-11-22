@@ -300,7 +300,7 @@ void main() {
     expect(find.text('Buy my stuff'), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
 
-    await tapAndSettle(tester, find.text('close'));
+    await tapAndSettle(tester, find.text('Close'));
     expect(formScreens, findsOneWidget);
     expect(find.text('Totals'), findsOneWidget);
     expect(submitEnabled(tester), isTrue);
