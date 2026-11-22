@@ -365,7 +365,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       await open(tester, admin: true, anonId: null);
       await tapAndSettle(tester, find.byTooltip('Write a comment'));
-      await tester.enterText(find.widgetWithText(TextField, 'new Comment...'), 'We are on it');
+      await tester.enterText(find.widgetWithText(TextField, 'New comment…'), 'We are on it');
       await tester.pump();
       backend.answerAt('POST', _comments, {
         'comment': commentJson(9, text: 'We are on it', isAdmin: true),
@@ -383,7 +383,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       await open(tester, anonId: null);
       await tapAndSettle(tester, find.byTooltip('Write a comment'));
-      await tester.enterText(find.widgetWithText(TextField, 'new Comment...'), 'Hi');
+      await tester.enterText(find.widgetWithText(TextField, 'New comment…'), 'Hi');
       await tester.pump();
       await tapAndSettle(tester, find.byTooltip('Send'));
       expect(find.byType(PrivacyNoticeSheet), findsOneWidget);

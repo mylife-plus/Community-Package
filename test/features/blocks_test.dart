@@ -51,7 +51,11 @@ void main() {
   });
 
   final pencil = find.byTooltip('Edit feedback');
-  final blockButton = find.byTooltip('block User');
+  // The admin sheet's 🚫 has a tooltip; the refreshed Edit Comment sheet
+  // shows a "Block User" button.
+  final blockButton = find.byWidgetPredicate(
+    (w) => (w is Tooltip && w.message == 'block User') || (w is Text && w.data == 'Block User'),
+  );
   final dialog = find.byType(BlockUserDialog);
   final popup = find.byType(BlockedPopup);
 
@@ -174,7 +178,8 @@ void main() {
   }
 
   Finder commentEdit(String text) => find.descendant(
-    of: find.ancestor(of: find.text(text), matching: find.byType(Column)).first,
+    // The comment's own Column: its meta row and its text.
+    of: find.ancestor(of: find.text(text), matching: find.byType(Column)).at(1),
     matching: find.byTooltip('Edit comment'),
   );
 
@@ -357,7 +362,7 @@ void main() {
     testWidgets('posting a comment sees the rule, until when and the blocked comment; the text stays', (tester) async {
       await open(tester);
       await tapAndSettle(tester, find.byTooltip('Write a comment'));
-      await tester.enterText(find.widgetWithText(TextField, 'new Comment...'), 'Hello again');
+      await tester.enterText(find.widgetWithText(TextField, 'New comment…'), 'Hello again');
       await tester.pump();
       backend.failAt('POST', _comments, status: 403, code: 'blocked', details: blockedDetails());
       await tapAndSettle(tester, find.byTooltip('Send'));
@@ -380,7 +385,7 @@ void main() {
     testWidgets('a blocked feedback shows as "Your feedback #n", with no rule row for an unknown rule', (tester) async {
       await open(tester);
       await tapAndSettle(tester, find.byTooltip('Write a comment'));
-      await tester.enterText(find.widgetWithText(TextField, 'new Comment...'), 'Hi');
+      await tester.enterText(find.widgetWithText(TextField, 'New comment…'), 'Hi');
       await tester.pump();
       backend.failAt(
         'POST',
@@ -401,7 +406,7 @@ void main() {
       await tester.enterText(find.descendant(of: find.byType(EditCommentSheet), matching: find.byType(TextField)), 'Mine!');
       await tester.pump();
       backend.failAt('PATCH', '/v1/comments/1', status: 403, code: 'blocked', details: blockedDetails());
-      await tapAndSettle(tester, find.byTooltip('save'));
+      await tapAndSettle(tester, find.text('Save'));
       expect(popup, findsOneWidget);
     });
 
@@ -409,7 +414,7 @@ void main() {
       testWidgets('the popup fits a small phone with a long text in $name mode', (tester) async {
         await open(tester, theme: theme, size: const Size(320, 568));
         await tapAndSettle(tester, find.byTooltip('Write a comment'));
-        await tester.enterText(find.widgetWithText(TextField, 'new Comment...'), 'Hi');
+        await tester.enterText(find.widgetWithText(TextField, 'New comment…'), 'Hi');
         await tester.pump();
         backend.failAt(
           'POST',
