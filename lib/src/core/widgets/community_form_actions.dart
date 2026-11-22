@@ -5,6 +5,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/community_icons.dart';
 import '../theme/community_tokens.dart';
+import '../theme/refresh_style.dart';
+import 'refresh_buttons.dart';
 
 /// The ✗ (cancel) and ✓ (submit) buttons at the bottom of a form, with an
 /// optional red 🗑 (delete) between them (Settings-12), and for the admin an
@@ -62,6 +64,7 @@ class CommunityFormActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (CommunityRefresh.of(context)) return _refreshed(context);
     final colors = CommunityColors.of(context);
     final onDelete = this.onDelete;
     final onBlock = this.onBlock;
@@ -97,6 +100,78 @@ class CommunityFormActions extends StatelessWidget {
             child: CustomPaint(size: const Size(30, 27), painter: _CheckPainter(colors.submit)),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// The gap between the refreshed buttons, across and down.
+const _gridGap = 12.0;
+
+extension on CommunityFormActions {
+  /// The refreshed look: Cancel (outlined) and Save (filled, with a check)
+  /// side by side; Delete and Block on their own row below, in the error
+  /// colour, away from Save, on the same two-column grid.
+  Widget _refreshed(BuildContext context) {
+    final onDelete = this.onDelete;
+    final onBlock = this.onBlock;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: RefreshButton(label: cancelLabel, onPressed: onCancel, kind: RefreshButtonKind.secondary),
+            ),
+            const SizedBox(width: _gridGap),
+            Expanded(
+              child: RefreshButton(label: submitLabel, onPressed: onSubmit, icon: Icons.check_rounded),
+            ),
+          ],
+        ),
+        if (onDelete != null || onBlock != null) ...[
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final buttons = [
+                if (onBlock != null)
+                  (blockLabel ?? '', onBlock, Icons.block_rounded),
+                if (onDelete != null)
+                  (deleteLabel ?? '', onDelete, Icons.delete_outline_rounded),
+              ];
+              Widget button((String, VoidCallback, IconData) b) => RefreshButton(
+                label: b.$1,
+                onPressed: b.$2,
+                kind: RefreshButtonKind.destructive,
+                icon: b.$3,
+              );
+              // On the same grid as Cancel and Save: two halves, or full
+              // width when there is one button or a label doesn't fit half.
+              final half = (constraints.maxWidth - _gridGap) / 2;
+              final fits = buttons.length == 2 &&
+                  buttons.every((b) => RefreshButton.contentWidth(context, b.$1, hasIcon: true) <= half);
+              if (fits) {
+                return Row(
+                  children: [
+                    Expanded(child: button(buttons[0])),
+                    const SizedBox(width: _gridGap),
+                    Expanded(child: button(buttons[1])),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < buttons.length; i++) ...[
+                    if (i > 0) const SizedBox(height: _gridGap),
+                    button(buttons[i]),
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
       ],
     );
   }
