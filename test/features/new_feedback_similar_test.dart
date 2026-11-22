@@ -345,14 +345,14 @@ void main() {
       await tester.tap(heart);
       await tester.pumpAndSettle();
       expect(find.byType(PrivacyNoticeSheet), findsOneWidget);
-      await tester.tap(find.text('decline'));
+      await tester.tap(find.text('Decline'));
       await tester.pumpAndSettle();
       expect(backend.requests.where((r) => r.method == 'PUT'), isEmpty);
 
       backend.answerAt('PUT', '/v1/feedback/22/reaction', feedbackJson(22, reactionCount: 5, reacted: true));
       await tester.tap(heart);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('agree'));
+      await tester.tap(find.text('Agree'));
       await tester.pumpAndSettle();
 
       final put = backend.requests.singleWhere((r) => r.method == 'PUT');

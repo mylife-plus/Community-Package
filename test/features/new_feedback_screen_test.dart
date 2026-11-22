@@ -203,9 +203,9 @@ void main() {
 
     await tapAndSettle(tester, submit);
     expect(notice, findsOneWidget);
-    await tapAndSettle(tester, find.text('agree'));
+    await tapAndSettle(tester, find.text('Agree'));
     expect(rules, findsOneWidget);
-    await tapAndSettle(tester, find.text('agree'));
+    await tapAndSettle(tester, find.text('Agree'));
 
     // Typing searched similar feedback before the user agreed: no ID sent.
     final search = backend.requests.firstWhere((r) => r.url.path == '/v1/similar');
@@ -397,7 +397,7 @@ void main() {
     await fillForm(tester);
 
     await tapAndSettle(tester, submit);
-    await tapAndSettle(tester, find.text('decline'));
+    await tapAndSettle(tester, find.text('Decline'));
 
     expect(backend.requests, isEmpty);
     expect(formScreens, findsOneWidget);
@@ -410,13 +410,13 @@ void main() {
 
     await tapAndSettle(tester, find.text('agree to Rules'));
     expect(rules, findsOneWidget);
-    await tapAndSettle(tester, find.text('agree'));
+    await tapAndSettle(tester, find.text('Agree'));
 
     expect(find.text('agree to Rules'), findsNothing);
     await tapAndSettle(tester, find.text('Rules'));
     expect(rules, findsOneWidget);
-    expect(find.text('agree'), findsNothing);
-    await tapAndSettle(tester, find.text('close'));
+    expect(find.text('Agree'), findsNothing);
+    await tapAndSettle(tester, find.text('Close'));
     expect(rules, findsNothing);
   });
 
