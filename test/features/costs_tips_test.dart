@@ -233,7 +233,7 @@ void main() {
     expect(find.byType(TipRow), findsNWidgets(2));
   });
 
-  testWidgets('the 🧧 header button opens the Payment Link; without one it is gone', (tester) async {
+  testWidgets('the Tip header button opens the Payment Link; without one it is gone', (tester) async {
     await start(tester);
     await open(tester);
     await tap(tester, find.byTooltip('Give a Tip'));
@@ -301,7 +301,7 @@ void main() {
     expect(find.text('3 \$'), findsWidgets);
   });
 
-  testWidgets('no 🧧 header button without a Payment Link', (tester) async {
+  testWidgets('no Tip header button without a Payment Link', (tester) async {
     await start(tester, link: null);
     await open(tester);
     expect(find.byType(TipButton), findsNothing);
