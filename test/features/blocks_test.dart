@@ -13,6 +13,8 @@ import 'package:community_package/src/features/feedback_detail/presentation/edit
 import 'package:community_package/src/features/feedback_detail/presentation/feedback_detail_controller.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/feedback_detail_screen.dart';
 import 'package:community_package/src/features/privacy/presentation/post_gate.dart';
+import 'package:community_package/src/core/theme/refresh_style.dart';
+import 'package:community_package/src/core/widgets/refresh_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -199,7 +201,7 @@ void main() {
         'block': {'reason': 'unrelated', 'until': '2026-11-17T09:30:00.000Z'},
         'feedback': null,
       }, status: 201);
-      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('delete')));
+      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Delete')));
 
       final post = backend.requests.lastWhere((r) => r.method == 'POST');
       expect(post.url.path, _blocks);
@@ -220,7 +222,7 @@ void main() {
         'block': {'reason': 'hate', 'until': '2026-12-10T09:30:00.000Z'},
         'feedback': feedbackJson(3, commentCount: 1),
       }, status: 201);
-      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('delete')));
+      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Delete')));
 
       expect(jsonDecode(backend.requests.last.body), {'commentId': 1, 'reason': 'hate', 'days': 30});
       expect(find.text('Rude words'), findsNothing);
@@ -242,53 +244,46 @@ void main() {
       });
     }
 
-    testWidgets('the Violation popup has Figma\'s sizes (Settings-10)', (tester) async {
-      // Wide enough that the test font (every letter 1 em wide) keeps
-      // "block User for" on one line, as real fonts do at 390.
+    testWidgets('the Violation popup: Settings-10\'s layout in the refreshed look', (tester) async {
       await open(tester, admin: true, size: const Size(430, 932));
       await tapAndSettle(tester, pencil);
       await tapAndSettle(tester, blockButton);
 
-      final popup = tester.getRect(find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first);
-      expect(popup.left, 7);
-      expect(popup.right, 423);
-      final svgs = find.descendant(of: dialog, matching: find.byType(SvgPicture));
-      // Title octagon, field octagon, person.
-      expect(svgs, findsNWidgets(3));
-      expect(tester.getSize(svgs.at(0)), const Size(20, 22));
-      expect(tester.getSize(svgs.at(1)), const Size(20, 22));
-      expect(tester.getSize(svgs.at(2)), const Size(19, 22));
+      final popupMaterial = find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first;
+      final popup = tester.getRect(popupMaterial);
+      // 16 from the screen's sides, the sheet colour, radius 24.
+      expect(popup.left, 16);
+      expect(popup.right, 430 - 16);
+      expect(tester.widget<Material>(popupMaterial).color, RefreshColors.sheet(tester.element(dialog)));
 
+      // The title at 17 with the octagon; the field octagon; the person a line icon.
+      expect(tester.widget<Text>(find.text('Violation')).style?.fontSize, RefreshTokens.titleSize);
+      expect(find.descendant(of: dialog, matching: find.byType(SvgPicture)), findsNWidgets(2));
+      expect(find.descendant(of: dialog, matching: find.byIcon(Icons.person_outline_rounded)), findsOneWidget);
+
+      // Filled fields at least 48 high, 12 apart, 24 in from the popup.
       final fields = find.descendant(of: dialog, matching: find.byType(InputDecorator));
       final reason = tester.getRect(fields.at(0));
       final days = tester.getRect(fields.at(1));
-      expect(reason.height, 45);
-      expect(days.height, 45);
-      expect(reason.left - popup.left, 15);
-      expect(days.top - reason.bottom, 8.5);
-      // Icons and text start where Figma has them.
-      expect(tester.getTopLeft(svgs.at(1)).dx - reason.left, closeTo(12, 1.5));
-      expect(tester.getTopLeft(svgs.at(2)).dx - days.left, closeTo(16.5, 1.5));
-      expect(tester.getTopLeft(find.text('select Violation')).dx - reason.left, closeTo(54, 1.5), reason: 'select');
-      expect(tester.getTopLeft(find.text('block User for')).dx - days.left, closeTo(54, 1.5), reason: 'block');
+      expect(reason.height, greaterThanOrEqualTo(48));
+      expect(days.height, greaterThanOrEqualTo(48));
+      expect(reason.left - popup.left, 24);
+      expect(days.top - reason.bottom, 12);
+      expect(tester.widget<InputDecorator>(fields.at(0)).decoration.filled, isTrue);
+      expect(find.text('Select Violation'), findsOneWidget);
       // The words, the number and the unit sit on one line.
-      expect(tester.getCenter(find.text('block User for')).dy, closeTo(days.center.dy, 1));
+      expect(tester.getCenter(find.text('Block User for')).dy, closeTo(days.center.dy, 1));
       expect(tester.getCenter(find.text('d')).dy, closeTo(days.center.dy, 1));
 
-      // The visible buttons (inside their 48 px tap areas).
-      Rect button(int i) => tester.getRect(
-        find.descendant(of: find.byType(FilledButton).at(i), matching: find.byType(Material)).first,
-      );
-      final delete = button(0);
-      final cancel = button(1);
-      expect(delete.height, 42);
-      expect(delete.width, greaterThanOrEqualTo(105));
-      expect(cancel.left - delete.right, 64);
-      expect(delete.top - days.bottom, 28.5);
-      expect(popup.bottom - delete.bottom, 27);
-      // The 22.5 px title line centres the 22 px icon 0.25 lower.
-      expect(tester.getTopLeft(svgs.at(0)).dy - popup.top, closeTo(18, 0.5));
-      expect(reason.top - tester.getBottomLeft(svgs.at(0)).dy, closeTo(17.5, 0.5));
+      // Cancel (outlined) left, the red Delete right, 48 high, 24 under the fields.
+      final cancel = find.ancestor(of: find.descendant(of: dialog, matching: find.text('Cancel')), matching: find.byType(RefreshButton));
+      final delete = find.ancestor(of: find.descendant(of: dialog, matching: find.text('Delete')), matching: find.byType(RefreshButton));
+      expect(tester.widget<RefreshButton>(cancel).kind, RefreshButtonKind.secondary);
+      expect(tester.widget<RefreshButton>(delete).kind, RefreshButtonKind.destructive);
+      expect(tester.getRect(cancel).right, lessThan(tester.getRect(delete).left));
+      expect(tester.getSize(delete).height, 48);
+      expect(tester.getRect(delete).top - days.bottom, 24);
+      expect(popup.bottom - tester.getRect(delete).bottom, 24);
     });
 
     testWidgets('no 🚫 on admin comments, nor for users', (tester) async {
@@ -310,17 +305,17 @@ void main() {
       await tapAndSettle(tester, pencil);
       await tapAndSettle(tester, blockButton);
 
-      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('delete')));
+      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Delete')));
       expect(find.text('Pick a violation.'), findsOneWidget);
       expect(find.text('Enter 1 to 365 days.'), findsOneWidget);
 
       await fillDialog(tester, reason: 'Private information', days: '0');
-      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('delete')));
+      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Delete')));
       expect(find.text('Pick a violation.'), findsNothing);
       expect(find.text('Enter 1 to 365 days.'), findsOneWidget);
 
       await fillDialog(tester, days: '366');
-      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('delete')));
+      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Delete')));
       expect(find.text('Enter 1 to 365 days.'), findsOneWidget);
 
       // Only digits, at most 3.
@@ -328,7 +323,7 @@ void main() {
       await fillDialog(tester, days: '1a2345');
       expect(find.descendant(of: dialog, matching: find.text('123')), findsOneWidget);
 
-      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('cancel')));
+      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Cancel')));
       expect(dialog, findsNothing);
       expect(backend.requests.where((r) => r.method == 'POST'), isEmpty);
       expect(find.byType(FeedbackDetailScreen), findsOneWidget);
@@ -340,7 +335,7 @@ void main() {
       await tapAndSettle(tester, blockButton);
       await fillDialog(tester, reason: 'Unrelated content', days: '1');
       backend.failAt('POST', _blocks, status: 400, code: 'bad_request', details: {'field': 'author'});
-      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('delete')));
+      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Delete')));
 
       expect(find.text('This content has no author who could be blocked.'), findsOneWidget);
       expect(find.text('Rude words'), findsOneWidget);
@@ -352,7 +347,7 @@ void main() {
         await tapAndSettle(tester, pencil);
         expect(tester.takeException(), isNull);
         await tapAndSettle(tester, blockButton);
-        await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('delete')));
+        await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Delete')));
         expect(tester.takeException(), isNull);
       });
     }

@@ -6,6 +6,7 @@ import 'package:community_package/src/core/widgets/translation_toggle.dart';
 import 'package:community_package/src/data/models/feedback_item.dart';
 import 'package:community_package/src/features/admin/presentation/admin_edit_feedback_sheet.dart';
 import 'package:community_package/src/features/admin/presentation/admin_login_popup.dart';
+import 'package:community_package/src/features/admin/presentation/block_user_dialog.dart';
 import 'package:community_package/src/data/models/timeline_event.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/edit_feedback_sheet.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/timeline_sheet.dart';
@@ -248,6 +249,49 @@ void main() {
           }
           final field = tester.widget<TextField>(find.descendant(of: sheet, matching: find.byType(TextField)));
           expect(RefreshColors.contrast(field.style!.color!, card), greaterThanOrEqualTo(4.5));
+        });
+      }
+    }
+  });
+
+  group('Violation popup', () {
+    for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
+      for (final code in communityLanguages) {
+        testWidgets('$name, $code at 320 px: fits; field words, number and icons readable', (tester) async {
+          await pumpLocalized(
+            tester,
+            Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: TextButton(onPressed: () => showBlockUserDialog(context), child: const Text('open')),
+                ),
+              ),
+            ),
+            theme: theme,
+            locale: code,
+            size: const Size(320, 568),
+          );
+          await _open(tester);
+          expect(tester.takeException(), isNull);
+          final l = CommunityLocalizations.forLocale(Locale(code));
+          final popup = find.byType(BlockUserDialog);
+          _expectRefreshedPopup(tester, popup);
+          final fill = RefreshColors.field(tester.element(popup));
+          for (final text in [sentenceCase(l.selectViolation), sentenceCase(l.blockUserFor), l.daysUnit]) {
+            final finder = find.descendant(of: popup, matching: find.text(text));
+            expect(RefreshColors.contrast(textColor(tester, finder), fill), greaterThanOrEqualTo(4.5), reason: text);
+          }
+          final person = tester.widget<Icon>(find.byIcon(Icons.person_outline_rounded));
+          expect(RefreshColors.contrast(person.color!, fill), greaterThanOrEqualTo(3));
+          // Cancel left, Delete right, or stacked in that order.
+          final cancel = tester.getRect(find.text(sentenceCase(l.cancel)));
+          final delete = tester.getRect(find.text(sentenceCase(l.delete)));
+          expect(cancel.left < delete.left || cancel.top < delete.top, isTrue);
+          // A wrong entry shows the errors and still fits.
+          await tester.tap(find.text(sentenceCase(l.delete)));
+          await tester.pumpAndSettle();
+          expect(find.text(l.pickViolation), findsOneWidget);
+          expect(tester.takeException(), isNull);
         });
       }
     }
