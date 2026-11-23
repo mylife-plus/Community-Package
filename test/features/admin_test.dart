@@ -11,6 +11,7 @@ import 'package:community_package/src/features/feedback_detail/presentation/feed
 import 'package:community_package/src/features/feedback_detail/presentation/timeline_sheet.dart';
 import 'package:community_package/src/features/privacy/presentation/post_gate.dart';
 import 'package:community_package/src/features/privacy/presentation/privacy_notice_sheet.dart';
+import 'package:community_package/src/core/widgets/refresh_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -96,14 +97,14 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Password'), 'wrong');
       await tester.pump();
       backend.failAt('POST', '/v1/admin/login', status: 401, code: 'unauthorized');
-      await tapAndSettle(tester, find.byTooltip('log in'));
+      await tapAndSettle(tester, find.text('Log in'));
       expect(find.text('Wrong email or password.'), findsOneWidget);
       expect(backend.admin.isAdmin, isFalse);
 
       await tester.enterText(find.widgetWithText(TextField, 'Password'), 'right');
       await tester.pump();
       backend.answerAt('POST', '/v1/admin/login', {'token': 'tok'});
-      await tapAndSettle(tester, find.byTooltip('log in'));
+      await tapAndSettle(tester, find.text('Log in'));
       expect(find.byType(AdminLoginPopup), findsNothing);
       expect(find.text('Signed in as admin'), findsOneWidget);
       expect(backend.adminTokens.token, 'tok');
@@ -118,7 +119,7 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Password'), 'x');
       await tester.pump();
       backend.failAt('POST', '/v1/admin/login', status: 429, code: 'rate_limited');
-      await tapAndSettle(tester, find.byTooltip('log in'));
+      await tapAndSettle(tester, find.text('Log in'));
       expect(find.text('Too many attempts. Try again in a minute.'), findsOneWidget);
     });
 
@@ -130,16 +131,18 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Password'), 'pw');
       await tester.pump();
       backend.answerAt('POST', '/v1/admin/login', {'token': 'tok'});
-      await tapAndSettle(tester, find.byTooltip('log in'));
+      await tapAndSettle(tester, find.text('Log in'));
       expect(jsonDecode(backend.requests.last.body)['email'], 'admin@example.com');
     });
 
     testWidgets('log in stays off until both fields are filled', (tester) async {
       await tester.pumpWidget(home());
       await longPressTitle(tester);
-      await tester.tap(find.byTooltip('log in'));
+      await tester.tap(find.text('Log in'));
       await tester.pumpAndSettle();
       expect(backend.requests, isEmpty);
+      final button = find.ancestor(of: find.text('Log in'), matching: find.byType(RefreshButton));
+      expect(tester.widget<RefreshButton>(button).onPressed, isNull);
     });
 
     testWidgets('signed in, a long-press offers to log out', (tester) async {

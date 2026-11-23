@@ -1,7 +1,9 @@
 import 'package:community_package/src/core/l10n/community_localizations.dart';
 import 'package:community_package/src/core/theme/refresh_style.dart';
 import 'package:community_package/src/core/widgets/community_popups.dart';
+import 'package:community_package/src/core/widgets/refresh_buttons.dart';
 import 'package:community_package/src/core/widgets/translation_toggle.dart';
+import 'package:community_package/src/features/admin/presentation/admin_login_popup.dart';
 import 'package:community_package/src/data/models/timeline_event.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/timeline_sheet.dart';
 import 'package:flutter/material.dart';
@@ -31,6 +33,29 @@ Widget _opener(WidgetBuilder builder) => Builder(
     ),
   ),
 );
+
+/// A screen with a button that opens [builder] in a refreshed dialog.
+Widget _dialogOpener(WidgetBuilder builder) => Builder(
+  builder: (context) => Scaffold(
+    body: Center(
+      child: TextButton(
+        onPressed: () => showCommunityDialog<void>(context, builder: builder),
+        child: const Text('open'),
+      ),
+    ),
+  ),
+);
+
+/// Every [RefreshButton] in the popup is 48 high and the text in [popup]
+/// reads at 4.5:1 on the sheet colour.
+void _expectRefreshedPopup(WidgetTester tester, Finder popup) {
+  expect(find.descendant(of: popup, matching: find.byType(CommunityRefresh)), findsWidgets);
+  final buttons = find.descendant(of: popup, matching: find.byType(RefreshButton));
+  expect(buttons, findsWidgets);
+  for (final button in buttons.evaluate()) {
+    expect(tester.getSize(find.byWidget(button.widget)).height, 48);
+  }
+}
 
 Future<void> _open(WidgetTester tester) async {
   await tester.tap(find.text('open'));
@@ -120,6 +145,35 @@ void main() {
           expect(find.descendant(of: toggle, matching: find.byType(InkWell)), findsOneWidget);
           await tester.tap(toggle);
           expect(taps, 1);
+        });
+      }
+    }
+  });
+
+  group('Admin login popup', () {
+    for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
+      for (final code in communityLanguages) {
+        testWidgets('$name, $code at 320 px: fits; filled fields, title 17, 48 high buttons', (tester) async {
+          await pumpLocalized(
+            tester,
+            _dialogOpener((_) => AdminLoginPopup(onLogin: (_, _) async => null)),
+            theme: theme,
+            locale: code,
+            size: const Size(320, 568),
+          );
+          await _open(tester);
+          expect(tester.takeException(), isNull);
+          final l = CommunityLocalizations.forLocale(Locale(code));
+          final popup = find.byType(AdminLoginPopup);
+          _expectRefreshedPopup(tester, popup);
+          expect(find.text(sentenceCase(l.logIn)), findsOneWidget);
+          expect(find.text(sentenceCase(l.cancel)), findsOneWidget);
+          final title = find.text(l.adminLoginTitle);
+          expect(tester.widget<Text>(title).style?.fontSize, RefreshTokens.titleSize);
+          final sheet = RefreshColors.sheet(tester.element(popup));
+          expect(RefreshColors.contrast(textColor(tester, title), sheet), greaterThanOrEqualTo(4.5));
+          final field = tester.widget<TextField>(find.byType(TextField).first);
+          expect(field.decoration?.filled, isTrue);
         });
       }
     }
