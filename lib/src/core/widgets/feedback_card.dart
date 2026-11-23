@@ -4,9 +4,10 @@ import '../../data/models/feedback_item.dart';
 import '../l10n/community_localizations.dart';
 import '../navigation/community_screens.dart';
 import '../theme/community_tokens.dart';
+import '../theme/refresh_style.dart';
 import '../utils/formatters.dart';
 import 'emoji_text.dart';
-import 'inner_shadow.dart';
+import 'refresh_buttons.dart';
 import 'translation_toggle.dart';
 import 'unread_dot.dart';
 
@@ -41,34 +42,18 @@ class FeedbackCard extends StatelessWidget {
     this.now,
   });
 
-  /// Not in Figma: the least space between the cost and the counts.
-  static const _costGap = 8.0;
-
-  /// Not in Figma: the most of the bottom row the cost may take.
-  static const _costMaxShare = 0.35;
-
-  /// Settings-17: the new-status dot ends 7.5 before 💰.
+  /// Settings-17: the new-status dot sits 7.5 after the status.
   static const _statusDotGap = 7.5;
-
-  /// Settings-15: the type emoji sits 5 from the card's edge; the text and
-  /// the bottom row 7 further in (12).
-  static const _emojiInset = 5.0;
-  static const _contentInset = 7.0;
-
-  /// Settings-15: "#2" 4 lower than the emoji's top; the text 41 below the
-  /// card's top (the 25 px emoji line, then 10); the heart chip 9 under the
-  /// text.
-  static const _numberTop = 4.0;
-  static const _headerGap = 10.0;
-  static const _textToChip = 9.0;
 
   /// Between the age and the unread dot at the card's top right. Figma's
   /// unread card has no age there (Settings-17), so the dot follows it.
   static const _unreadDotGap = 6.0;
 
-  /// Settings-15: the age ends 13 before the card's right edge; the heart
-  /// chip below it 8. A ✏️ after the age keeps its own spacing.
-  static const _ageRightInset = 13.0;
+  /// Between the status and the cost, and after the cost.
+  static const _costGap = 12.0;
+
+  /// Between the comment count and the heart.
+  static const _heartGap = 8.0;
 
   final FeedbackItem item;
 
@@ -78,13 +63,8 @@ class FeedbackCard extends StatelessWidget {
   /// Tapping the heart. Null shows the hearts read-only.
   final VoidCallback? onReact;
 
-  /// Shows a ✏️ after the age (the admin on the detail card).
+  /// Shows an edit button after the age (the admin on the detail card).
   final VoidCallback? onEdit;
-
-  /// The ✏️'s place: as high as the emoji's line, so the row keeps its
-  /// height. Its tap area reaches into the gap under the header.
-  static const _editButtonSize = Size(40, 25);
-  static const _editTapSize = Size(48, 25 + _headerGap);
 
   /// The texts as written, not in the reader's language.
   final bool showOriginal;
@@ -95,116 +75,59 @@ class FeedbackCard extends StatelessWidget {
   /// For tests. Defaults to the current time.
   final DateTime? now;
 
+  /// Card colour, radius 16, a faint edge, 16 inside. The top row is 48
+  /// high, so the edit button gets its full tap area in the corner.
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final theme = Theme.of(context);
-    final text = theme.textTheme;
-    final onSurface = theme.colorScheme.onSurface;
-    final muted = CommunityColors.muted(context);
+    final card = RefreshColors.card(context);
     final shown = item.shown(original: showOriginal);
     final onToggleOriginal = this.onToggleOriginal;
     final hasToggle = onToggleOriginal != null && item.translation != null;
-    final body = text.bodyLarge?.copyWith(
-      fontSize: 16,
-      fontWeight: FontWeight.w500,
-      color: onSurface,
-    );
-
-    // A Material, not a DecoratedBox, so the tap ripple shows on the card.
+    final body = RefreshTokens.body(context);
+    final meta = RefreshTokens.meta(context, on: card);
+    final onEdit = this.onEdit;
     return Material(
-      color: theme.colorScheme.surface,
+      color: card,
       shape: RoundedRectangleBorder(
-        side: BorderSide(color: CommunityColors.border(context)),
-        borderRadius: BorderRadius.circular(CommunityTokens.cardRadius),
+        side: BorderSide(color: RefreshColors.faintBorder(context)),
+        borderRadius: BorderRadius.circular(RefreshTokens.cardRadius),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          // The heart's tap area reaches down to the card's edge instead.
-          padding: CommunityTokens.cardPadding.copyWith(left: _emojiInset, bottom: 0),
+          padding: const EdgeInsets.fromLTRB(RefreshTokens.cardPadding, 0, 4, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Stack(
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Settings-15: the parts hang from the top, not centred.
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          EmojiText(feedbackTypeEmoji(item.type), size: 20),
-                          const SizedBox(width: 4),
-                          Padding(
-                            padding: const EdgeInsets.only(top: _numberTop),
-                            child: Text(
-                              '#${item.number}',
-                              style: text.bodyLarge?.copyWith(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w200,
-                                color: onSurface,
-                              ),
-                            ),
-                          ),
-                          const Spacer(),
-                          Padding(
-                            padding: EdgeInsets.only(
-                              right: onEdit == null ? _ageRightInset - CommunityTokens.cardPadding.right : 0,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  formatAge(l, item.createdAt, now: now),
-                                  style: text.bodyMedium?.copyWith(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w300,
-                                    color: muted,
-                                  ),
-                                ),
-                                // Own feedback with news (My History, Settings-17).
-                                if (item.unread) ...[
-                                  const SizedBox(width: _unreadDotGap),
-                                  UnreadDot(semanticsLabel: l.unreadUpdates),
-                                ],
-                              ],
-                            ),
-                          ),
-                          // Its place in the row; the button is laid over it below.
-                          if (onEdit != null) SizedBox.fromSize(size: _editButtonSize),
-                        ],
-                      ),
-                      const SizedBox(height: _headerGap),
+              SizedBox(
+                height: RefreshTokens.minTarget,
+                child: Row(
+                  children: [
+                    EmojiText(feedbackTypeEmoji(item.type), size: 20),
+                    const SizedBox(width: 8),
+                    Text('#${item.number}', style: meta?.copyWith(fontWeight: FontWeight.w600)),
+                    const Spacer(),
+                    Text(formatAge(l, item.createdAt, now: now), style: meta),
+                    if (item.unread) ...[
+                      const SizedBox(width: _unreadDotGap),
+                      UnreadDot(semanticsLabel: l.unreadUpdates),
                     ],
-                  ),
-                  // The ✏️ takes taps 8 px further left and down into the gap
-                  // under the header (48 × 35), while it stays where Figma has
-                  // it. The tight size also stops Material padding it to 48
-                  // high (https://api.flutter.dev/flutter/material/MaterialTapTargetSize.html).
-                  if (onEdit != null)
-                    Positioned(
-                      top: 0,
-                      right: 0,
-                      width: _editTapSize.width,
-                      height: _editTapSize.height,
-                      child: IconButton(
+                    if (onEdit != null)
+                      RefreshIconButton(
                         tooltip: l.editFeedback,
                         onPressed: onEdit,
-                        padding: EdgeInsets.only(
-                          left: _editTapSize.width - _editButtonSize.width,
-                          bottom: _editTapSize.height - _editButtonSize.height,
-                        ),
-                        constraints: BoxConstraints.tight(_editTapSize),
-                        icon: const EmojiText('✏️', size: 16),
-                      ),
-                    ),
-                ],
+                        color: RefreshColors.meta(context, on: card),
+                        icon: const Icon(Icons.edit_outlined, size: 20),
+                      )
+                    else
+                      const SizedBox(width: RefreshTokens.cardPadding - 4),
+                  ],
+                ),
               ),
               Padding(
-                padding: const EdgeInsets.only(left: _contentInset),
+                padding: const EdgeInsets.only(right: RefreshTokens.cardPadding - 4),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -212,12 +135,11 @@ class FeedbackCard extends StatelessWidget {
                       _ProblemDetails(item: shown, style: body)
                     else
                       Text(shown.text, style: body),
-                    // The link's tap area already spaces it from the row below.
                     if (hasToggle)
                       TranslationToggle(showingOriginal: showOriginal, onTap: onToggleOriginal)
                     else
-                      SizedBox(height: _textToChip - _ReactionButton.tapPadding.top),
-                    LayoutBuilder(builder: (context, constraints) => _bottomRow(context, constraints)),
+                      const SizedBox(height: 4),
+                    _bottomRow(context),
                   ],
                 ),
               ),
@@ -227,72 +149,65 @@ class FeedbackCard extends StatelessWidget {
       ),
     );
   }
-  Widget _bottomRow(BuildContext context, BoxConstraints constraints) {
+
+  Widget _bottomRow(BuildContext context) {
     final l = CommunityLocalizations.of(context);
+    final card = RefreshColors.card(context);
+    final scheme = Theme.of(context).colorScheme;
     final costCents = item.costCents;
+    final status = item.status;
+    // Every part (status, cost, 💬 count, ❤️ pill) sits on one text
+    // baseline; centring them one by one left the heart's number lower.
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
       children: [
-        // Takes the free space, so the counts stay on the right. Centred on
-        // the heart chip, which sits lower in its tap area (Settings-15).
+        // Status and cost together on the left (Johannes, 22 Nov); the
+        // counts stay at the right edge. Both shrink with "…" when the row
+        // is short, so the counts always fit.
         Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(top: _ReactionButton.chipCentreShift),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: item.status == null ? null : _Status(status: item.status!),
-                        ),
-                      ),
-                      // A new status: the dot sits just before 💰, as in
-                      // Settings-17.
-                      if (item.unreadStatus && item.status != null) ...[
-                        UnreadDot(semanticsLabel: l.newStatus),
-                        const SizedBox(width: _statusDotGap),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              if (status != null) Flexible(child: _Status(status: status)),
+              if (item.unreadStatus && status != null) ...[
+                const SizedBox(width: _statusDotGap),
+                UnreadDot(semanticsLabel: l.newStatus),
+              ],
+              if (costCents != null) ...[
+                if (status != null) const SizedBox(width: _costGap),
+                Flexible(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: '💰', style: emojiStyle(RefreshTokens.countEmojiSize)),
+                        TextSpan(text: ' ${formatUsd(l, costCents)}'),
                       ],
-                    ],
-                  ),
-                ),
-                // The cost keeps its size up to a share of the row; on a
-                // narrow card or with large text it ellipsizes, and the
-                // status gives way first.
-                if (costCents != null) ...[
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: constraints.maxWidth * _costMaxShare),
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(text: '💰', style: emojiStyle(16)),
-                          TextSpan(text: ' ${formatUsd(l, costCents)}'),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w300,
-                        color: CommunityColors.of(context).cost,
-                      ),
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: RefreshTokens.meta(
+                      context,
+                      color: RefreshColors.readable(CommunityColors.of(context).cost, scheme.onSurface, card, 4.5),
+                      weight: FontWeight.w600,
+                    )?.copyWith(fontSize: RefreshTokens.countTextSize),
                   ),
-                  const SizedBox(width: _costGap),
-                ],
-                _Count(
-                  emoji: '💬',
-                  count: item.commentCount,
-                  semanticsLabel: item.unreadComments
-                      ? '${l.commentCount(item.commentCount)}, ${l.newComments}'
-                      : l.commentCount(item.commentCount),
-                  unread: item.unreadComments,
                 ),
               ],
-            ),
+              const SizedBox(width: _costGap),
+            ],
           ),
         ),
+        _Count(
+          emoji: '💬',
+          count: item.commentCount,
+          semanticsLabel: item.unreadComments
+              ? '${l.commentCount(item.commentCount)}, ${l.newComments}'
+              : l.commentCount(item.commentCount),
+          unread: item.unreadComments,
+        ),
+        const SizedBox(width: _heartGap),
         _ReactionButton(item: item, onTap: onReact),
       ],
     );
@@ -307,8 +222,7 @@ bool _hasProblemDetails(FeedbackItem item) =>
 /// 📲 path, the description, "1. … → 2. …" and the device line.
 ///
 /// The steps are the card's main text, like an Improvement's. The optional
-/// description is a step down in size, weight and colour, so the two do not
-/// run together (Material type hierarchy:
+/// description is a step down in colour, so the two do not run together (Material type hierarchy:
 /// https://m3.material.io/styles/typography/applying-type).
 class _ProblemDetails extends StatelessWidget {
   const _ProblemDetails({required this.item, required this.style});
@@ -405,21 +319,22 @@ class _Status extends StatelessWidget {
     // On a narrow card with a long cost, many comments and the new-status
     // dot, not even 💪 fits: the status gives way instead of overflowing.
     return LayoutBuilder(
-      builder: (context, box) => box.maxWidth < _minWidth ? const SizedBox.shrink() : _row(context, label, color),
+      builder: (context, box) => box.maxWidth < RefreshTokens.countEmojiSize + _gap
+          ? const SizedBox.shrink()
+          : _row(context, label, color),
     );
   }
 
-  /// Settings-15: the label starts 22 after 💪's start.
+  /// Between 💪 and the label.
   static const _gap = 6.0;
-
-  /// 💪 (16) and the gap before the label.
-  static const _minWidth = 16 + _gap;
 
   Widget _row(BuildContext context, String label, Color color) {
     return Row(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
       children: [
-        const EmojiText('💪', size: 16),
+        const EmojiText('💪', size: RefreshTokens.countEmojiSize),
         const SizedBox(width: _gap),
         // Shrinks on narrow phones instead of pushing into the counts.
         Flexible(
@@ -427,11 +342,16 @@ class _Status extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontSize: 14,
-              fontWeight: FontWeight.w300,
-              color: color,
-            ),
+            style: RefreshTokens.meta(
+              context,
+              color: RefreshColors.readable(
+                color,
+                Theme.of(context).colorScheme.onSurface,
+                RefreshColors.card(context),
+                4.5,
+              ),
+              weight: FontWeight.w600,
+            )?.copyWith(fontSize: RefreshTokens.countTextSize),
           ),
         ),
       ],
@@ -441,6 +361,9 @@ class _Status extends StatelessWidget {
 
 class _Count extends StatelessWidget {
   const _Count({required this.emoji, required this.count, required this.semanticsLabel, this.unread = false});
+
+  /// Between the emoji and the number.
+  static const _gap = 6.0;
 
   final String emoji;
   final int count;
@@ -457,16 +380,18 @@ class _Count extends StatelessWidget {
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
         children: [
-          UnreadBadge(visible: unread, child: EmojiText(emoji, size: 20)),
-          const SizedBox(width: 4),
+          UnreadBadge(visible: unread, child: EmojiText(emoji, size: RefreshTokens.countEmojiSize)),
+          const SizedBox(width: _gap),
           Text(
             '$count',
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontSize: 16,
-              fontWeight: FontWeight.w300,
+            style: RefreshTokens.meta(
+              context,
               color: theme.colorScheme.onSurface,
-            ),
+              weight: FontWeight.w600,
+            )?.copyWith(fontSize: RefreshTokens.countTextSize),
           ),
         ],
       ),
@@ -474,26 +399,14 @@ class _Count extends StatelessWidget {
   }
 }
 
-/// Heart count in a small box with Figma's inner shadow. A red border
-/// outside it when the user has reacted (Settings-15: 42×28 with it).
-///
-/// The box keeps Figma's size; the tap area around it is larger (48 px
-/// wide, as high as the card's spacing allows), so it is easy to hit.
+/// The heart count: a 40 high tonal pill with a 48 tap area; when the user
+/// has hearted it, a border in the heart colour fades in.
 class _ReactionButton extends StatelessWidget {
   const _ReactionButton({required this.item, required this.onTap});
 
-  /// Space around the box that still takes taps. The left part is the gap
-  /// to the comment count; top and bottom are the card's own spacing.
-  /// 9 is the whole gap between the text and the chip, so the tap area is
-  /// 48 × 40 without moving the chip.
-  static const _tapTop = 9.0;
-  static const _tapBottom = 5.0;
-  static const tapPadding = EdgeInsets.fromLTRB(8, _tapTop, 0, _tapBottom);
-
-  /// How far the chip's centre is below its tap area's centre.
-  static const chipCentreShift = _tapTop - _tapBottom;
-
   static const _borderAnimation = Duration(milliseconds: 150);
+  static const _pillPadding = 14.0;
+  static const _borderWidth = 1.5;
 
   final FeedbackItem item;
   final VoidCallback? onTap;
@@ -501,7 +414,7 @@ class _ReactionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final theme = Theme.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final reacted = CommunityColors.of(context).reacted;
     // Transparent rather than none, so the border fades in and out.
     final border = item.reacted ? reacted : reacted.withValues(alpha: 0);
@@ -517,34 +430,34 @@ class _ReactionButton extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Padding(
-          padding: tapPadding,
+          padding: const EdgeInsets.symmetric(vertical: 4),
           child: AnimatedContainer(
             duration: _borderAnimation,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              border: Border.all(color: border, strokeAlign: BorderSide.strokeAlignOutside),
-              borderRadius: BorderRadius.circular(CommunityTokens.cardRadius),
+            height: 40,
+            decoration: ShapeDecoration(
+              color: RefreshColors.tonal(context),
+              shape: StadiumBorder(side: BorderSide(color: border, width: _borderWidth)),
             ),
-            child: InnerShadow(
-              radius: CommunityTokens.cardRadius,
-              child: Container(
-                constraints: BoxConstraints(
-                  minWidth: CommunityTokens.reactionChipSize.width,
-                  minHeight: CommunityTokens.reactionChipSize.height,
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                alignment: Alignment.center,
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: '❤️', style: emojiStyle(16)),
-                      TextSpan(text: ' ${item.reactionCount}'),
-                    ],
-                  ),
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w300,
-                    color: theme.colorScheme.onSurface,
+            child: Material(
+              type: MaterialType.transparency,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: _pillPadding),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: '❤️', style: emojiStyle(RefreshTokens.countEmojiSize)),
+                          TextSpan(text: ' ${item.reactionCount}'),
+                        ],
+                      ),
+                      style: RefreshTokens.meta(context, color: scheme.onSurface, weight: FontWeight.w600)
+                          ?.copyWith(fontSize: RefreshTokens.countTextSize),
+                    ),
                   ),
                 ),
               ),

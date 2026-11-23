@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../l10n/community_localizations.dart';
 import '../navigation/community_navigator.dart';
-import '../theme/community_icons.dart';
-import '../theme/community_tokens.dart';
+import '../theme/refresh_style.dart';
+import 'refresh_buttons.dart';
 import 'emoji_text.dart';
 
-/// Header of every package screen: back arrow and an emoji title.
+/// Header of every package screen: a rounded back arrow and an emoji
+/// title. 56 high for 48 px buttons, the title at 17 SemiBold.
 class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
   const CommunityAppBar({
     super.key,
@@ -18,14 +18,12 @@ class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.onBack,
     this.titleColor,
     this.onTitleLongPress,
-    this.emojiSize = 27,
-    this.titleWeight = FontWeight.w600,
   });
 
   /// Before the title: an emoji, or [titleIcon] for screens whose Figma
   /// title has a line icon (My History).
   final String? emoji;
-  final String? titleIcon;
+  final IconData? titleIcon;
   final String title;
 
   /// For example a status colour. Defaults to the app bar's text colour.
@@ -38,41 +36,25 @@ class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// A hidden action on the title, such as the admin login.
   final VoidCallback? onTitleLongPress;
 
-  /// Screen titles have a 27 px emoji in SemiBold; the detail header's
-  /// status a 20 px one in Medium (specs.md §2).
-  final double emojiSize;
-  final FontWeight titleWeight;
-
-  /// Settings-16: the person icon is 19×21, 18 before "my History".
-  static const _titleIconSize = Size(19, 21);
-  static const _titleIconGap = 18.0;
-
   @override
-  Size get preferredSize => const Size.fromHeight(CommunityTokens.headerHeight);
+  Size get preferredSize => const Size.fromHeight(RefreshTokens.headerHeight);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final color = theme.appBarTheme.foregroundColor ?? theme.colorScheme.onSurface;
     return AppBar(
-      toolbarHeight: CommunityTokens.headerHeight,
+      toolbarHeight: RefreshTokens.headerHeight,
       centerTitle: true,
-      leadingWidth: CommunityTokens.headerHeight,
-      leading: IconButton(
-        tooltip: CommunityLocalizations.of(context).back,
-        onPressed: onBack ?? () => CommunityNavigator.back(context),
-        constraints: const BoxConstraints.tightFor(
-          width: CommunityTokens.headerHeight,
-          height: CommunityTokens.headerHeight,
-        ),
-        padding: const EdgeInsets.only(left: CommunityTokens.backArrowInset),
-        alignment: Alignment.centerLeft,
-        icon: SvgPicture.asset(
-          CommunityIcons.arrowLeft,
-          package: CommunityIcons.package,
-          width: CommunityTokens.iconSize,
-          height: CommunityTokens.iconSize,
-          colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+      leadingWidth: RefreshTokens.minTarget + 8,
+      titleSpacing: 8,
+      leading: Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: RefreshIconButton(
+          tooltip: CommunityLocalizations.of(context).back,
+          onPressed: onBack ?? () => CommunityNavigator.back(context),
+          color: color,
+          icon: const Icon(Icons.arrow_back_rounded),
         ),
       ),
       title: GestureDetector(
@@ -81,29 +63,19 @@ class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (emoji case final emoji?) ...[
-              EmojiText(emoji, size: emojiSize),
+              EmojiText(emoji, size: 20),
               const SizedBox(width: 8),
             ],
             if (titleIcon case final icon?) ...[
-              SvgPicture.asset(
-                icon,
-                package: CommunityIcons.package,
-                width: _titleIconSize.width,
-                height: _titleIconSize.height,
-                colorFilter: ColorFilter.mode(titleColor ?? color, BlendMode.srcIn),
-              ),
-              const SizedBox(width: _titleIconGap),
+              Icon(icon, size: RefreshTokens.iconSize, color: titleColor ?? color),
+              const SizedBox(width: 8),
             ],
             Flexible(
               child: Text(
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontSize: 18,
-                  fontWeight: titleWeight,
-                  color: titleColor ?? color,
-                ),
+                style: RefreshTokens.title(context, color: titleColor ?? color),
               ),
             ),
           ],

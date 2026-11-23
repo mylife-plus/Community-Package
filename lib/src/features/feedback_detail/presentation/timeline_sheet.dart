@@ -4,6 +4,7 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/l10n/community_localizations.dart';
 import '../../../core/state/loading_state.dart';
 import '../../../core/theme/community_tokens.dart';
+import '../../../core/theme/refresh_style.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/community_message.dart';
 import '../../../core/widgets/emoji_text.dart';
@@ -64,12 +65,16 @@ class _TimelineSheetState extends State<TimelineSheet> {
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final theme = Theme.of(context);
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
-        // Settings-14: rows 368 wide (x11), 43 high, 1 apart.
-        padding: const EdgeInsets.fromLTRB(_rowInset, 24, _rowInset, 24),
+        // The drag handle above already leaves room at the top.
+        padding: const EdgeInsets.fromLTRB(
+          RefreshTokens.sheetPadding,
+          4,
+          RefreshTokens.sheetPadding,
+          RefreshTokens.sheetPadding,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -77,19 +82,12 @@ class _TimelineSheetState extends State<TimelineSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const EmojiText('↪️', size: 24),
+                const EmojiText('↪️', size: 20),
                 const SizedBox(width: 8),
-                Text(
-                  l.timeline,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
+                Flexible(child: Text(l.timeline, style: RefreshTokens.title(context))),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             ..._content(context, l),
           ],
         ),
@@ -117,8 +115,8 @@ class _TimelineSheetState extends State<TimelineSheet> {
   }
 }
 
-/// Rows stacked into one rounded block, 1 px apart, like the Community
-/// App links.
+/// Rows in one card (the card colour, radius 16, a faint edge) with
+/// faint dividers, like the screen picker.
 class _Rows extends StatelessWidget {
   const _Rows({required this.children});
 
@@ -126,13 +124,19 @@ class _Rows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(CommunityTokens.rowRadius),
+    final border = RefreshColors.faintBorder(context);
+    return Material(
+      color: RefreshColors.card(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(RefreshTokens.cardRadius),
+        side: BorderSide(color: border),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) const SizedBox(height: CommunityTokens.rowGap),
+            if (i > 0) Divider(height: 1, thickness: 1, color: border),
             children[i],
           ],
         ],
@@ -141,6 +145,8 @@ class _Rows extends StatelessWidget {
   }
 }
 
+/// One event: ✍️ or 💪, the label (a status in its colour at 4.5:1),
+/// the age in the secondary text colour. At least 48 high.
 class _EventRow extends StatelessWidget {
   const _EventRow({required this.event, this.now});
 
@@ -150,42 +156,37 @@ class _EventRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final theme = Theme.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final colors = CommunityColors.of(context);
+    final card = RefreshColors.card(context);
     final (emoji, label, color) = switch (event.kind!) {
-      TimelineKind.created => ('✍️', l.timelineCreated, theme.colorScheme.onSurface),
-      TimelineKind.edited => ('✍️', l.timelineEdited, theme.colorScheme.onSurface),
+      TimelineKind.created => ('✍️', l.timelineCreated, scheme.onSurface),
+      TimelineKind.edited => ('✍️', l.timelineEdited, scheme.onSurface),
       TimelineKind.planned => ('💪', feedbackStatusLabel(l, FeedbackStatus.planned), colors.statusPlanned),
       TimelineKind.inProgress => ('💪', feedbackStatusLabel(l, FeedbackStatus.inProgress), colors.statusInProgress),
       TimelineKind.done => ('💪', feedbackStatusLabel(l, FeedbackStatus.done), colors.statusDone),
     };
-    return ColoredBox(
-      color: theme.colorScheme.surface,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: _rowHeight),
-        child: Padding(
-          padding: CommunityTokens.rowPadding,
-          child: Row(
-            children: [
-              EmojiText(emoji, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  label,
-                  style: theme.textTheme.bodyLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w500, color: color),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: _rowHeight),
+      child: Padding(
+        padding: _rowPadding,
+        child: Row(
+          children: [
+            EmojiText(emoji, size: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: RefreshTokens.body(
+                  context,
+                  weight: FontWeight.w500,
+                  color: RefreshColors.readable(color, scheme.onSurface, card, 4.5),
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                formatAge(l, event.at, now: now),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w300,
-                  color: CommunityColors.muted(context),
-                ),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            Text(formatAge(l, event.at, now: now), style: RefreshTokens.meta(context, on: card)),
+          ],
         ),
       ),
     );
@@ -197,26 +198,18 @@ class _SkeletonRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final bar = theme.colorScheme.onSurface.withValues(alpha: 0.12);
-    return ColoredBox(
-      color: theme.colorScheme.surface,
-      child: SizedBox(
-        height: CommunityTokens.rowHeight,
-        child: Padding(
-          padding: CommunityTokens.rowPadding,
-          child: Row(
-            children: [
-              Container(width: 140, height: 14, decoration: BoxDecoration(color: bar, borderRadius: BorderRadius.circular(4))),
-              const Spacer(),
-              Container(width: 48, height: 14, decoration: BoxDecoration(color: bar, borderRadius: BorderRadius.circular(4))),
-            ],
-          ),
-        ),
+    final bar = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12);
+    Widget box(double width) =>
+        Container(width: width, height: 14, decoration: BoxDecoration(color: bar, borderRadius: BorderRadius.circular(4)));
+    return SizedBox(
+      height: _rowHeight,
+      child: Padding(
+        padding: _rowPadding,
+        child: Row(children: [box(140), const Spacer(), box(48)]),
       ),
     );
   }
 }
 
-const _rowInset = 11.0;
-const _rowHeight = 43.0;
+const _rowHeight = RefreshTokens.minTarget;
+const _rowPadding = EdgeInsets.symmetric(horizontal: RefreshTokens.cardPadding, vertical: 8);

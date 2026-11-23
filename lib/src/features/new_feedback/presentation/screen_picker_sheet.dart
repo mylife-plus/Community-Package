@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../core/l10n/community_localizations.dart';
 import '../../../core/theme/community_tokens.dart';
+import '../../../core/theme/refresh_style.dart';
 import '../../../core/widgets/community_popups.dart';
+import '../../../core/widgets/refresh_buttons.dart';
 import '../../../core/widgets/emoji_text.dart';
 import '../domain/screen_tree.dart';
 
@@ -15,45 +17,47 @@ class ScreenPickerSheet extends StatelessWidget {
   final List<ScreenChoice> screens;
   final ScreenChoice? selected;
 
+  /// The title at 17 under the handle, the screens in one card (radius 16,
+  /// a faint edge), 24 from the sheet's sides.
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final theme = Theme.of(context);
-
+    final border = RefreshColors.faintBorder(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(9, 20, 9, 16),
+          padding: const EdgeInsets.fromLTRB(RefreshTokens.sheetPadding, 4, RefreshTokens.sheetPadding, 16),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const EmojiText('📲', size: 18),
+              const EmojiText('📲', size: 20),
               const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  l.selectScreen,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-              ),
+              Flexible(child: Text(sentenceCase(l.selectScreen), style: RefreshTokens.title(context))),
             ],
           ),
         ),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(9, 0, 9, 32),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(CommunityTokens.rowRadius),
+            padding: EdgeInsets.fromLTRB(
+              RefreshTokens.sheetPadding,
+              0,
+              RefreshTokens.sheetPadding,
+              RefreshTokens.sheetPadding + MediaQuery.paddingOf(context).bottom,
+            ),
+            child: Material(
+              color: RefreshColors.card(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(RefreshTokens.cardRadius),
+                side: BorderSide(color: border),
+              ),
+              clipBehavior: Clip.antiAlias,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (var i = 0; i < screens.length; i++) ...[
-                    if (i > 0) const SizedBox(height: CommunityTokens.rowGap),
+                    if (i > 0) Divider(height: 1, thickness: 1, color: border),
                     _ScreenRow(
                       choice: screens[i],
                       selected: screens[i] == selected,
@@ -78,36 +82,46 @@ class _ScreenRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  /// At least 48 high, indented by depth, the chosen screen on a tonal
+  /// background with a primary tick.
+  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final card = RefreshColors.card(context);
+    final background = selected ? RefreshColors.tonal(context, on: card) : card;
     return Semantics(
       selected: selected,
       button: true,
       child: Material(
-        color: theme.colorScheme.surface,
+        color: background,
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: CommunityTokens.rowHeight),
+            constraints: const BoxConstraints(minHeight: RefreshTokens.minTarget),
             child: Padding(
-              padding: CommunityTokens.rowPadding.copyWith(
-                left: CommunityTokens.rowPadding.left + choice.depth * CommunityTokens.screenIndent,
-                right: 12,
+              padding: EdgeInsets.fromLTRB(
+                RefreshTokens.cardPadding + choice.depth * CommunityTokens.screenIndent,
+                10,
+                12,
+                10,
               ),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
                       choice.label(context),
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontSize: 16,
-                        // Top-level screens stand out from the screens under them.
-                        fontWeight: choice.depth == 0 ? FontWeight.w600 : FontWeight.w400,
-                        color: theme.colorScheme.onSurface,
-                      ),
+                      // Top-level screens stand out from the screens under them.
+                      style: RefreshTokens.body(context, weight: choice.depth == 0 ? FontWeight.w600 : FontWeight.w400),
                     ),
                   ),
-                  if (selected) Icon(Icons.check, size: 20, color: theme.colorScheme.primary),
+                  if (selected) ...[
+                    const SizedBox(width: 8),
+                    Icon(
+                      Icons.check_rounded,
+                      size: 20,
+                      color: RefreshColors.readable(scheme.primary, scheme.onSurface, background, 3),
+                    ),
+                  ],
                 ],
               ),
             ),

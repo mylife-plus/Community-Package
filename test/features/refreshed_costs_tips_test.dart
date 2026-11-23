@@ -1,0 +1,234 @@
+import 'dart:async';
+
+import 'package:community_package/community_package.dart';
+import 'package:community_package/src/core/di/community_dependencies.dart';
+import 'package:community_package/src/core/identity/admin_token_store.dart';
+import 'package:community_package/src/core/theme/refresh_style.dart';
+import 'package:community_package/src/core/widgets/feedback_card.dart';
+import 'package:community_package/src/core/widgets/refresh_buttons.dart';
+import 'package:community_package/src/data/repositories/identity_repository.dart';
+import 'package:community_package/src/features/costs_tips/presentation/add_cost_tip_sheets.dart';
+import 'package:community_package/src/features/costs_tips/presentation/costs_tips_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/fake_anon_id_source.dart';
+import '../helpers/fake_backend.dart';
+import '../helpers/feedback_json.dart';
+import '../helpers/host_themes.dart';
+import '../helpers/localized_app.dart';
+
+const _id = '0b5e7c2a-1111-4222-8333-444455556666';
+
+Map<String, dynamic> _costs() => {
+  'totalCents': 1234567 + 50,
+  'items': [feedbackJson(2, costCents: 1234567, status: 'done'), feedbackJson(3, costCents: 50, status: 'planned')],
+};
+
+Map<String, dynamic> _tips() => {
+  'totalCents': 99999 + 289,
+  'items': [
+    {'name': '☕️ A very long coffee tip name for testing', 'amountCents': 99999, 'createdAt': '2026-09-03T12:00:00.000Z'},
+    {'name': '☕️ Coffee Tip', 'amountCents': 289, 'createdAt': '2026-09-02T12:00:00.000Z'},
+  ],
+};
+
+void main() {
+  late FakeBackend backend;
+  late BuildContext hostContext;
+
+  setUp(() => SharedPreferences.setMockInitialValues({IdentityRepository.rulesAgreedKey: true}));
+  tearDown(CommunityPackage.reset);
+
+  Future<void> start(
+    WidgetTester tester, {
+    ThemeData? theme,
+    String locale = 'en',
+    Size size = const Size(390, 844),
+    bool admin = false,
+  }) async {
+    backend = FakeBackend();
+    const config = CommunityConfig(
+      backendUrl: 'https://example.com',
+      appId: 'inventory',
+      paymentLinkUrl: 'https://buy.stripe.com/test_example',
+    );
+    await CommunityPackage.init(config);
+    CommunityDependencies.register(
+      config,
+      adminTokenStore: MemoryAdminTokenStore(admin ? 'tok' : null),
+      httpClient: backend.client,
+      anonIdSource: FakeAnonIdSource(id: _id),
+    );
+    await pumpLocalized(
+      tester,
+      Builder(
+        builder: (c) {
+          hostContext = c;
+          return const Scaffold();
+        },
+      ),
+      theme: theme,
+      locale: locale,
+      size: size,
+    );
+    unawaited(CommunityPackage.openCommunity(hostContext));
+    await tester.pumpAndSettle();
+    backend.answerAt('GET', '/v1/costs', _costs());
+    backend.answerAt('GET', '/v1/tips', _tips());
+    final l = CommunityLocalizations.forLocale(Locale(locale));
+    await tester.tap(find.text(sentenceCase(l.costsTips)));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openTips(WidgetTester tester, String locale) async {
+    await tester.tap(find.text(CommunityLocalizations.forLocale(Locale(locale)).tipsTab));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the screen has the refreshed look: header, cards 16 from the sides, 12 apart', (tester) async {
+    await start(tester);
+    final screen = find.byType(CostsTipsScreen);
+    expect(tester.getSize(find.descendant(of: screen, matching: find.byType(AppBar))).height, 56);
+    final cards = find.byType(FeedbackCard);
+    expect(tester.getRect(cards.first).left, 16);
+    expect(tester.getRect(cards.at(1)).top - tester.getRect(cards.first).bottom, 12);
+  });
+
+  testWidgets('the 🧧 button: round, 48, tonal, 🧧 at 24, a thin gold edge at 3:1', (tester) async {
+    await start(tester);
+    final button = find.byType(TipButton);
+    expect(tester.getSize(button), const Size(48, 48));
+    expect(tester.getRect(button).right, 390 - 8);
+    final material = tester.widget<Material>(find.descendant(of: button, matching: find.byType(Material)).first);
+    final shape = material.shape! as CircleBorder;
+    expect(shape.side.width, 1.5);
+    expect(RefreshColors.contrast(shape.side.color, material.color!), greaterThanOrEqualTo(3));
+    // Gold: more red and green than blue.
+    expect(shape.side.color.b, lessThan(shape.side.color.g));
+    final context = tester.element(button);
+    expect(material.color, RefreshColors.tonal(context, on: Theme.of(context).scaffoldBackgroundColor));
+    expect(tester.getSize(find.descendant(of: button, matching: find.text('🧧'))).height, greaterThanOrEqualTo(24));
+  });
+
+  testWidgets('the switch: 48 high, radius 12; the selected half has a tonal primary fill, no edge', (tester) async {
+    await start(tester);
+    final toggle = find.byType(CostsTipsSwitch);
+    expect(tester.getSize(toggle), const Size(252, 48));
+    Material half(String label) =>
+        tester.widget<Material>(find.ancestor(of: find.text(label), matching: find.byType(Material)).first);
+    final context = tester.element(toggle);
+    expect(half('Costs').color, CostsTipsSwitch.selectedFill(context));
+    expect(half('Tips').color, Colors.transparent);
+    expect(half('Costs').shape, isNull);
+    await openTips(tester, 'en');
+    expect(half('Tips').color, CostsTipsSwitch.selectedFill(context));
+    expect(half('Costs').color, Colors.transparent);
+  });
+
+  testWidgets('Tips: group headers 48 with a rounded chevron, tip rows 56 with radius 12', (tester) async {
+    await start(tester);
+    await openTips(tester, 'en');
+    final header = find.byType(TipGroupHeader);
+    expect(tester.getSize(header.first).height, 48);
+    expect(find.byIcon(Icons.expand_more_rounded), findsNWidgets(2));
+    final row = find.byType(TipRow);
+    expect(tester.getSize(row.first).height, 56);
+    final material = tester.widget<Material>(find.descendant(of: row.first, matching: find.byType(Material)).first);
+    expect((material.shape! as RoundedRectangleBorder).borderRadius, BorderRadius.circular(12));
+    expect(tester.getRect(row.at(1)).top - tester.getRect(row.first).bottom, 8);
+  });
+
+  for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
+    for (final code in communityLanguages) {
+      testWidgets('$name, $code at 320 px: both tabs fit; text reads at 4.5:1', (tester) async {
+        await start(tester, theme: theme, locale: code, size: const Size(320, 568));
+        expect(tester.takeException(), isNull);
+        final l = CommunityLocalizations.forLocale(Locale(code));
+        final background = theme.scaffoldBackgroundColor;
+
+        // Total row and switch labels.
+        expect(RefreshColors.contrast(textColor(tester, find.text(l.total)), background), greaterThanOrEqualTo(4.5));
+        final track = RefreshColors.field(tester.element(find.byType(CostsTipsSwitch)));
+        final selected = CostsTipsSwitch.selectedFill(tester.element(find.byType(CostsTipsSwitch)));
+        expect(RefreshColors.contrast(textColor(tester, find.text(l.costsTab)), selected), greaterThanOrEqualTo(4.5));
+        expect(RefreshColors.contrast(textColor(tester, find.text(l.tipsTab)), track), greaterThanOrEqualTo(4.5));
+
+        await openTips(tester, code);
+        expect(tester.takeException(), isNull);
+        expect(find.byType(TipRow), findsNWidgets(2));
+        final rowFinder = find.byType(TipRow).first;
+        final card = RefreshColors.card(tester.element(rowFinder));
+        for (final text in tester.widgetList<Text>(find.descendant(of: rowFinder, matching: find.byType(Text)))) {
+          expect(RefreshColors.contrast(text.style!.color!, card), greaterThanOrEqualTo(4.5), reason: text.data);
+        }
+        final headerFinder = find.byType(TipGroupHeader).first;
+        for (final text in tester.widgetList<Text>(find.descendant(of: headerFinder, matching: find.byType(Text)))) {
+          expect(RefreshColors.contrast(text.style!.color!, background), greaterThanOrEqualTo(4.5), reason: text.data);
+        }
+      });
+    }
+  }
+
+  testWidgets('admin: the + next to Total is a round 48 line icon, 8 from the right edge', (tester) async {
+    await start(tester, admin: true);
+    final add = find.byIcon(Icons.add_rounded);
+    expect(add, findsOneWidget);
+    final button = find.ancestor(of: add, matching: find.byType(RefreshIconButton));
+    expect(tester.getSize(find.ancestor(of: add, matching: find.byType(InkWell)).first), const Size(48, 48));
+    expect(tester.getRect(button).right, 390 - 8);
+    expect(tester.widget<Icon>(add).size ?? tester.widget<RefreshIconButton>(button).iconSize, 26);
+    final background = Theme.of(tester.element(add)).scaffoldBackgroundColor;
+    expect(RefreshColors.contrast(tester.widget<RefreshIconButton>(button).color!, background), greaterThanOrEqualTo(4.5));
+  });
+
+  for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
+    for (final code in communityLanguages) {
+      testWidgets('$name, $code at 320 px: Add Cost, the emoji grid and Add Tip fit; amounts read at 4.5:1', (tester) async {
+        await start(tester, theme: theme, locale: code, size: const Size(320, 568), admin: true);
+        final l = CommunityLocalizations.forLocale(Locale(code));
+        backend.answerAt('GET', '/v1/admin/cost-categories', {
+          'items': [
+            {'id': 1, 'emoji': '🔄', 'name': 'Maintenance'},
+          ],
+        });
+        await tester.tap(find.byTooltip(l.addCost));
+        await tester.pumpAndSettle();
+        expect(find.byType(AddCostSheet), findsOneWidget);
+        await tester.enterText(find.widgetWithText(TextField, l.cost).first, '12');
+        await tester.pump();
+        final amount = tester.widget<TextField>(find.widgetWithText(TextField, l.cost).first);
+        final fill = RefreshColors.field(tester.element(find.byType(AddCostSheet)));
+        expect(RefreshColors.contrast(amount.style!.color!, fill), greaterThanOrEqualTo(4.5));
+        await tester.ensureVisible(find.text(sentenceCase(l.save)));
+        await tester.tap(find.text(sentenceCase(l.save)));
+        await tester.pumpAndSettle();
+        expect(find.text(l.enterDescription), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(find.text(sentenceCase(l.cancel)));
+        await tester.tap(find.text(sentenceCase(l.cancel)));
+        await tester.pumpAndSettle();
+
+        await openTips(tester, code);
+        await tester.tap(find.byTooltip(l.addTip));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(EmojiBox));
+        await tester.pumpAndSettle();
+        expect(find.text('🍺'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('🍺'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.widgetWithText(TextField, l.tipAmount).first, '5');
+        await tester.pump();
+        final tip = tester.widget<TextField>(find.widgetWithText(TextField, l.tipAmount).first);
+        expect(RefreshColors.contrast(tip.style!.color!, fill), greaterThanOrEqualTo(4.5));
+        await tester.ensureVisible(find.text(sentenceCase(l.save)));
+        await tester.tap(find.text(sentenceCase(l.save)));
+        await tester.pumpAndSettle();
+        expect(find.text(l.enterTitle), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+}

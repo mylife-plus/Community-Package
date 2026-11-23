@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/errors/app_error.dart';
 import '../../../core/l10n/community_localizations.dart';
+import '../../../core/theme/refresh_style.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/community_form_actions.dart';
 import '../../../core/widgets/community_popups.dart';
@@ -13,8 +14,9 @@ import '../../../core/widgets/emoji_text.dart';
 /// when signed in.
 typedef AdminLogin = Future<AppError?> Function(String email, String password);
 
-/// The admin login popup: email, password, ✗ and ✓. Not in Figma; built
-/// like the other popups. Closes with true once signed in.
+/// The admin login popup: email, password, Cancel and Log in. Not in
+/// Figma; built like the other popups, in the refreshed look (filled
+/// fields, title 17, 48 high buttons). Closes with true once signed in.
 class AdminLoginPopup extends StatefulWidget {
   const AdminLoginPopup({super.key, required this.onLogin});
 
@@ -62,10 +64,9 @@ class _AdminLoginPopupState extends State<AdminLoginPopup> {
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final theme = Theme.of(context);
     return AutofillGroup(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 28, 16, 24),
+        padding: const EdgeInsets.all(RefreshTokens.sheetPadding),
         child: ListenableBuilder(
           listenable: Listenable.merge([_email, _password]),
           builder: (context, _) => Column(
@@ -75,22 +76,14 @@ class _AdminLoginPopupState extends State<AdminLoginPopup> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const EmojiText('🔐', size: 22),
+                  const EmojiText('🔐', size: 20),
                   const SizedBox(width: 8),
                   Flexible(
-                    child: Text(
-                      l.adminLoginTitle,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
+                    child: Text(l.adminLoginTitle, textAlign: TextAlign.center, style: RefreshTokens.title(context)),
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: RefreshTokens.sheetPadding),
               CommunityTextField(
                 controller: _email,
                 hint: l.adminEmail,
@@ -101,7 +94,7 @@ class _AdminLoginPopupState extends State<AdminLoginPopup> {
                 textInputAction: TextInputAction.next,
                 autofocus: true,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: RefreshTokens.cardGap),
               CommunityTextField(
                 controller: _password,
                 hint: l.adminPassword,
@@ -112,7 +105,7 @@ class _AdminLoginPopupState extends State<AdminLoginPopup> {
                 onSubmitted: (_) => _send(),
                 errorText: _error,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: RefreshTokens.sheetPadding),
               CommunityFormActions(
                 cancelLabel: l.cancel,
                 submitLabel: l.logIn,

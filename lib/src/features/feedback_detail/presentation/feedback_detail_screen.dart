@@ -8,6 +8,7 @@ import '../../../core/navigation/community_navigator.dart';
 import '../../../core/state/loading_state.dart';
 import '../../../core/theme/community_icons.dart';
 import '../../../core/theme/community_tokens.dart';
+import '../../../core/theme/refresh_style.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/blocked_popup.dart';
 import '../../../core/widgets/comment_query_menus.dart';
@@ -17,10 +18,9 @@ import '../../../core/widgets/community_message.dart';
 import '../../../core/widgets/community_offline_banner.dart';
 import '../../../core/widgets/community_popups.dart';
 import '../../../core/widgets/controller_scope.dart';
-import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/feedback_card.dart';
-import '../../../core/widgets/inner_shadow.dart';
 import '../../../core/widgets/feedback_card_skeleton.dart';
+import '../../../core/widgets/refresh_buttons.dart';
 import '../../../data/models/comment_query.dart';
 import '../../../data/models/feedback_comment.dart';
 import '../../admin/presentation/admin_edit_feedback_sheet.dart';
@@ -106,79 +106,57 @@ class FeedbackDetailScreen extends StatelessWidget {
     if (error != null && context.mounted) _showError(context, error);
   }
 
-  /// Settings-6, -7: the header's emoji is 20, like the card's.
-  static const _headerEmojiSize = 20.0;
-
-  /// The GitHub button's box, and the logo in it (not measured: about
-  /// two thirds of the box).
-  static const _githubBoxSize = 34.0;
-  static const _githubLogoSize = 22.0;
+  /// The GitHub logo in its round button.
+  static const _githubLogoSize = 20.0;
 
   PreferredSizeWidget _appBar(BuildContext context, FeedbackDetailController controller) {
     final l = CommunityLocalizations.of(context);
     final item = controller.item;
     if (item == null) return CommunityAppBar(emoji: '✍️', title: l.feedbackTitle);
     final githubUrl = item.githubUrl;
+    final scheme = Theme.of(context).colorScheme;
     final actions = [
-      IconButton(
+      RefreshIconButton(
         tooltip: l.timeline,
         onPressed: () => _openTimeline(context, controller),
-        icon: const EmojiText('↪️', size: 27),
+        tonal: true,
+        icon: const Icon(Icons.history_rounded),
       ),
-      if (githubUrl != null)
-        IconButton(
+      if (githubUrl != null) ...[
+        const SizedBox(width: 8),
+        RefreshIconButton(
           tooltip: l.openGithubIssue,
           onPressed: () => CommunityNavigator.openExternalUrl(context, githubUrl),
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(
-            width: CommunityTokens.headerHeight,
-            height: CommunityTokens.headerHeight,
-          ),
-          // specs.md §3: a 34 px black box, r5, with an inner shadow 2.
-          icon: Builder(
-            builder: (context) {
-              final scheme = Theme.of(context).colorScheme;
-              return DecoratedBox(
-                decoration: BoxDecoration(
-                  color: scheme.surface,
-                  borderRadius: BorderRadius.circular(CommunityTokens.cardRadius),
-                ),
-                child: InnerShadow(
-                  radius: CommunityTokens.cardRadius,
-                  blur: 2,
-                  child: SizedBox.square(
-                    dimension: _githubBoxSize,
-                    child: Center(
-                      child: SvgPicture.asset(
-                        CommunityIcons.github,
-                        package: CommunityIcons.package,
-                        width: _githubLogoSize,
-                        height: _githubLogoSize,
-                        colorFilter: ColorFilter.mode(scheme.onSurface, BlendMode.srcIn),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
+          tonal: true,
+          icon: SvgPicture.asset(
+            CommunityIcons.github,
+            package: CommunityIcons.package,
+            width: _githubLogoSize,
+            height: _githubLogoSize,
+            colorFilter: ColorFilter.mode(scheme.onSurface, BlendMode.srcIn),
           ),
         ),
-      const SizedBox(width: 4),
+      ],
+      const SizedBox(width: 8),
     ];
     final status = item.status;
     if (status != null) {
+      final colors = CommunityColors.of(context);
       return CommunityAppBar(
         emoji: '💪',
-        emojiSize: _headerEmojiSize,
         title: feedbackStatusLabel(l, status),
-        titleWeight: FontWeight.w500,
-        titleColor: CommunityColors.of(context).status(status),
+        // The status colour, at 4.5:1 or more on the screen background.
+        titleColor: RefreshColors.readable(
+          colors.status(status),
+          scheme.onSurface,
+          Theme.of(context).appBarTheme.backgroundColor ?? Theme.of(context).scaffoldBackgroundColor,
+          4.5,
+        ),
         actions: actions,
       );
     }
     return CommunityAppBar(
       emoji: feedbackTypeEmoji(item.type),
-      emojiSize: _headerEmojiSize,
       title: feedbackTypeLabel(l, item.type),
       actions: actions,
     );
@@ -306,7 +284,6 @@ class FeedbackDetailScreen extends StatelessWidget {
   Future<void> _edit(BuildContext context, FeedbackDetailController controller, FeedbackComment comment) async {
     final result = await showCommunitySheet<EditCommentResult>(
       context,
-      barrierColor: CommunityTokens.sheetScrim,
       builder: (_) => EditCommentSheet(
         comment: comment,
         maxLength: FeedbackDetailController.maxCommentLength,
@@ -401,7 +378,7 @@ class _Body extends StatelessWidget {
         padding: _padding,
         physics: const NeverScrollableScrollPhysics(),
         itemCount: 3,
-        separatorBuilder: (_, _) => const SizedBox(height: CommunityTokens.cardGap),
+        separatorBuilder: (_, _) => const SizedBox(height: RefreshTokens.cardGap),
         itemBuilder: (_, _) => const FeedbackCardSkeleton(),
       );
     }
@@ -440,7 +417,6 @@ class _Body extends StatelessWidget {
         onAdd: controller.toggleNewComment,
         addTooltip: l.writeComment,
         addActive: controller.newCommentOpen,
-        addColor: CommunityColors.commentAdd(context),
       ),
       if (controller.newCommentOpen && !controller.searchOpen)
         CommentField(
@@ -448,7 +424,6 @@ class _Body extends StatelessWidget {
           sending: controller.isSending(FeedbackDetailController.newCommentKey),
           onSend: onSendComment,
           maxLength: FeedbackDetailController.maxCommentLength,
-          large: true,
           autofocus: true,
         ),
       ..._comments(context),
@@ -469,15 +444,8 @@ class _Body extends StatelessWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           itemCount: children.length,
-          // Settings-6: the comments start 66 under the card (the toolbar
-          // is 46); threads keep the list's gap.
-          separatorBuilder: (_, index) => SizedBox(
-            height: switch (index) {
-              0 => CommunityTokens.detailCardToToolbar,
-              1 => CommunityTokens.detailToolbarToComments,
-              _ => CommunityTokens.cardGap,
-            },
-          ),
+          // 8 around the 48 px toolbar, 12 between the comment cards.
+          separatorBuilder: (_, index) => SizedBox(height: index <= 1 ? 8 : RefreshTokens.cardGap),
           itemBuilder: (_, index) => children[index],
         ),
       ),
@@ -560,12 +528,11 @@ class _Body extends StatelessWidget {
   }
 }
 
-// Settings-6: the card's top is 27 below the title's centre.
 const _padding = EdgeInsets.fromLTRB(
-  CommunityTokens.screenPadding,
-  5,
-  CommunityTokens.screenPadding,
-  CommunityTokens.cardGap * 3,
+  RefreshTokens.screenPadding,
+  8,
+  RefreshTokens.screenPadding,
+  RefreshTokens.screenPadding * 2,
 );
 
 class _LoadMoreError extends StatelessWidget {
@@ -581,7 +548,7 @@ class _LoadMoreError extends StatelessWidget {
         Text(
           l.loadMoreCommentsFailed,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: CommunityColors.muted(context)),
+          style: RefreshTokens.meta(context, on: Theme.of(context).scaffoldBackgroundColor),
         ),
         TextButton(onPressed: onRetry, child: Text(l.retry)),
       ],

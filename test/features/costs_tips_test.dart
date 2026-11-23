@@ -11,6 +11,8 @@ import 'package:community_package/src/data/repositories/identity_repository.dart
 import 'package:community_package/src/features/costs_tips/presentation/add_cost_tip_sheets.dart';
 import 'package:community_package/src/features/costs_tips/presentation/costs_tips_controller.dart';
 import 'package:community_package/src/features/costs_tips/presentation/costs_tips_screen.dart';
+import 'package:community_package/src/core/widgets/refresh_buttons.dart';
+import 'package:community_package/src/core/theme/refresh_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -139,26 +141,26 @@ void main() {
   }) async {
     backend.answerAt('GET', '/v1/costs', costs ?? costsJson({}));
     backend.answerAt('GET', '/v1/tips', tips ?? tipsJson([]));
-    await tap(tester, find.text(row));
+    await tap(tester, find.text(sentenceCase(row)));
   }
 
   group('Community App rows', () {
     testWidgets('Costs & Tips and give a Tip follow follow the Progress; give a Tip opens the link', (tester) async {
       await start(tester);
-      final labels = ['all Feedback', 'follow the Progress', 'Costs & Tips', 'give a Tip'];
+      final labels = ['All Feedback', 'Follow the Progress', 'Costs & Tips', 'Give a Tip'];
       final ys = [for (final l in labels) tester.getTopLeft(find.text(l)).dy];
       expect(ys, [...ys]..sort());
       expect(find.text('🤑'), findsOneWidget);
       expect(find.text('🧧'), findsOneWidget);
 
-      await tap(tester, find.text('give a Tip'));
+      await tap(tester, find.text('Give a Tip'));
       expect(launched, [_link]);
     });
 
     testWidgets('without a Payment Link there is no give a Tip row', (tester) async {
       await start(tester, link: null);
       expect(find.text('Costs & Tips'), findsOneWidget);
-      expect(find.text('give a Tip'), findsNothing);
+      expect(find.text('Give a Tip'), findsNothing);
     });
   });
 
@@ -208,15 +210,17 @@ void main() {
     expect(find.text('2.89 \$'), findsOneWidget);
     expect(find.text('🍺 Beer Tip'), findsOneWidget);
 
-    // Settings-21: totals end 18 from the right edge, tip amounts 21.5;
+    // Refreshed look: header totals and tip amounts end 32 from the right
+    // edge (16 screen + 16 row padding), like the labels start 32 in;
     // months sit indented under their year.
     final width = tester.getSize(find.byType(CostsTipsScreen)).width;
     final totals = find.text('12.89 \$');
-    expect(tester.getTopRight(totals.at(0)).dx, closeTo(width - 18, 0.5));
-    expect(tester.getTopRight(totals.at(1)).dx, closeTo(width - 18, 0.5));
-    expect(tester.getTopRight(find.text('2.89 \$')).dx, closeTo(width - 21, 0.5));
-    expect(tester.getTopLeft(find.text('${now.year}')).dx, closeTo(16, 0.5));
-    expect(tester.getTopLeft(find.text(monthName)).dx, closeTo(16 + TipGroupHeader.nestedIndent, 0.5));
+    expect(tester.getTopRight(totals.at(0)).dx, closeTo(width - 32, 0.5));
+    expect(tester.getTopRight(totals.at(1)).dx, closeTo(width - 32, 0.5));
+    expect(tester.getTopRight(find.text('2.89 \$')).dx, closeTo(width - 32, 0.5));
+    expect(tester.getTopLeft(find.text('${now.year}')).dx, closeTo(32, 0.5));
+    expect(tester.getTopLeft(find.text(monthName)).dx, closeTo(32 + TipGroupHeader.nestedIndent, 0.5));
+    expect(tester.getTopLeft(find.text('🍺 Beer Tip')).dx, closeTo(32, 0.5));
 
     // A month collapses its tips; the year collapses its months.
     await tap(tester, find.text(otherName));
@@ -373,8 +377,11 @@ void main() {
           tester.getTopLeft(f).dy,
       ];
       expect(ys, [...ys]..sort());
-      final amount = tester.widget<Text>(find.text('7 \$'));
-      expect(amount.style?.color, const Color(0xFFFF0000));
+      // The cost red, raised to 4.5:1 on the card.
+      final amount = find.text('7 \$');
+      final color = tester.widget<Text>(amount).style!.color!;
+      expect(color.r, greaterThan(color.g * 2));
+      expect(RefreshColors.contrast(color, RefreshColors.card(tester.element(amount))), greaterThanOrEqualTo(4.5));
     });
 
     testWidgets('add Cost: today and Maintenance by default, checks the fields, saves, shows the cost', (tester) async {
@@ -383,7 +390,7 @@ void main() {
       backend.answerAt('GET', '/v1/admin/cost-categories', _categories);
       await tap(tester, find.byTooltip('add Cost'));
 
-      expect(find.text('add Cost'), findsWidgets);
+      expect(find.text('Add Cost'), findsWidgets);
       final now = DateTime.now();
       expect(find.text('${now.month}/${now.day}/${now.year}'), findsOneWidget);
       expect(find.text('Maintenance'), findsOneWidget);
@@ -397,7 +404,7 @@ void main() {
       final categoriesRequest = backend.requests.lastWhere((r) => r.url.path == '/v1/admin/cost-categories');
       expect(categoriesRequest.headers['Authorization'], 'Bearer tok');
 
-      await tap(tester, find.byTooltip('save'));
+      await tap(tester, find.text('Save'));
       expect(find.text('Enter a description.'), findsOneWidget);
       expect(find.text('Enter an amount like 50 or 49.99.'), findsOneWidget);
       expect(backend.requests.where((r) => r.url.path == '/v1/admin/costs'), isEmpty);
@@ -410,7 +417,7 @@ void main() {
         'totalCents': 14950,
         'manual': [manualCost(9, _today(), 'Apple developer fee', 9950)],
       });
-      await tap(tester, find.byTooltip('save'));
+      await tap(tester, find.text('Save'));
 
       final post = backend.requests.lastWhere((r) => r.url.path == '/v1/admin/costs');
       expect(jsonDecode(post.body), {
@@ -426,23 +433,29 @@ void main() {
       expect(find.text('149.50 \$'), findsOneWidget);
     });
 
-    // Settings-20: 80% scrim, grey #525252 field borders, ✗ and ✓ 74 apart.
-    testWidgets('add Cost has the sheet look', (tester) async {
+    // Settings-20's 80% scrim; the refreshed sheet: filled fields, the date
+    // box filled with radius 12, Cancel and Save 48 high, 12 apart.
+    testWidgets('add Cost has the refreshed sheet look', (tester) async {
       await start(tester, admin: true);
       await open(tester, costs: costsJson({2: 5000}));
       backend.answerAt('GET', '/v1/admin/cost-categories', _categories);
       await tap(tester, find.byTooltip('add Cost'));
 
       expect(tester.widgetList<ModalBarrier>(find.byType(ModalBarrier)).last.color, const Color(0xCC000000));
+      final sheetFinder = find.byType(AddCostSheet);
+      final context = tester.element(sheetFinder);
       final description = tester.widget<TextField>(find.widgetWithText(TextField, 'Description'));
-      final side = (description.decoration!.enabledBorder! as OutlineInputBorder).borderSide;
-      final scheme = Theme.of(tester.element(find.byType(AddCostSheet))).colorScheme;
-      expect(side.color, Color.alphaBlend(scheme.onSurface.withValues(alpha: 0x52 / 0xFF), scheme.surface));
-      expect(
-        description.decoration!.hintStyle!.color,
-        Color.alphaBlend(scheme.onSurface.withValues(alpha: 0x9F / 0xFF), scheme.surface),
-      );
-      expect(tester.getRect(find.byTooltip('save')).left - tester.getRect(find.byTooltip('cancel')).right, 74);
+      expect(description.decoration!.filled, isTrue);
+      expect(description.decoration!.fillColor, RefreshColors.field(context));
+      expect((description.decoration!.enabledBorder! as OutlineInputBorder).borderSide, BorderSide.none);
+      final date = find.descendant(of: find.byType(DateBox), matching: find.byType(Material)).first;
+      expect(tester.widget<Material>(date).color, RefreshColors.field(context));
+      expect(tester.getSize(date).height, greaterThanOrEqualTo(48));
+      final cancel = tester.getRect(find.ancestor(of: find.text('Cancel'), matching: find.byType(RefreshButton)));
+      final save = tester.getRect(find.ancestor(of: find.text('Save'), matching: find.byType(RefreshButton)));
+      expect(cancel.height, 48);
+      expect(save.left - cancel.right, 12);
+      expect(find.text('Add Cost'), findsOneWidget);
     });
 
     testWidgets('add Cost: a long category name widens the box instead of being cut', (tester) async {
@@ -467,7 +480,7 @@ void main() {
       await tap(tester, find.text('new Category'));
       expect(find.byType(NewCategoryDialog), findsOneWidget);
       await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Servers');
-      await tap(tester, find.descendant(of: find.byType(NewCategoryDialog), matching: find.byTooltip('save')));
+      await tap(tester, find.descendant(of: find.byType(NewCategoryDialog), matching: find.text('Save')));
       expect(find.text('Choose an emoji.'), findsOneWidget);
 
       await tap(tester, find.descendant(of: find.byType(NewCategoryDialog), matching: find.byType(EmojiBox)));
@@ -475,7 +488,7 @@ void main() {
       expect(find.text('🍕'), findsOneWidget);
       await tap(tester, find.text('🖥️'));
       backend.answerAt('POST', '/v1/admin/cost-categories', {'id': 2, 'emoji': '🖥️', 'name': 'Servers'}, status: 201);
-      await tap(tester, find.descendant(of: find.byType(NewCategoryDialog), matching: find.byTooltip('save')));
+      await tap(tester, find.descendant(of: find.byType(NewCategoryDialog), matching: find.text('Save')));
 
       final post = backend.requests.lastWhere((r) => r.url.path == '/v1/admin/cost-categories' && r.method == 'POST');
       expect(jsonDecode(post.body), {'emoji': '🖥️', 'name': 'Servers'});
@@ -492,7 +505,7 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Description'), 'Fee');
       await tester.enterText(find.widgetWithText(TextField, 'Cost'), '5');
       backend.offlineAt('POST', '/v1/admin/costs');
-      await tap(tester, find.byTooltip('save'));
+      await tap(tester, find.text('Save'));
       expect(find.byType(AddCostSheet), findsOneWidget);
       expect(find.textContaining('connection'), findsWidgets);
     });
@@ -509,7 +522,7 @@ void main() {
       );
       await tap(tester, find.text('🔄 Server'));
       expect(find.text('Delete this cost?'), findsOneWidget);
-      await tap(tester, find.text('keep'));
+      await tap(tester, find.text('Keep'));
       expect(backend.requests.where((r) => r.method == 'DELETE'), isEmpty);
 
       await tap(tester, find.text('🔄 Server'));
@@ -519,7 +532,7 @@ void main() {
         'items': <Object>[],
         'manual': [manualCost(4, '2026-10-01', 'Domain', 100)],
       });
-      await tap(tester, find.text('delete'));
+      await tap(tester, find.text('Delete'));
       expect(backend.requests.last.method == 'DELETE' || backend.requests.any((r) => r.method == 'DELETE'), isTrue);
       expect(find.text('🔄 Server'), findsNothing);
       expect(find.text('1 \$'), findsWidgets);
@@ -535,7 +548,7 @@ void main() {
       final titleLeft = tester.getTopLeft(find.widgetWithText(TextField, 'Title')).dx;
       expect(tester.getTopLeft(find.widgetWithText(TextField, 'Tip').first).dx, closeTo(titleLeft, 0.5));
 
-      await tap(tester, find.byTooltip('save'));
+      await tap(tester, find.text('Save'));
       expect(find.text('Choose an emoji.'), findsOneWidget);
       expect(find.text('Enter an amount like 50 or 49.99.'), findsOneWidget);
 
@@ -547,7 +560,7 @@ void main() {
       expect(find.text('Choose an emoji.'), findsNothing);
       backend.answerAt('POST', '/v1/admin/tips', manualTip(3, _today(), '🍺', 'Beer from Max', 2000), status: 201);
       backend.answerAt('GET', '/v1/tips', tipsJson([manualTip(3, _today(), '🍺', 'Beer from Max', 2000)]));
-      await tap(tester, find.byTooltip('save'));
+      await tap(tester, find.text('Save'));
 
       final post = backend.requests.lastWhere((r) => r.url.path == '/v1/admin/tips');
       expect(jsonDecode(post.body), {'date': _today(), 'emoji': '🍺', 'title': 'Beer from Max', 'amountCents': 2000});
@@ -575,7 +588,7 @@ void main() {
       expect(find.text('Delete this tip?'), findsOneWidget);
       backend.answerAt('DELETE', '/v1/admin/tips/3', {'id': 3});
       backend.answerAt('GET', '/v1/tips', tipsJson([tip('☕️ Coffee Tip', 289, DateTime(2026, 11, 1, 12))]));
-      await tap(tester, find.text('delete'));
+      await tap(tester, find.text('Delete'));
       expect(backend.requests.any((r) => r.method == 'DELETE' && r.url.path == '/v1/admin/tips/3'), isTrue);
       expect(find.text('🍺 Beer'), findsNothing);
       expect(find.text('2.89 \$'), findsWidgets);
@@ -633,7 +646,7 @@ void main() {
           addTearDown(tester.view.reset);
           final l = CommunityLocalizations.forLocale(Locale(code));
           await start(tester, locale: Locale(code), dark: dark, admin: true);
-          expect(find.text(l.giveTip), findsOneWidget);
+          expect(find.text(sentenceCase(l.giveTip)), findsOneWidget);
 
           await open(
             tester,
@@ -654,12 +667,12 @@ void main() {
           backend.answerAt('GET', '/v1/admin/cost-categories', _categories);
           await tap(tester, find.byTooltip(l.addCost));
           expect(find.byType(AddCostSheet), findsOneWidget);
-          await tap(tester, find.byTooltip(l.save));
+          await tap(tester, find.text(sentenceCase(l.save)));
           expect(find.text(l.enterDescription), findsOneWidget);
           expect(tester.takeException(), isNull);
           // The sheet scrolls on a small phone.
-          await tester.ensureVisible(find.byTooltip(l.cancel));
-          await tap(tester, find.byTooltip(l.cancel));
+          await tester.ensureVisible(find.text(sentenceCase(l.cancel)));
+          await tap(tester, find.text(sentenceCase(l.cancel)));
           expect(find.byType(AddCostSheet), findsNothing);
 
           await tap(tester, find.text(l.tipsTab));
@@ -668,15 +681,15 @@ void main() {
           expect(tester.takeException(), isNull);
 
           await tap(tester, find.byTooltip(l.addTip));
-          await tap(tester, find.byTooltip(l.save));
+          await tap(tester, find.text(sentenceCase(l.save)));
           expect(find.text(l.chooseEmoji), findsOneWidget);
           await tap(tester, find.byType(EmojiBox));
           expect(find.text('🧧'), findsWidgets);
           expect(tester.takeException(), isNull);
           await tester.tapAt(const Offset(5, 5));
           await tester.pumpAndSettle();
-          await tester.ensureVisible(find.byTooltip(l.cancel));
-          await tap(tester, find.byTooltip(l.cancel));
+          await tester.ensureVisible(find.text(sentenceCase(l.cancel)));
+          await tap(tester, find.text(sentenceCase(l.cancel)));
           expect(find.byType(AddTipSheet), findsNothing);
 
           await tap(tester, find.byTooltip(l.back).last);

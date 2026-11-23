@@ -11,6 +11,8 @@ import 'package:community_package/src/features/feedback_detail/presentation/edit
 import 'package:community_package/src/features/feedback_detail/presentation/feedback_detail_controller.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/feedback_detail_screen.dart';
 import 'package:community_package/src/features/privacy/presentation/post_gate.dart';
+import 'package:community_package/src/core/theme/refresh_style.dart';
+import 'package:community_package/src/core/widgets/refresh_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,8 +44,8 @@ void main() {
 
   final pencil = find.byTooltip('Edit feedback');
   final sheet = find.byType(EditFeedbackSheet);
-  final deleteButton = find.descendant(of: sheet, matching: find.byTooltip('delete'));
-  final saveButton = find.descendant(of: sheet, matching: find.byTooltip('save'));
+  final deleteButton = find.descendant(of: sheet, matching: find.text('Delete'));
+  final saveButton = find.descendant(of: sheet, matching: find.text('Save'));
   final sheetField = find.descendant(of: sheet, matching: find.byType(TextField));
 
   Future<void> tapAndSettle(WidgetTester tester, Finder finder) async {
@@ -110,7 +112,7 @@ void main() {
       await open(tester);
       await tapAndSettle(tester, pencil);
       expect(sheet, findsOneWidget);
-      expect(find.descendant(of: sheet, matching: find.text('edit Feedback')), findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.text('Edit Feedback')), findsOneWidget);
       expect(find.descendant(of: sheet, matching: find.text('#3')), findsOneWidget);
       expect(tester.widget<TextField>(sheetField).controller!.text, 'Feedback 3');
 
@@ -159,7 +161,7 @@ void main() {
       await tapAndSettle(tester, deleteButton);
       expect(find.text(l.deleteFeedbackTitle), findsOneWidget);
       backend.answerAt('DELETE', _item, {'number': 3});
-      await tapAndSettle(tester, find.text('delete').last);
+      await tapAndSettle(tester, find.text('Delete').last);
 
       expect(backend.requests.last.method, 'DELETE');
       expect(backend.requests.last.url.path, _item);
@@ -181,7 +183,7 @@ void main() {
       backend.failAt('DELETE', _item, status: 403, code: 'forbidden', details: {'field': 'status'});
       backend.answerAt('GET', _item, feedbackJson(3, isMine: true, status: 'planned'));
       backend.answerAt('GET', _comments, commentPageJson([]));
-      await tapAndSettle(tester, find.text('delete').last);
+      await tapAndSettle(tester, find.text('Delete').last);
 
       expect(find.byType(FeedbackDetailScreen), findsOneWidget);
       expect(find.text(l.feedbackKept), findsOneWidget);
@@ -260,9 +262,10 @@ void main() {
         ),
       );
       final number = tester.getRect(find.descendant(of: sheet, matching: find.text('#3')));
-      // The emoji keeps its width, 4 before its text, and stays clear of "Type".
-      expect(label.left - tester.getRect(emoji.at(0)).right, 4);
-      expect(number.left - tester.getRect(emoji.at(1)).right, 4);
+      // The emoji keeps its width, 6 before the type and 8 before the
+      // number, and stays clear of "Type".
+      expect(label.left - tester.getRect(emoji.at(0)).right, 6);
+      expect(number.left - tester.getRect(emoji.at(1)).right, 8);
       expect(
         tester.getRect(emoji.at(0)).top,
         greaterThanOrEqualTo(tester.getRect(find.descendant(of: sheet, matching: find.text('Type'))).bottom),
@@ -272,37 +275,41 @@ void main() {
     });
   }
 
-  testWidgets('the sheet has Figma\'s sizes (Settings-11)', (tester) async {
+  testWidgets('the sheet has Settings-11\'s layout on the refreshed grid', (tester) async {
     await open(tester, size: const Size(390, 844));
     await tapAndSettle(tester, pencil);
 
-    final typeBox = tester.getRect(find.descendant(of: sheet, matching: find.byType(Material)).first);
-    // 47 in Figma, plus the 3 between "Type" and the value.
-    expect(typeBox.size, const Size(185, 49.5));
+    // The type box: filled, radius 12, Figma's width, at least 56 high, centred.
+    final typeMaterial = find.descendant(of: sheet, matching: find.byType(Material)).first;
+    final typeBox = tester.getRect(typeMaterial);
+    expect(typeBox.width, 185);
+    expect(typeBox.height, greaterThanOrEqualTo(56));
     expect(typeBox.center.dx, 195);
+    final shape = tester.widget<Material>(typeMaterial).shape! as RoundedRectangleBorder;
+    expect(shape.borderRadius, BorderRadius.circular(12));
+    expect(tester.widget<Material>(typeMaterial).color, RefreshColors.field(tester.element(typeMaterial)));
     final label = tester.getRect(find.descendant(of: sheet, matching: find.text('Type')));
-    final value = tester.getRect(find.descendant(of: sheet, matching: find.text('Idea')));
-    expect(label.left - typeBox.left, 7);
-    expect(label.top - typeBox.top, 2.5);
-    final emoji = tester.getRect(find.descendant(of: sheet, matching: find.text('💡')).first);
-    expect(emoji.left - typeBox.left, 10);
-    expect(value.left - emoji.right, 4);
-    expect(typeBox.bottom - value.bottom, 3);
+    expect(label.left - typeBox.left, 12);
 
-    final card = tester.getRect(
-      find
-          .ancestor(of: find.descendant(of: sheet, matching: find.text('#3')), matching: find.byType(DecoratedBox))
-          .first,
-    );
-    expect(card.left, 6);
-    expect(card.right, 384);
-    expect(card.top - typeBox.bottom, 22.5);
+    // The card: 24 from the sheet's sides, 16 under the type box, radius 16.
+    final cardFinder = find
+        .ancestor(of: find.descendant(of: sheet, matching: find.text('#3')), matching: find.byType(DecoratedBox))
+        .first;
+    final card = tester.getRect(cardFinder);
+    expect(card.left, 24);
+    expect(card.right, 390 - 24);
+    expect(card.top - typeBox.bottom, 16);
+    final decoration = tester.widget<DecoratedBox>(cardFinder).decoration as BoxDecoration;
+    expect(decoration.borderRadius, BorderRadius.circular(16));
     final cardEmoji = tester.getRect(find.descendant(of: sheet, matching: find.text('💡')).last);
-    expect(cardEmoji.left - card.left, 14);
-    expect(tester.getTopLeft(find.descendant(of: sheet, matching: find.text('#3'))).dx - cardEmoji.right, 4);
-    expect(tester.getTopLeft(sheetField).dx - card.left, 12);
+    expect(cardEmoji.left - card.left, 16);
+    expect(tester.getTopLeft(sheetField).dx - card.left, 16);
 
-    final cancel = tester.getRect(find.descendant(of: sheet, matching: find.byTooltip('cancel')));
-    expect(cancel.top - card.bottom, 25.5);
+    // Cancel and Save 48 high, 24 under the card.
+    final cancel = tester.getRect(
+      find.ancestor(of: find.descendant(of: sheet, matching: find.text('Cancel')), matching: find.byType(RefreshButton)),
+    );
+    expect(cancel.height, 48);
+    expect(cancel.top - card.bottom, 24);
   });
 }

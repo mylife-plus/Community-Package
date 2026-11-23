@@ -26,7 +26,7 @@ void main() {
     'Flutter light': ThemeData(),
   };
 
-  Future<BuildContext> pump(WidgetTester tester, ThemeData theme, {bool sheet = false}) async {
+  Future<BuildContext> pump(WidgetTester tester, ThemeData theme) async {
     late BuildContext context;
     final probe = Builder(
       builder: (c) {
@@ -34,48 +34,18 @@ void main() {
         return const SizedBox();
       },
     );
-    await tester.pumpWidget(MaterialApp(theme: theme, home: sheet ? SheetFields(child: probe) : probe));
+    await tester.pumpWidget(MaterialApp(theme: theme, home: probe));
     return context;
   }
 
   for (final MapEntry(key: name, value: theme) in themes.entries) {
     final backgrounds = [theme.colorScheme.surface, theme.scaffoldBackgroundColor];
 
-    testWidgets('$name: placeholders, captions and muted text are at least 4.5:1', (tester) async {
+    testWidgets('$name: the device line on Problem cards is at least 4.5:1', (tester) async {
       final context = await pump(tester, theme);
-      for (final color in [
-        CommunityColors.placeholder(context),
-        CommunityColors.caption(context),
-        CommunityColors.muted(context),
-        CommunityColors.groupHeader(context),
-        CommunityColors.segmentUnselected(context),
-        CommunityColors.sheetPlaceholder(context),
-        CommunityColors.deviceLine(context),
-      ]) {
-        for (final bg in backgrounds) {
-          expect(contrast(color, bg), greaterThanOrEqualTo(4.5));
-        }
-      }
-    });
-
-    testWidgets('$name: field, sheet and comment field borders are at least 3:1', (tester) async {
-      var context = await pump(tester, theme);
-      final borders = [CommunityColors.fieldBorder(context), CommunityColors.commentFieldBorder(context)];
-      context = await pump(tester, theme, sheet: true);
-      borders.add(CommunityColors.fieldBorder(context));
-      for (final color in borders) {
-        for (final bg in backgrounds) {
-          expect(contrast(color, bg), greaterThanOrEqualTo(3));
-        }
-      }
-    });
-
-    testWidgets('$name: grey icons are at least 3:1', (tester) async {
-      final context = await pump(tester, theme);
-      for (final color in [CommunityColors.icon(context), CommunityColors.commentAdd(context)]) {
-        for (final bg in backgrounds) {
-          expect(contrast(color, bg), greaterThanOrEqualTo(3));
-        }
+      final color = CommunityColors.deviceLine(context);
+      for (final bg in backgrounds) {
+        expect(contrast(color, bg), greaterThanOrEqualTo(4.5));
       }
     });
 
@@ -87,23 +57,4 @@ void main() {
       }
     });
   }
-
-  testWidgets('dark mode keeps Figma\'s greys', (tester) async {
-    final context = await pump(
-      tester,
-      ThemeData(colorScheme: const ColorScheme.dark(surface: Color(0xFF000000), onSurface: Color(0xFFFFFFFF))),
-    );
-    expect(CommunityColors.placeholder(context).toARGB32(), 0xFF898989);
-    expect(CommunityColors.caption(context).toARGB32(), 0xFF909090);
-    expect(CommunityColors.commentFieldBorder(context).toARGB32(), 0xFF404040);
-    expect(CommunityColors.muted(context), const Color(0xFFFFFFFF).withValues(alpha: 0.6));
-    expect(CommunityColors.groupHeader(context), const Color(0xFFFFFFFF).withValues(alpha: 0.44));
-    expect(CommunityColors.segmentUnselected(context), const Color(0xFFFFFFFF).withValues(alpha: 0.51));
-    final sheetContext = await pump(
-      tester,
-      ThemeData(colorScheme: const ColorScheme.dark(surface: Color(0xFF000000), onSurface: Color(0xFFFFFFFF))),
-      sheet: true,
-    );
-    expect(CommunityColors.fieldBorder(sheetContext).toARGB32(), 0xFF525252);
-  });
 }

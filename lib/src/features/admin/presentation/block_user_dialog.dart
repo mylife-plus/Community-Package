@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/l10n/community_localizations.dart';
-import '../../../core/theme/community_icons.dart';
 import '../../../core/theme/community_tokens.dart';
+import '../../../core/theme/refresh_style.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../core/widgets/community_button.dart';
 import '../../../core/widgets/community_menu.dart';
 import '../../../core/widgets/community_popups.dart';
 import '../../../core/widgets/community_text_field.dart';
+import '../../../core/widgets/refresh_buttons.dart';
 import '../../../core/widgets/violation_popup_parts.dart';
 import '../../../data/models/block_info.dart';
 
@@ -25,17 +24,13 @@ class BlockChoice {
 }
 
 /// Opens [BlockUserDialog]. Null when the admin cancels.
-Future<BlockChoice?> showBlockUserDialog(BuildContext context) => showCommunityDialog<BlockChoice>(
-  context,
-  horizontalInset: ViolationPopupMetrics.screenInset,
-  // Settings-10: the popup has the screen's colour, not the cards'.
-  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-  builder: (_) => const BlockUserDialog(),
-);
+Future<BlockChoice?> showBlockUserDialog(BuildContext context) =>
+    showCommunityDialog<BlockChoice>(context, builder: (_) => const BlockUserDialog());
 
-/// The Violation popup (Settings-10): the broken rule, how many days the
-/// author is blocked for, and a red "delete" that blocks the author and
-/// deletes the content.
+/// The Violation popup (Settings-10, refreshed look): the broken rule, how
+/// many days the author is blocked for, then Cancel (left) and a red
+/// Delete (right) that blocks the author and deletes the content. Filled
+/// fields, radius 12, 48 high buttons.
 class BlockUserDialog extends StatefulWidget {
   const BlockUserDialog({super.key});
 
@@ -93,7 +88,7 @@ class _BlockUserDialogState extends State<BlockUserDialog> {
     final l = CommunityLocalizations.of(context);
     final reason = _reason;
     return SingleChildScrollView(
-      padding: ViolationPopupMetrics.padding,
+      padding: const EdgeInsets.all(RefreshTokens.sheetPadding),
       child: ListenableBuilder(
         listenable: _days,
         builder:
@@ -102,7 +97,7 @@ class _BlockUserDialogState extends State<BlockUserDialog> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ViolationTitle(title: l.violationTitle),
-                const SizedBox(height: ViolationPopupMetrics.titleGap),
+                const SizedBox(height: RefreshTokens.sheetPadding),
                 Builder(
                   builder:
                       (anchor) => _ReasonField(
@@ -111,17 +106,16 @@ class _BlockUserDialogState extends State<BlockUserDialog> {
                         onTap: () => _pickReason(anchor),
                       ),
                 ),
-                const SizedBox(height: ViolationPopupMetrics.fieldGap),
+                const SizedBox(height: RefreshTokens.cardGap),
                 _DaysField(controller: _days, errorText: _showErrors && _validDays == null ? l.invalidBlockDays : null),
-                const SizedBox(height: ViolationPopupMetrics.buttonsGap),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: ViolationPopupMetrics.buttonSpacing,
-                  runSpacing: 12,
-                  children: [
-                    CommunityButton(label: l.delete, destructive: true, onPressed: _confirm),
-                    CommunityButton(label: l.cancel, onPressed: () => closePopup(context)),
-                  ],
+                const SizedBox(height: RefreshTokens.sheetPadding),
+                RefreshButtonPair(
+                  start: RefreshButton(
+                    label: l.cancel,
+                    kind: RefreshButtonKind.secondary,
+                    onPressed: () => closePopup(context),
+                  ),
+                  end: RefreshButton(label: l.delete, kind: RefreshButtonKind.destructive, onPressed: _confirm),
                 ),
               ],
             ),
@@ -130,66 +124,45 @@ class _BlockUserDialogState extends State<BlockUserDialog> {
   }
 }
 
-/// Settings-10: the field words are 16 Medium #909090.
-TextStyle? _fieldHintStyle(BuildContext context) => CommunityTextField.hintStyle(context)?.copyWith(
-  fontSize: ViolationPopupMetrics.fieldFontSize,
-  fontWeight: FontWeight.w500,
-  color: CommunityColors.caption(context),
-);
+/// The hint words ("Select Violation", "Block User for"): body size in
+/// the secondary text colour on the field.
+TextStyle? _fieldHintStyle(BuildContext context) =>
+    RefreshTokens.body(context, color: RefreshColors.meta(context, on: RefreshColors.field(context)));
 
-/// The text-field look at the popup's sizes, with [icon] at [iconLeft] and
-/// the text at [ViolationPopupMetrics.fieldTextLeft].
+/// Between a field's icon and its text.
+const _iconGap = 12.0;
+
+/// The refreshed field with [icon] before the text.
 InputDecoration _fieldDecoration(
   BuildContext context, {
   required Widget icon,
-  required double iconLeft,
-  required double iconWidth,
   required String hint,
   String? errorText,
   TextStyle? hintStyle,
   Widget? prefixText,
   Widget? suffix,
 }) {
-  // Material 3 adds 4 between a prefix icon and the input
-  // (InputDecorator's prefixToInputGap, flutter/lib/src/material/input_decorator.dart),
-  // so the text starts at Figma's offset only without it.
-  final inputGap = Theme.of(context).useMaterial3 ? 4.0 : 0.0;
-  OutlineInputBorder border(Color color) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(ViolationPopupMetrics.fieldRadius),
-    borderSide: BorderSide(color: color),
-  );
-  final idle = border(CommunityColors.commentFieldBorder(context));
-  final error = border(Theme.of(context).colorScheme.error);
+  const padding = RefreshTokens.fieldPadding;
   return CommunityTextField.decoration(context, hint: hint, errorText: errorText).copyWith(
-    enabledBorder: idle,
-    disabledBorder: idle,
-    focusedBorder: border(Theme.of(context).colorScheme.primary),
-    errorBorder: error,
-    focusedErrorBorder: error,
     hintStyle: hintStyle ?? _fieldHintStyle(context),
     prefixIcon: Padding(
-      padding: EdgeInsets.only(left: iconLeft),
+      padding: EdgeInsets.only(left: padding.left, right: prefixText == null ? _iconGap : 0),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           icon,
-          SizedBox(
-            width: ViolationPopupMetrics.fieldTextLeft - iconLeft - iconWidth - (prefixText == null ? inputGap : 0),
-          ),
-          if (prefixText != null) prefixText,
+          if (prefixText != null) ...[const SizedBox(width: _iconGap), prefixText],
         ],
       ),
     ),
     prefixIconConstraints: const BoxConstraints(),
     suffixIcon: suffix,
     suffixIconConstraints: const BoxConstraints(),
-    // The 20 px line in the middle of the 45 px box.
-    contentPadding: EdgeInsets.fromLTRB(0, 12.5, suffix == null ? ViolationPopupMetrics.fieldRight : 0, 12.5),
-    constraints: const BoxConstraints(minHeight: ViolationPopupMetrics.fieldHeight),
+    contentPadding: EdgeInsets.fromLTRB(0, padding.top, suffix == null ? padding.right : 0, padding.bottom),
   );
 }
 
-/// "select Violation": opens the list of rules.
+/// "Select Violation": opens the list of rules.
 class _ReasonField extends StatelessWidget {
   const _ReasonField({required this.value, required this.errorText, required this.onTap});
 
@@ -214,23 +187,29 @@ class _ReasonField extends StatelessWidget {
             decoration: _fieldDecoration(
               context,
               icon: const ViolationIcon(),
-              iconLeft: ViolationPopupMetrics.octagonLeft,
-              iconWidth: ViolationPopupMetrics.iconSize.width,
-              hint: l.selectViolation,
+              hint: sentenceCase(l.selectViolation),
               errorText: errorText,
+              suffix: Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Icon(
+                  Icons.expand_more_rounded,
+                  size: RefreshTokens.iconSize,
+                  color: RefreshColors.meta(context, on: RefreshColors.field(context)),
+                ),
+              ),
             ),
             isEmpty: value == null,
             child: Text(
               value ?? '',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: CommunityTextField.textStyle(context)?.copyWith(fontSize: ViolationPopupMetrics.fieldFontSize),
+              style: CommunityTextField.textStyle(context),
             ),
           ),
           Positioned.fill(
             child: Material(
               type: MaterialType.transparency,
-              child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(ViolationPopupMetrics.fieldRadius)),
+              child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(RefreshTokens.controlRadius)),
             ),
           ),
         ],
@@ -239,7 +218,7 @@ class _ReasonField extends StatelessWidget {
   }
 }
 
-/// "block User for  N d" in one field, on one line: the words stay, the
+/// "Block User for  N d" in one field, on one line: the words stay, the
 /// number is typed at the end in the theme's primary colour.
 class _DaysField extends StatelessWidget {
   const _DaysField({required this.controller, required this.errorText});
@@ -250,13 +229,15 @@ class _DaysField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final numberStyle = CommunityTextField.textStyle(
+    final scheme = Theme.of(context).colorScheme;
+    final fill = RefreshColors.field(context);
+    final numberStyle = RefreshTokens.body(
       context,
-    )?.copyWith(
-      fontSize: ViolationPopupMetrics.fieldFontSize,
-      fontWeight: FontWeight.w500,
-      color: Theme.of(context).colorScheme.primary,
+      weight: FontWeight.w600,
+      color: RefreshColors.readable(scheme.primary, scheme.onSurface, fill, 4.5),
     );
+    // The person icon in the block colour, at 3:1 on the field.
+    final person = RefreshColors.readable(CommunityColors.of(context).blockUser, scheme.onSurface, fill, 3);
     // The words take what the number and the unit leave, and wrap to a
     // second line in long languages instead of overflowing.
     return LayoutBuilder(
@@ -269,35 +250,27 @@ class _DaysField extends StatelessWidget {
             style: numberStyle,
             decoration: _fieldDecoration(
               context,
-              icon: SvgPicture.asset(
-                CommunityIcons.person,
-                package: CommunityIcons.package,
-                width: ViolationPopupMetrics.personSize.width,
-                height: ViolationPopupMetrics.personSize.height,
-                colorFilter: ColorFilter.mode(CommunityColors.of(context).blockUser, BlendMode.srcIn),
-              ),
-              iconLeft: ViolationPopupMetrics.personLeft,
-              iconWidth: ViolationPopupMetrics.personSize.width,
+              icon: Icon(Icons.person_outline_rounded, size: RefreshTokens.iconSize, color: person),
               hint: '0',
               hintStyle: numberStyle,
               errorText: errorText,
               prefixText: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: (constraints.maxWidth - ViolationPopupMetrics.fieldTextLeft - _numberRoom).clamp(
-                    0,
-                    double.infinity,
-                  ),
+                  maxWidth: (constraints.maxWidth - _textLeft - _numberRoom).clamp(0, double.infinity),
                 ),
-                child: Text(l.blockUserFor, maxLines: 2, style: _fieldHintStyle(context)),
+                child: Text(sentenceCase(l.blockUserFor), maxLines: 2, style: _fieldHintStyle(context)),
               ),
               suffix: Padding(
-                padding: const EdgeInsets.only(left: 5, right: ViolationPopupMetrics.fieldRight),
+                padding: const EdgeInsets.only(left: 4, right: 16),
                 child: Text(l.daysUnit, style: numberStyle),
               ),
             ),
           ),
     );
   }
+
+  /// The field's padding, the icon and the gap before the words.
+  static const _textLeft = 16 + RefreshTokens.iconSize + _iconGap;
 
   /// Room kept for three digits, the unit and the right padding.
   static const _numberRoom = 80.0;

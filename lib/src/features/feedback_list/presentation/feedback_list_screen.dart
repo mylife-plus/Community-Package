@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/di/community_dependencies.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/l10n/community_localizations.dart';
 import '../../../core/navigation/community_navigator.dart';
 import '../../../core/state/loading_state.dart';
-import '../../../core/theme/community_icons.dart';
-import '../../../core/theme/community_tokens.dart';
+import '../../../core/theme/refresh_style.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/community_app_bar.dart';
 import '../../../core/widgets/community_message.dart';
@@ -18,6 +16,7 @@ import '../../../core/widgets/feedback_card.dart';
 import '../../../core/widgets/feedback_card_skeleton.dart';
 import '../../../core/widgets/community_list_toolbar.dart';
 import '../../../core/widgets/feedback_query_menus.dart';
+import '../../../core/widgets/refresh_buttons.dart';
 import '../../../core/widgets/unread_dot.dart';
 import '../../../data/models/feedback_item.dart';
 import '../../../data/models/feedback_query.dart';
@@ -69,39 +68,42 @@ class FeedbackListScreen extends StatelessWidget {
               actionLabel: l.retry,
               onAction: () => _retry(context, controller),
             ),
-            const SizedBox(height: CommunityTokens.listToolbarTop),
-            CommunityListToolbar(
-              sortActive: controller.query.sort != FeedbackSort.newest,
-              filterActive: controller.query.hasFilter,
-              onSort: (anchor) => showFeedbackSortMenu(
-                anchor,
-                selected: controller.query.sort,
-                onSelected: controller.setSort,
+            const SizedBox(height: _toolbarTop),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: RefreshTokens.screenPadding),
+              child: CommunityListToolbar(
+                sortActive: controller.query.sort != FeedbackSort.newest,
+                filterActive: controller.query.hasFilter,
+                onSort: (anchor) => showFeedbackSortMenu(
+                  anchor,
+                  selected: controller.query.sort,
+                  onSelected: controller.setSort,
+                ),
+                onFilter: (anchor) => showFeedbackFilterMenu(
+                  anchor,
+                  types: controller.query.types,
+                  statuses: controller.query.statuses,
+                  onToggleType: controller.toggleType,
+                  onToggleStatus: controller.toggleStatus,
+                  onReset: controller.resetFilter,
+                ),
+                searchOpen: controller.searchOpen,
+                searchController: controller.searchController,
+                searchHint: l.searchHint,
+                maxSearchLength: FeedbackListController.maxSearchLength,
+                onOpenSearch: controller.openSearch,
+                onCloseSearch: controller.closeSearch,
+                onSearchChanged: controller.onSearchChanged,
+                onSearchSubmitted: controller.searchNow,
+                // My History has no + (Settings-16).
+                onAdd: scope == FeedbackScope.mine
+                    ? null
+                    : () => CommunityNavigator.openNewFeedback(
+                        context,
+                        thenAllFeedback: scope == FeedbackScope.progress,
+                      ),
+                addTooltip: l.newFeedbackTitle,
               ),
-              onFilter: (anchor) => showFeedbackFilterMenu(
-                anchor,
-                types: controller.query.types,
-                statuses: controller.query.statuses,
-                onToggleType: controller.toggleType,
-                onToggleStatus: controller.toggleStatus,
-                onReset: controller.resetFilter,
-              ),
-              searchOpen: controller.searchOpen,
-              searchController: controller.searchController,
-              searchHint: l.searchHint,
-              maxSearchLength: FeedbackListController.maxSearchLength,
-              onOpenSearch: controller.openSearch,
-              onCloseSearch: controller.closeSearch,
-              onSearchChanged: controller.onSearchChanged,
-              onSearchSubmitted: controller.searchNow,
-              // My History has no + (Settings-16).
-              onAdd: scope == FeedbackScope.mine
-                  ? null
-                  : () => CommunityNavigator.openNewFeedback(
-                      context,
-                      thenAllFeedback: scope == FeedbackScope.progress,
-                    ),
-              addTooltip: l.newFeedbackTitle,
             ),
             Expanded(
               child: _Body(controller: controller, onReact: (item) => _react(context, controller, item)),
@@ -111,6 +113,8 @@ class FeedbackListScreen extends StatelessWidget {
       ),
     );
   }
+
+  static const _toolbarTop = 8.0;
 
   /// Settings-15: All Feedback has the My History icon on the right, with a
   /// dot while some own feedback has news. Settings-16/17: My History has a
@@ -122,19 +126,22 @@ class FeedbackListScreen extends StatelessWidget {
       return CommunityAppBar(emoji: '💪', title: l.progress);
     }
     if (controller.scope == FeedbackScope.mine) {
+      final scheme = Theme.of(context).colorScheme;
+      final background = Theme.of(context).scaffoldBackgroundColor;
       return CommunityAppBar(
-        titleIcon: CommunityIcons.person,
-        title: l.myHistoryTitle,
+        titleIcon: Icons.person_outline_rounded,
+        title: sentenceCase(l.myHistoryTitle),
         actions: [
           if (controller.canUnlink) ...[
-            IconButton(
+            // The 🗑 that unlinks the ID: a round 48 button, a line icon in
+            // the error colour at 3:1 or more on the screen (WCAG 1.4.11).
+            RefreshIconButton(
               tooltip: l.unlinkId,
               onPressed: () => _unlink(context, controller),
-              // Figma's #343434 is too faint on the screen (about 1.4:1), so
-              // the 🗑 has the other icons' grey.
-              icon: _HeaderIcon(CommunityIcons.trash, color: CommunityColors.icon(context)),
+              color: RefreshColors.readable(scheme.error, scheme.onSurface, background, 3),
+              icon: const Icon(Icons.delete_outline_rounded),
             ),
-            const SizedBox(width: _trashEndGap),
+            const SizedBox(width: 8),
           ],
         ],
       );
@@ -143,17 +150,18 @@ class FeedbackListScreen extends StatelessWidget {
       emoji: '✍️',
       title: l.feedbackTitle,
       actions: [
-        IconButton(
+        // The refreshed header action: a round tonal 48 button with a line
+        // person icon; the dot on the icon's corner.
+        RefreshIconButton(
           tooltip: controller.hasUnread ? '${l.screenMyHistory}, ${l.unreadUpdates}' : l.screenMyHistory,
           onPressed: () => CommunityNavigator.openMyHistory(context),
-          icon: UnreadBadge(visible: controller.hasUnread, child: const _HeaderIcon(CommunityIcons.person)),
+          tonal: true,
+          icon: UnreadBadge(visible: controller.hasUnread, child: const Icon(Icons.person_outline_rounded)),
         ),
+        const SizedBox(width: 8),
       ],
     );
   }
-
-  /// Settings-17: the 🗑 sits 6 further in than the My History icon.
-  static const _trashEndGap = 6.0;
 
   /// The Unlink popup (requirements doc text, with the user's ID).
   Future<void> _unlink(BuildContext context, FeedbackListController controller) async {
@@ -225,7 +233,7 @@ class _Body extends StatelessWidget {
           padding: _listPadding,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: 4,
-          separatorBuilder: (_, _) => const SizedBox(height: CommunityTokens.cardGap),
+          separatorBuilder: (_, _) => const SizedBox(height: RefreshTokens.cardGap),
           itemBuilder: (_, _) => const FeedbackCardSkeleton(),
         );
       case LoadingState.error:
@@ -289,10 +297,10 @@ class _Body extends StatelessWidget {
 }
 
 const _listPadding = EdgeInsets.fromLTRB(
-  CommunityTokens.screenPadding,
-  CommunityTokens.listTop,
-  CommunityTokens.screenPadding,
-  CommunityTokens.cardGap * 3,
+  RefreshTokens.screenPadding,
+  8,
+  RefreshTokens.screenPadding,
+  RefreshTokens.screenPadding * 2,
 );
 
 class _List extends StatelessWidget {
@@ -320,7 +328,7 @@ class _List extends StatelessWidget {
           padding: _listPadding,
           physics: const AlwaysScrollableScrollPhysics(),
           itemCount: items.length + (showFooter ? 1 : 0),
-          separatorBuilder: (_, _) => const SizedBox(height: CommunityTokens.cardGap),
+          separatorBuilder: (_, _) => const SizedBox(height: RefreshTokens.cardGap),
           itemBuilder: (context, index) {
             if (index < items.length) {
               final item = items[index];
@@ -348,6 +356,7 @@ class _LoadMoreError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
+    // Secondary text at 4.5:1, an outlined Retry.
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
@@ -355,39 +364,11 @@ class _LoadMoreError extends StatelessWidget {
           Text(
             l.loadMoreFailed,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: CommunityColors.muted(context),
-            ),
+            style: RefreshTokens.meta(context, on: Theme.of(context).scaffoldBackgroundColor),
           ),
-          TextButton(onPressed: controller.loadMore, child: Text(l.retry)),
+          const SizedBox(height: 8),
+          RefreshButton(label: l.retry, onPressed: controller.loadMore, kind: RefreshButtonKind.secondary),
         ],
-      ),
-    );
-  }
-}
-
-/// A 24 px header icon box with a line icon drawn at its Figma size
-/// (19×22), in the app bar's text colour unless [color] is given.
-class _HeaderIcon extends StatelessWidget {
-  const _HeaderIcon(this.asset, {this.color});
-
-  final String asset;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = this.color ?? theme.appBarTheme.foregroundColor ?? theme.colorScheme.onSurface;
-    return SizedBox.square(
-      dimension: CommunityTokens.iconSize,
-      child: Center(
-        child: SvgPicture.asset(
-          asset,
-          package: CommunityIcons.package,
-          width: 19,
-          height: 22,
-          colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-        ),
       ),
     );
   }

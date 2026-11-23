@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import '../../../core/identity/device_details.dart';
 import '../../../core/l10n/community_localizations.dart';
 import '../../../core/theme/community_tokens.dart';
+import '../../../core/theme/refresh_style.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/community_text_field.dart';
 import '../../../core/widgets/emoji_text.dart';
+import '../../../core/widgets/refresh_buttons.dart';
 import '../domain/screen_tree.dart';
 import 'new_feedback_controller.dart';
 
@@ -24,35 +26,34 @@ class ScreenPickerField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final theme = Theme.of(context);
     final chosen = screen;
     final style = chosen == null
         ? CommunityTextField.hintStyle(context)
         : CommunityTextField.textStyle(context);
-    final radius = BorderRadius.circular(CommunityTokens.fieldRadius);
+    // A filled field (radius 12, no border), 48 high.
+    final radius = BorderRadius.circular(RefreshTokens.controlRadius);
 
     return Semantics(
       button: true,
       child: Material(
-        color: theme.colorScheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(color: CommunityColors.fieldBorder(context)),
-        ),
+        color: RefreshColors.field(context),
+        shape: RoundedRectangleBorder(borderRadius: radius),
         child: InkWell(
           onTap: onTap,
           borderRadius: radius,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: CommunityTokens.fieldMinHeight),
+            constraints: const BoxConstraints(minHeight: RefreshTokens.minTarget),
             child: Padding(
-              padding: CommunityTokens.fieldPadding,
+              padding: RefreshTokens.fieldPadding,
               child: Row(
                 children: [
                   const EmojiText('📲', size: 20),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      chosen == null ? l.selectScreen : formatScreenNames(chosen.labels(context)),
+                      chosen == null
+                          ? sentenceCase(l.selectScreen)
+                          : formatScreenNames(chosen.labels(context)),
                       style: style,
                     ),
                   ),
@@ -127,29 +128,38 @@ class _ProblemStepFieldState extends State<ProblemStepField> {
     final l = CommunityLocalizations.of(context);
     final theme = Theme.of(context);
     final textStyle = CommunityTextField.textStyle(context);
-    final padding = CommunityTokens.fieldPadding;
+    const padding = RefreshTokens.fieldPadding;
+    final fill = RefreshColors.field(context);
 
     // The number sits outside the TextField: a prefix inside it (prefixText)
     // shows only while the field is focused or filled (input_decorator.dart,
     // _labelShouldWithdraw), and Flutter 3.29 has no widget hint to colour
-    // it in. Its own bordered box keeps it visible and on the first line.
-    return Container(
-      constraints: const BoxConstraints(minHeight: CommunityTokens.fieldMinHeight),
-      alignment: Alignment.centerLeft,
-      padding: EdgeInsets.only(left: padding.left),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border.all(
-          color: _focused ? theme.colorScheme.primary : CommunityColors.fieldBorder(context),
-        ),
-        borderRadius: BorderRadius.circular(CommunityTokens.fieldRadius),
+    // it in. Its own box keeps it visible and on the first line: filled like
+    // the other fields, the primary border only while focused (always 1.5
+    // wide, transparent otherwise, so the text doesn't move); the number at
+    // 4.5:1 on the fill.
+    final decoration = BoxDecoration(
+      color: fill,
+      border: Border.all(
+        color: _focused ? theme.colorScheme.primary : Colors.transparent,
+        width: RefreshTokens.focusBorderWidth,
       ),
+      borderRadius: BorderRadius.circular(RefreshTokens.controlRadius),
+    );
+    final numberColor = RefreshColors.readable(theme.colorScheme.primary, theme.colorScheme.onSurface, fill, 4.5);
+    // Inside the 1.5 border, so the text sits where a plain field's does.
+    const inset = RefreshTokens.focusBorderWidth;
+    return Container(
+      constraints: const BoxConstraints(minHeight: RefreshTokens.minTarget),
+      alignment: Alignment.centerLeft,
+      padding: EdgeInsets.only(left: padding.left - inset),
+      decoration: decoration,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          Text('${widget.number}.', style: textStyle?.copyWith(color: theme.colorScheme.primary)),
-          const SizedBox(width: 6),
+          Text('${widget.number}.', style: textStyle?.copyWith(color: numberColor)),
+          const SizedBox(width: 8),
           Expanded(
             child: TextField(
               controller: _text,
@@ -187,7 +197,12 @@ class _ProblemStepFieldState extends State<ProblemStepField> {
                 focusedErrorBorder: InputBorder.none,
                 constraints: const BoxConstraints(),
                 isDense: true,
-                contentPadding: EdgeInsets.fromLTRB(0, padding.top, padding.right, padding.bottom),
+                contentPadding: EdgeInsets.fromLTRB(
+                  0,
+                  padding.top - inset,
+                  padding.right - inset,
+                  padding.bottom - inset,
+                ),
               ),
             ),
           ),
@@ -218,7 +233,7 @@ class DeviceDetailsRow extends StatelessWidget {
     final app = _DeviceBox(label: l.deviceApp, value: value((d) => d.appVersion));
     final phone = _DeviceBox(label: l.devicePhone, value: value((d) => d.deviceModel));
     const flex = CommunityTokens.deviceBoxFlex;
-    const gap = CommunityTokens.deviceBoxGap;
+    const gap = _DeviceBox.gap;
 
     // Settings-3: one row in Figma's widths. A value too wide for its box
     // borrows spare room from the others; values never shrink. When the row
@@ -249,7 +264,7 @@ class DeviceDetailsRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final (i, box) in line.indexed) ...[
-              if (i > 0) const SizedBox(width: gap),
+              if (i > 0) SizedBox(width: gap),
               // The last box takes what rounding leaves.
               if (i == line.length - 1) Expanded(child: box.$1) else SizedBox(width: widths[i], child: box.$1),
             ],
@@ -264,8 +279,8 @@ class DeviceDetailsRow extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (osAppRow != null) row(osApp, osAppRow) else ...[os, const SizedBox(height: gap), app],
-            const SizedBox(height: gap),
+            if (osAppRow != null) row(osApp, osAppRow) else ...[os, SizedBox(height: gap), app],
+            SizedBox(height: gap),
             phone,
           ],
         );
@@ -280,14 +295,12 @@ class _DeviceBox extends StatelessWidget {
   final String label;
   final String value;
 
-  static TextStyle? _valueStyle(BuildContext context) {
-    final theme = Theme.of(context);
-    return theme.textTheme.bodyLarge?.copyWith(
-      fontSize: 20,
-      fontWeight: FontWeight.w400,
-      color: theme.colorScheme.onSurface,
-    );
-  }
+  /// Filled boxes (radius 12, no border), 8 apart, the label at 13 and
+  /// the value at 15 Medium.
+  static const gap = 8.0;
+  static const _padding = EdgeInsets.symmetric(horizontal: 12, vertical: 6);
+
+  static TextStyle? _valueStyle(BuildContext context) => RefreshTokens.body(context, weight: FontWeight.w500);
 
   /// The box's width with [value] on one line at full size.
   double neededWidth(BuildContext context) {
@@ -299,41 +312,26 @@ class _DeviceBox extends StatelessWidget {
     )..layout();
     final text = painter.width;
     painter.dispose();
-    // The 1 px border on each side.
-    return text + CommunityTokens.deviceBoxPadding.horizontal + CommunityTokens.deviceValueIndent + 2;
+    return text + _padding.horizontal;
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final fill = RefreshColors.field(context);
     return Semantics(
       label: '$label $value',
       excludeSemantics: true,
       child: Container(
-        constraints: const BoxConstraints(minHeight: CommunityTokens.fieldMinHeight),
-        padding: CommunityTokens.deviceBoxPadding,
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          border: Border.all(color: CommunityColors.fieldBorder(context)),
-          borderRadius: BorderRadius.circular(CommunityTokens.fieldRadius),
-        ),
+        constraints: const BoxConstraints(minHeight: RefreshTokens.minTarget),
+        padding: _padding,
+        decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(RefreshTokens.controlRadius)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 12,
-                fontWeight: FontWeight.w400,
-                color: CommunityColors.caption(context),
-              ),
-            ),
+            Text(label, style: RefreshTokens.meta(context, on: fill)),
             // Full size, so all three values share one baseline; the row
             // gives a long value a line of its own instead.
-            Padding(
-              padding: const EdgeInsets.only(left: CommunityTokens.deviceValueIndent),
-              child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: _valueStyle(context)),
-            ),
+            Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: _valueStyle(context)),
           ],
         ),
       ),

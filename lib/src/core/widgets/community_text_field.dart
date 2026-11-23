@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../theme/community_tokens.dart';
+import '../theme/refresh_style.dart';
 
 /// The text field of the forms: one line at first, growing with the text.
 class CommunityTextField extends StatelessWidget {
@@ -22,7 +22,6 @@ class CommunityTextField extends StatelessWidget {
     this.onSubmitted,
     this.autofocus = false,
     this.suffixText,
-    this.borderColor,
   });
 
   /// The counter shows from this share of [maxLength] on: 80 of 100, 400
@@ -63,27 +62,13 @@ class CommunityTextField extends StatelessWidget {
   /// After the text, for example a currency.
   final String? suffixText;
 
-  /// The border while not focused. Defaults to the forms' blue; sheets use
-  /// Figma's greys.
-  final Color? borderColor;
-
   bool get _singleLine => obscureText || keyboardType != null;
 
   /// The typed text.
-  static TextStyle? textStyle(BuildContext context) {
-    final theme = Theme.of(context);
-    return theme.textTheme.bodyLarge?.copyWith(
-      fontSize: 20,
-      fontWeight: FontWeight.w400,
-      color: theme.colorScheme.onSurface,
-    );
-  }
+  static TextStyle? textStyle(BuildContext context) => RefreshTokens.body(context);
 
-  static TextStyle? hintStyle(BuildContext context) => Theme.of(context).textTheme.bodyLarge?.copyWith(
-    fontSize: 20,
-    fontWeight: FontWeight.w400,
-    color: CommunityColors.placeholder(context),
-  );
+  static TextStyle? hintStyle(BuildContext context) =>
+      RefreshTokens.body(context, color: RefreshColors.meta(context, on: RefreshColors.field(context)));
 
   /// The count, shown only close to the limit.
   static Widget? counter(
@@ -95,12 +80,15 @@ class CommunityTextField extends StatelessWidget {
     if (maxLength == null || currentLength < maxLength * counterFrom) return null;
     return Text(
       '$currentLength / $maxLength',
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: CommunityColors.muted(context)),
+      style: RefreshTokens.meta(context, on: Theme.of(context).scaffoldBackgroundColor),
     );
   }
 
   /// The look of the field, also used by boxes that only look like one,
-  /// such as the admin's Progress box, so both have the same height.
+  /// such as the admin's Progress box, so both have the same height:
+  /// filled, no border until focused, then the primary colour at 1.5.
+  /// Every part is set, so a host's InputDecorationTheme can't add a
+  /// second box.
   static InputDecoration decoration(
     BuildContext context, {
     required String hint,
@@ -108,44 +96,43 @@ class CommunityTextField extends StatelessWidget {
     Widget? leading,
     String? errorText,
     String? suffixText,
-    Color? borderColor,
+    EdgeInsets padding = RefreshTokens.fieldPadding,
+    Widget? suffixIcon,
   }) {
-    final theme = Theme.of(context);
-    final idle = borderColor ?? CommunityColors.fieldBorder(context);
-    OutlineInputBorder border(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(CommunityTokens.fieldRadius),
-      borderSide: BorderSide(color: color),
+    final scheme = Theme.of(context).colorScheme;
+    final fill = RefreshColors.field(context);
+    OutlineInputBorder border(Color color, [double width = RefreshTokens.focusBorderWidth]) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(RefreshTokens.controlRadius),
+      borderSide: color == Colors.transparent ? BorderSide.none : BorderSide(color: color, width: width),
     );
-    const padding = CommunityTokens.fieldPadding;
     return InputDecoration(
       hintText: hint,
       hintStyle: hintStyle(context),
       labelText: label,
       floatingLabelBehavior: FloatingLabelBehavior.auto,
       labelStyle: hintStyle(context),
-      floatingLabelStyle: theme.textTheme.bodyMedium?.copyWith(
-        fontSize: 14,
-        fontWeight: FontWeight.w400,
-        color: CommunityColors.placeholder(context),
-      ),
+      floatingLabelStyle: RefreshTokens.meta(context, on: fill),
       errorText: errorText,
       suffixText: suffixText,
       suffixStyle: textStyle(context),
+      suffixIcon: suffixIcon,
+      suffixIconConstraints: const BoxConstraints(minWidth: RefreshTokens.minTarget, minHeight: RefreshTokens.minTarget),
       errorMaxLines: 3,
       filled: true,
-      fillColor: theme.colorScheme.surface,
+      fillColor: fill,
       isDense: true,
       contentPadding: leading == null ? padding : padding.copyWith(left: 0),
       prefixIcon: leading == null
           ? null
-          : Padding(padding: EdgeInsets.only(left: padding.left, right: 6), child: leading),
+          : Padding(padding: EdgeInsets.only(left: padding.left, right: 8), child: leading),
       prefixIconConstraints: const BoxConstraints(),
-      constraints: const BoxConstraints(minHeight: CommunityTokens.fieldMinHeight),
-      enabledBorder: border(idle),
-      disabledBorder: border(idle),
-      focusedBorder: border(theme.colorScheme.primary),
-      errorBorder: border(theme.colorScheme.error),
-      focusedErrorBorder: border(theme.colorScheme.error),
+      constraints: const BoxConstraints(minHeight: RefreshTokens.minTarget),
+      border: border(Colors.transparent),
+      enabledBorder: border(Colors.transparent),
+      disabledBorder: border(Colors.transparent),
+      focusedBorder: border(scheme.primary),
+      errorBorder: border(scheme.error, 1),
+      focusedErrorBorder: border(scheme.error),
     );
   }
 
@@ -176,7 +163,6 @@ class CommunityTextField extends StatelessWidget {
         leading: leading,
         errorText: errorText,
         suffixText: suffixText,
-        borderColor: borderColor,
       ),
     );
   }

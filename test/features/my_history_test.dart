@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:community_package/community_package.dart';
 import 'package:community_package/src/core/di/community_dependencies.dart';
 import 'package:community_package/src/core/identity/admin_token_store.dart';
+import 'package:community_package/src/core/theme/refresh_style.dart';
 import 'package:community_package/src/core/widgets/feedback_card.dart';
 import 'package:community_package/src/core/widgets/unread_dot.dart';
+import 'package:community_package/src/core/widgets/refresh_buttons.dart';
 import 'package:community_package/src/data/models/feedback_item.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/feedback_detail_screen.dart';
 import 'package:flutter/material.dart';
@@ -63,7 +65,7 @@ void main() {
 
   Future<void> openAllFeedback(WidgetTester tester) async {
     backend.answerAt('GET', '/v1/feedback', pageJson([5, 3]));
-    await tap(tester, find.text('all Feedback'));
+    await tap(tester, find.text('All Feedback'));
   }
 
   Future<void> openMyHistory(WidgetTester tester, List<Map<String, dynamic>> items) async {
@@ -75,13 +77,33 @@ void main() {
 
   final myHistoryRequest = predicate<Map<String, String>>((q) => q['mine'] == '1', 'asks for mine=1');
 
+  testWidgets('refreshed header: a line person icon before the title, the 🗑 a round 48 line icon in the error colour', (
+    tester,
+  ) async {
+    await start(tester);
+    await openAllFeedback(tester);
+    await openMyHistory(tester, [feedbackJson(3, isMine: true), feedbackJson(2, isMine: true)]);
+
+    final appBar = find.byType(AppBar).last;
+    expect(find.descendant(of: appBar, matching: find.text('My History')), findsOneWidget);
+    expect(find.descendant(of: appBar, matching: find.byIcon(Icons.person_outline_rounded)), findsOneWidget);
+    final trash = find.byIcon(Icons.delete_outline_rounded);
+    expect(trash, findsOneWidget);
+    final button = find.ancestor(of: trash, matching: find.byType(RefreshIconButton));
+    expect(tester.widget<RefreshIconButton>(button).tonal, isFalse);
+    expect(tester.getSize(find.ancestor(of: trash, matching: find.byType(InkWell)).first), const Size(48, 48));
+    expect(tester.getRect(button).right, tester.getSize(appBar).width - 8);
+    final background = Theme.of(tester.element(trash)).scaffoldBackgroundColor;
+    expect(RefreshColors.contrast(tester.widget<RefreshIconButton>(button).color!, background), greaterThanOrEqualTo(3));
+  });
+
   testWidgets('the dot follows the path, and opening the item clears it all the way back', (tester) async {
     await start(tester, unread: {3});
     expect(CommunityPackage.hasUnread.value, isTrue);
     expect(CommunityPackage.unreadCount.value, 1);
 
     // Community App: the count on "all Feedback".
-    final row = find.ancestor(of: find.text('all Feedback'), matching: find.byType(Row)).first;
+    final row = find.ancestor(of: find.text('All Feedback'), matching: find.byType(Row)).first;
     expect(find.descendant(of: row, matching: find.text('1')), findsOneWidget);
 
     // All Feedback: the dot on the My History icon.
@@ -95,7 +117,7 @@ void main() {
       feedbackJson(2, isMine: true),
     ]);
     expect(lastList(backend).url.queryParameters, myHistoryRequest);
-    expect(find.text('my History'), findsOneWidget);
+    expect(find.text('My History'), findsOneWidget);
     final card3 = find.ancestor(of: find.text('#3'), matching: find.byType(FeedbackCard));
     final card2 = find.ancestor(of: find.text('#2'), matching: find.byType(FeedbackCard));
     expect(find.descendant(of: card3, matching: find.byType(UnreadDot)), findsNWidgets(3));
@@ -135,13 +157,13 @@ void main() {
     );
 
     // Cancel changes nothing.
-    await tap(tester, find.text('cancel'));
+    await tap(tester, find.text('Cancel'));
     expect(backend.requests.where((r) => r.url.path == '/v1/me/unlink'), isEmpty);
 
     await tap(tester, find.byTooltip('Unlink your ID'));
     backend.answerAt('POST', '/v1/me/unlink', {'feedback': 1, 'comments': 0, 'reactions': 0});
     backend.answerAt('GET', '/v1/feedback', pageJson([]));
-    await tap(tester, find.text('delete'));
+    await tap(tester, find.text('Delete'));
 
     final unlink = backend.requests.singleWhere((r) => r.url.path == '/v1/me/unlink');
     expect(unlink.method, 'POST');
@@ -158,7 +180,7 @@ void main() {
     await openMyHistory(tester, [feedbackJson(4, isMine: true)]);
     await tap(tester, find.byTooltip('Unlink your ID'));
     backend.offlineAt('POST', '/v1/me/unlink');
-    await tap(tester, find.text('delete'));
+    await tap(tester, find.text('Delete'));
 
     expect(find.text('Feedback 4'), findsOneWidget);
     expect(find.byTooltip('Unlink your ID'), findsOneWidget);
@@ -245,7 +267,7 @@ void main() {
 
       final cost = tester.getRect(find.textContaining('50 \$'));
       final statusDot = rects.firstWhere((r) => r != top && r != commentDot);
-      expect(cost.left - statusDot.right, moreOrLessEquals(7.5, epsilon: 0.01));
+      expect(cost.left - statusDot.right, moreOrLessEquals(12, epsilon: 0.01));
       // Read out with the card.
       expect(find.bySemanticsLabel(RegExp('New status')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('New updates')), findsOneWidget);
@@ -307,7 +329,7 @@ void main() {
           expect(find.text('1'), findsOneWidget);
 
           backend.answerAt('GET', '/v1/feedback', pageJson([3]));
-          await tap(tester, find.text(l.allFeedback));
+          await tap(tester, find.text(sentenceCase(l.allFeedback)));
           expect(_dots, findsOneWidget);
 
           backend.answerAt('GET', '/v1/feedback', {
@@ -318,12 +340,12 @@ void main() {
             'nextCursor': null,
           });
           await tap(tester, find.byTooltip(RegExp('^${RegExp.escape(l.screenMyHistory)}')));
-          expect(find.text(l.myHistoryTitle), findsOneWidget);
+          expect(find.text(sentenceCase(l.myHistoryTitle)), findsOneWidget);
           expect(_dots, findsNWidgets(3));
 
           await tap(tester, find.byTooltip(l.unlinkId));
           expect(find.text(l.unlinkConfirm(_id)), findsOneWidget);
-          expect(find.text(l.delete), findsOneWidget);
+          expect(find.text(sentenceCase(l.delete)), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
       }

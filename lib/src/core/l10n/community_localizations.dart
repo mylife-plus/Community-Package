@@ -123,6 +123,7 @@ class CommunityLocalizations {
     required this.showOriginal,
     required this.showTranslation,
     required this.showReplies,
+    required this.replyCount,
     required this.hideReplies,
     required this.reply,
     required this.editComment,
@@ -363,6 +364,7 @@ class CommunityLocalizations {
     String? showOriginal,
     String? showTranslation,
     String Function(int count)? showReplies,
+    String Function(int count)? replyCount,
     String? hideReplies,
     String? reply,
     String? editComment,
@@ -578,6 +580,7 @@ class CommunityLocalizations {
     showOriginal: showOriginal ?? this.showOriginal,
     showTranslation: showTranslation ?? this.showTranslation,
     showReplies: showReplies ?? this.showReplies,
+    replyCount: replyCount ?? this.replyCount,
     hideReplies: hideReplies ?? this.hideReplies,
     reply: reply ?? this.reply,
     editComment: editComment ?? this.editComment,
@@ -881,6 +884,9 @@ class CommunityLocalizations {
 
   /// For screen readers, on the replies chip.
   final String Function(int count) showReplies;
+
+  /// The replies chip: "1 reply", "2 replies".
+  final String Function(int count) replyCount;
   final String hideReplies;
 
   /// For screen readers, on the chip of a comment without replies.

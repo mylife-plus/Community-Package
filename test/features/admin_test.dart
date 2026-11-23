@@ -11,6 +11,7 @@ import 'package:community_package/src/features/feedback_detail/presentation/feed
 import 'package:community_package/src/features/feedback_detail/presentation/timeline_sheet.dart';
 import 'package:community_package/src/features/privacy/presentation/post_gate.dart';
 import 'package:community_package/src/features/privacy/presentation/privacy_notice_sheet.dart';
+import 'package:community_package/src/core/widgets/refresh_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -96,14 +97,14 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Password'), 'wrong');
       await tester.pump();
       backend.failAt('POST', '/v1/admin/login', status: 401, code: 'unauthorized');
-      await tapAndSettle(tester, find.byTooltip('log in'));
+      await tapAndSettle(tester, find.text('Log in'));
       expect(find.text('Wrong email or password.'), findsOneWidget);
       expect(backend.admin.isAdmin, isFalse);
 
       await tester.enterText(find.widgetWithText(TextField, 'Password'), 'right');
       await tester.pump();
       backend.answerAt('POST', '/v1/admin/login', {'token': 'tok'});
-      await tapAndSettle(tester, find.byTooltip('log in'));
+      await tapAndSettle(tester, find.text('Log in'));
       expect(find.byType(AdminLoginPopup), findsNothing);
       expect(find.text('Signed in as admin'), findsOneWidget);
       expect(backend.adminTokens.token, 'tok');
@@ -118,7 +119,7 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Password'), 'x');
       await tester.pump();
       backend.failAt('POST', '/v1/admin/login', status: 429, code: 'rate_limited');
-      await tapAndSettle(tester, find.byTooltip('log in'));
+      await tapAndSettle(tester, find.text('Log in'));
       expect(find.text('Too many attempts. Try again in a minute.'), findsOneWidget);
     });
 
@@ -130,16 +131,18 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Password'), 'pw');
       await tester.pump();
       backend.answerAt('POST', '/v1/admin/login', {'token': 'tok'});
-      await tapAndSettle(tester, find.byTooltip('log in'));
+      await tapAndSettle(tester, find.text('Log in'));
       expect(jsonDecode(backend.requests.last.body)['email'], 'admin@example.com');
     });
 
     testWidgets('log in stays off until both fields are filled', (tester) async {
       await tester.pumpWidget(home());
       await longPressTitle(tester);
-      await tester.tap(find.byTooltip('log in'));
+      await tester.tap(find.text('Log in'));
       await tester.pumpAndSettle();
       expect(backend.requests, isEmpty);
+      final button = find.ancestor(of: find.text('Log in'), matching: find.byType(RefreshButton));
+      expect(tester.widget<RefreshButton>(button).onPressed, isNull);
     });
 
     testWidgets('signed in, a long-press offers to log out', (tester) async {
@@ -149,7 +152,7 @@ void main() {
       expect(find.byType(AdminLoginPopup), findsNothing);
       expect(find.text('Signed in as admin'), findsOneWidget);
 
-      await tapAndSettle(tester, find.text('log out'));
+      await tapAndSettle(tester, find.text('Log out'));
       expect(backend.adminTokens.token, isNull);
       expect(backend.admin.isAdmin, isFalse);
     });
@@ -242,7 +245,7 @@ void main() {
       await tapAndSettle(tester, pencil);
       expect(find.byType(AdminEditFeedbackSheet), findsOneWidget);
       // 🗑 also with a status set.
-      expect(find.byTooltip('delete'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
 
       await tapAndSettle(tester, find.bySemanticsLabel('Progress'));
       await tapAndSettle(tester, find.descendant(of: find.byType(Overlay), matching: find.text('done')).last);
@@ -255,7 +258,7 @@ void main() {
         _admin,
         feedbackJson(3, status: 'done', costCents: 4999, githubUrl: 'https://github.com/a/b/issues/7'),
       );
-      await tapAndSettle(tester, find.byTooltip('save'));
+      await tapAndSettle(tester, find.text('Save'));
 
       final patch = backend.requests.lastWhere((r) => r.method == 'PATCH');
       expect(patch.headers['Authorization'], 'Bearer tok');
@@ -288,7 +291,7 @@ void main() {
       await tapAndSettle(tester, find.bySemanticsLabel('Progress'));
       await tapAndSettle(tester, find.text('no status'));
       backend.answerAt('PATCH', _admin, feedbackJson(3));
-      await tapAndSettle(tester, find.byTooltip('save'));
+      await tapAndSettle(tester, find.text('Save'));
       expect(jsonDecode(backend.requests.last.body), {'status': null, 'costCents': null, 'githubUrl': null});
     });
 
@@ -299,7 +302,7 @@ void main() {
       await tester.pump();
       await tester.enterText(find.widgetWithText(TextField, 'GitHub issue link'), 'https://gitlab.com/a');
       await tester.pump();
-      await tapAndSettle(tester, find.byTooltip('save'));
+      await tapAndSettle(tester, find.text('Save'));
       expect(find.text('Enter an amount like 50 or 49.99.'), findsOneWidget);
       expect(find.text('Enter a link that starts with https://github.com/'), findsOneWidget);
       expect(backend.requests.where((r) => r.method == 'PATCH'), isEmpty);
@@ -308,21 +311,21 @@ void main() {
     testWidgets('saving nothing new sends nothing', (tester) async {
       await open(tester, admin: true);
       await tapAndSettle(tester, pencil);
-      await tapAndSettle(tester, find.byTooltip('save'));
+      await tapAndSettle(tester, find.text('Save'));
       expect(backend.requests.where((r) => r.method == 'PATCH'), isEmpty);
     });
 
     testWidgets('delete asks first, then deletes and leaves the screen', (tester) async {
       await open(tester, admin: true);
       await tapAndSettle(tester, pencil);
-      await tapAndSettle(tester, find.byTooltip('delete'));
+      await tapAndSettle(tester, find.text('Delete'));
       expect(find.text('Delete this feedback and all its comments?'), findsOneWidget);
-      await tapAndSettle(tester, find.text('keep'));
+      await tapAndSettle(tester, find.text('Keep'));
       expect(backend.requests.where((r) => r.method == 'DELETE'), isEmpty);
 
-      await tapAndSettle(tester, find.byTooltip('delete'));
+      await tapAndSettle(tester, find.text('Delete'));
       backend.answerAt('DELETE', _item, {'number': 3});
-      await tapAndSettle(tester, find.text('delete').last);
+      await tapAndSettle(tester, find.text('Delete').last);
 
       expect(backend.requests.last.method, 'DELETE');
       expect(find.byType(FeedbackDetailScreen), findsNothing);
@@ -335,7 +338,7 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Cost'), '5');
       await tester.pump();
       backend.failAt('PATCH', _admin, status: 401, code: 'unauthorized');
-      await tapAndSettle(tester, find.byTooltip('save'));
+      await tapAndSettle(tester, find.text('Save'));
 
       expect(find.text('Admin login expired. Long-press the title to sign in again.'), findsOneWidget);
       expect(backend.admin.isAdmin, isFalse);
@@ -365,7 +368,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       await open(tester, admin: true, anonId: null);
       await tapAndSettle(tester, find.byTooltip('Write a comment'));
-      await tester.enterText(find.widgetWithText(TextField, 'new Comment...'), 'We are on it');
+      await tester.enterText(find.widgetWithText(TextField, 'New comment…'), 'We are on it');
       await tester.pump();
       backend.answerAt('POST', _comments, {
         'comment': commentJson(9, text: 'We are on it', isAdmin: true),
@@ -383,7 +386,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       await open(tester, anonId: null);
       await tapAndSettle(tester, find.byTooltip('Write a comment'));
-      await tester.enterText(find.widgetWithText(TextField, 'new Comment...'), 'Hi');
+      await tester.enterText(find.widgetWithText(TextField, 'New comment…'), 'Hi');
       await tester.pump();
       await tapAndSettle(tester, find.byTooltip('Send'));
       expect(find.byType(PrivacyNoticeSheet), findsOneWidget);
@@ -406,7 +409,7 @@ void main() {
         expect(find.widgetWithText(TextField, '50'), findsOneWidget);
         await tester.enterText(find.widgetWithText(TextField, 'Cost'), '1.234');
         await tester.pump();
-        await tapAndSettle(tester, find.byTooltip('save'));
+        await tapAndSettle(tester, find.text('Save'));
         expect(tester.takeException(), isNull);
       });
     }

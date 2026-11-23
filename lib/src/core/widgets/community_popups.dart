@@ -4,29 +4,56 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/community_tokens.dart';
-import 'community_button.dart';
+import '../theme/refresh_style.dart';
+import 'refresh_buttons.dart';
 
 // The only file that opens raw sheets, dialogs and snackbars. Everything uses
 // Flutter's own APIs with the package's context, so host apps need no
 // GetMaterialApp.
 
-/// A bottom sheet in the package's style. It grows with its content up to
-/// the whole screen below the status bar, so long content must scroll; a
-/// Column with an Expanded child fills that height. Dragging the sheet down
-/// closes it with null. [barrierColor] dims the screen behind it; null
-/// keeps Flutter's default.
-Future<T?> showCommunitySheet<T>(BuildContext context, {required WidgetBuilder builder, Color? barrierColor}) {
+/// A bottom sheet in the package's style: surfaceContainerHigh, 24 at the
+/// top and a drag handle. It grows with its content up to the whole screen
+/// below the status bar, so long content must scroll; a Column with an
+/// Expanded child fills that height. Dragging the sheet down closes it with
+/// null. [barrierColor] dims the screen behind it; null keeps Flutter's
+/// default.
+Future<T?> showCommunitySheet<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  Color? barrierColor,
+}) {
   return showModalBottomSheet<T>(
     context: context,
     barrierColor: barrierColor,
     // Without this Flutter caps the sheet at 9/16 of the screen height.
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+    backgroundColor: RefreshColors.sheet(context),
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(CommunityTokens.sheetRadius)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(RefreshTokens.sheetRadius)),
     ),
-    builder: builder,
+    builder: (context) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Drawn here rather than with showDragHandle, so its colour
+        // doesn't depend on the host's onSurfaceVariant.
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Center(
+            child: Container(
+              width: 32,
+              height: 4,
+              decoration: ShapeDecoration(
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.28),
+                shape: const StadiumBorder(),
+              ),
+            ),
+          ),
+        ),
+        Flexible(child: builder(context)),
+      ],
+    ),
   );
 }
 
@@ -128,114 +155,108 @@ class _DropdownLayout extends SingleChildLayoutDelegate {
 /// Closes the sheet or dialog [context] is in, with [result].
 void closePopup<T>(BuildContext context, [T? result]) => Navigator.of(context).pop(result);
 
-/// A short message at the bottom of the screen. [bottomClearance] lifts it
-/// above buttons at the bottom of a screen's body: the Scaffold only clears
-/// its own bottom bar and floating action button.
+/// A short message at the bottom of the screen: floating, radius 12, 16
+/// from the sides. [bottomClearance] lifts it above buttons at the bottom
+/// of a screen's body: the Scaffold only clears its own bottom bar and
+/// floating action button.
 void showCommunitySnackBar(BuildContext context, String message, {double bottomClearance = 0}) {
   // Material's snackbar colours: the inverse surface stands out from the
   // screen behind it (https://m3.material.io/components/snackbar/specs).
   // Set here because a host theme may pick a background close to its cards
   // (Inventory's dark snackbar was hard to notice on the list).
   final colors = Theme.of(context).colorScheme;
-  final content = Text(message, style: TextStyle(color: colors.onInverseSurface));
-  final SnackBar snackBar;
-  if (bottomClearance > 0) {
-    // A margin needs floating behaviour. 15, 5, 15, 10 is Flutter's own
-    // default inset (SnackBarThemeData.insetPadding).
-    final inset =
-        SnackBarTheme.of(context).insetPadding ?? const EdgeInsets.fromLTRB(15, 5, 15, 10);
-    snackBar = SnackBar(
-      content: content,
-      backgroundColor: colors.inverseSurface,
-      behavior: SnackBarBehavior.floating,
-      margin: inset.copyWith(bottom: inset.bottom + bottomClearance),
-    );
-  } else {
-    snackBar = SnackBar(content: content, backgroundColor: colors.inverseSurface);
-  }
+  final content = Text(
+    message,
+    style: RefreshTokens.body(context, color: colors.onInverseSurface, weight: FontWeight.w500)?.copyWith(height: 1.3),
+  );
+  final snackBar = SnackBar(
+    content: content,
+    backgroundColor: colors.inverseSurface,
+    behavior: SnackBarBehavior.floating,
+    elevation: 2,
+    padding: const EdgeInsets.symmetric(horizontal: RefreshTokens.screenPadding, vertical: 14),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(RefreshTokens.controlRadius)),
+    margin: EdgeInsets.fromLTRB(
+      RefreshTokens.screenPadding,
+      0,
+      RefreshTokens.screenPadding,
+      _snackBarBottom + bottomClearance,
+    ),
+  );
   ScaffoldMessenger.maybeOf(context)
     ?..hideCurrentSnackBar()
     ..showSnackBar(snackBar);
 }
 
-/// A popup in the package's style (like [showCommunityConfirm]) with
-/// [builder]'s content. Tapping outside or back closes it with null.
-/// [horizontalInset] is the gap to the screen's sides; [backgroundColor]
-/// defaults to the surface colour.
+/// A floating snackbar's gap to whatever is below it.
+const _snackBarBottom = 12.0;
+
+/// A popup (like [showCommunityConfirm]) with
+/// [builder]'s content: the sheet colour, radius 24. Tapping outside or
+/// back closes it with null. [horizontalInset] is the gap to the screen's
+/// sides; [backgroundColor] defaults to the sheet colour.
 Future<T?> showCommunityDialog<T>(
   BuildContext context, {
   required WidgetBuilder builder,
-  double horizontalInset = 9,
+  double horizontalInset = RefreshTokens.screenPadding,
   Color? backgroundColor,
 }) {
   return showDialog<T>(
     context: context,
     builder: (dialogContext) => Dialog(
-      backgroundColor: backgroundColor ?? Theme.of(dialogContext).colorScheme.surface,
+      backgroundColor: backgroundColor ?? RefreshColors.sheet(dialogContext),
+      surfaceTintColor: Colors.transparent,
       insetPadding: EdgeInsets.symmetric(horizontal: horizontalInset, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(CommunityTokens.sheetRadius)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(RefreshTokens.sheetRadius)),
       child: Builder(builder: builder),
     ),
   );
 }
 
-/// Asks [title] with a red [confirmLabel] and a [cancelLabel]. True only
-/// when the user confirms; tapping outside or back counts as cancel.
+/// Asks [title] with a [cancelLabel] (outlined, left) and a red
+/// [confirmLabel] (right), as on Edit comment. True only when the user
+/// confirms; tapping outside or back counts as cancel.
 Future<bool> showCommunityConfirm(
   BuildContext context, {
   required String title,
   required String confirmLabel,
   required String cancelLabel,
 }) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) {
-      final theme = Theme.of(dialogContext);
-      return Dialog(
-        backgroundColor: theme.colorScheme.surface,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 9),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(CommunityTokens.sheetRadius),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 32, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Scrolls when a long question (the Unlink popup in German on
-              // a small phone) is taller than the screen allows.
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                ),
+  final confirmed = await showCommunityDialog<bool>(
+    context,
+    builder: (dialogContext) => Padding(
+      padding: const EdgeInsets.all(RefreshTokens.sheetPadding),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Scrolls when a long question (the Unlink popup in German on
+          // a small phone) is taller than the screen allows.
+          Flexible(
+            child: SingleChildScrollView(
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                style: RefreshTokens.title(dialogContext)?.copyWith(height: RefreshTokens.bodyLineHeight),
               ),
-              const SizedBox(height: 28),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 40,
-                runSpacing: 12,
-                children: [
-                  CommunityButton(
-                    label: confirmLabel,
-                    destructive: true,
-                    onPressed: () => closePopup(dialogContext, true),
-                  ),
-                  CommunityButton(label: cancelLabel, onPressed: () => closePopup(dialogContext, false)),
-                ],
-              ),
-            ],
+            ),
           ),
-        ),
-      );
-    },
+          const SizedBox(height: RefreshTokens.sheetPadding),
+          RefreshButtonPair(
+            start: RefreshButton(
+              label: cancelLabel,
+              kind: RefreshButtonKind.secondary,
+              onPressed: () => closePopup(dialogContext, false),
+            ),
+            end: RefreshButton(
+              label: confirmLabel,
+              kind: RefreshButtonKind.destructive,
+              onPressed: () => closePopup(dialogContext, true),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
   return confirmed ?? false;
 }

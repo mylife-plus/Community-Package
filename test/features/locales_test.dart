@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:community_package/community_package.dart';
 import 'package:community_package/src/core/di/community_dependencies.dart';
 import 'package:community_package/src/core/identity/admin_token_store.dart';
+import 'package:community_package/src/core/widgets/refresh_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,12 +119,12 @@ void main() {
         expectNoOverflow(tester, 'Community App');
 
         await tapAndSettle(tester, find.text(l.privacyNotice));
-        expect(find.text(l.decline), findsOneWidget);
+        expect(find.text(sentenceCase(l.decline)), findsOneWidget);
         expectNoOverflow(tester, 'privacy notice');
-        await tapAndSettle(tester, find.text(l.decline));
+        await tapAndSettle(tester, find.text(sentenceCase(l.decline)));
 
         backend.answerAt('GET', '/v1/feedback', _list());
-        await tapAndSettle(tester, find.text(l.allFeedback));
+        await tapAndSettle(tester, find.text(sentenceCase(l.allFeedback)));
         expect(find.text(l.statusInProgress), findsOneWidget);
         expectNoOverflow(tester, 'All Feedback');
 
@@ -147,14 +148,14 @@ void main() {
         expectNoOverflow(tester, 'topic list');
         await tapAndSettle(tester, find.text(l.typeProblem));
         expectNoOverflow(tester, 'Problem form');
-        await tapAndSettle(tester, find.text(l.selectScreen));
+        await tapAndSettle(tester, find.text(sentenceCase(l.selectScreen)));
         expectNoOverflow(tester, 'screen picker');
         await dismiss(tester, find.text('Sell Items'));
-        await tapAndSettle(tester, find.text(l.agreeToRules));
+        await tapAndSettle(tester, find.text(sentenceCase(l.agreeToRules)));
         expect(find.text(l.rulesThanks), findsOneWidget);
         expectNoOverflow(tester, 'rules');
         await dismiss(tester, find.text(l.rulesThanks));
-        await tapAndSettle(tester, find.byTooltip(l.cancel));
+        await tapAndSettle(tester, find.widgetWithText(RefreshButton, sentenceCase(l.cancel)));
 
         backend.answerAt('GET', '/v1/feedback/2', feedbackJson(2, status: 'done', commentCount: 2));
         backend.answerAt(
@@ -175,7 +176,7 @@ void main() {
         expect(find.text(l.commentDeleted), findsOneWidget);
         expectNoOverflow(tester, 'Feedback Detail');
         await tapAndSettle(tester, _semantics(l.showReplies(1)).first);
-        await tapAndSettle(tester, find.byTooltip(l.reply));
+        await tapAndSettle(tester, find.widgetWithText(TextButton, l.reply));
         await tapAndSettle(tester, find.byTooltip(l.writeComment));
         expectNoOverflow(tester, 'replies and comment field');
         await tapAndSettle(tester, find.byTooltip(l.editComment).first);
@@ -200,7 +201,7 @@ void main() {
         backend.offlineAt('GET', '/v1/feedback');
         unawaited(CommunityPackage.openCommunity(hostContext));
         await tester.pumpAndSettle();
-        await tapAndSettle(tester, find.text(l.allFeedback));
+        await tapAndSettle(tester, find.text(sentenceCase(l.allFeedback)));
         expect(find.text(l.errorOffline), findsOneWidget);
         expectNoOverflow(tester, 'offline');
 

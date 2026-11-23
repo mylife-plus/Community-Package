@@ -12,6 +12,7 @@ import 'package:community_package/src/features/new_feedback/presentation/new_fee
 import 'package:community_package/src/features/new_feedback/presentation/problem_fields.dart';
 import 'package:community_package/src/features/new_feedback/presentation/similar_feedback_list.dart';
 import 'package:community_package/src/features/privacy/presentation/privacy_notice_sheet.dart';
+import 'package:community_package/src/core/widgets/feedback_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -265,7 +266,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    final heading = find.text('similar Feedback');
+    final heading = find.text('Similar Feedback');
 
     testWidgets('shows "similar Feedback" and the cards under the form, for every type', (tester) async {
       await open(tester);
@@ -282,7 +283,13 @@ void main() {
       expect(find.text('Feedback 22'), findsOneWidget);
       expect(find.text('Feedback 3'), findsOneWidget);
       // The heading sits under the rules link.
-      expect(tester.getTopLeft(heading).dy, greaterThan(tester.getBottomLeft(find.text('agree to Rules')).dy));
+      expect(tester.getTopLeft(heading).dy, greaterThan(tester.getBottomLeft(find.text('Agree to Rules')).dy));
+      // The refreshed look: heading at 17, cards 12 under it and 12 apart.
+      expect(tester.widget<Text>(heading).style?.fontSize, 17);
+      final first = tester.getRect(find.byType(FeedbackCard).first);
+      final second = tester.getRect(find.byType(FeedbackCard).at(1));
+      expect(first.top - tester.getBottomLeft(heading).dy, 12);
+      expect(second.top - first.bottom, 12);
     });
 
     testWidgets('sends no anonymous ID before the privacy notice, and one after', (tester) async {
@@ -345,14 +352,14 @@ void main() {
       await tester.tap(heart);
       await tester.pumpAndSettle();
       expect(find.byType(PrivacyNoticeSheet), findsOneWidget);
-      await tester.tap(find.text('decline'));
+      await tester.tap(find.text('Decline'));
       await tester.pumpAndSettle();
       expect(backend.requests.where((r) => r.method == 'PUT'), isEmpty);
 
       backend.answerAt('PUT', '/v1/feedback/22/reaction', feedbackJson(22, reactionCount: 5, reacted: true));
       await tester.tap(heart);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('agree'));
+      await tester.tap(find.text('Agree'));
       await tester.pumpAndSettle();
 
       final put = backend.requests.singleWhere((r) => r.method == 'PUT');
