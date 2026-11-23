@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/l10n/community_localizations.dart';
-import '../../../core/theme/community_tokens.dart';
+import '../../../core/theme/refresh_style.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/community_form_actions.dart';
 import '../../../core/widgets/community_menu.dart';
@@ -9,6 +9,7 @@ import '../../../core/widgets/community_popups.dart';
 import '../../../core/widgets/community_text_field.dart';
 import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/feedback_card.dart';
+import '../../../core/widgets/refresh_buttons.dart';
 import '../../../data/models/feedback_item.dart';
 
 /// What the user chose in [EditFeedbackSheet]. Closing it any other way
@@ -33,37 +34,20 @@ class DeleteFeedbackFromEdit extends EditFeedbackResult {
   const DeleteFeedbackFromEdit();
 }
 
-/// Sizes measured on Figma's "edit Feedback" sheet (Settings-11).
+/// Sizes of the "edit Feedback" sheet (Settings-11's layout, on the
+/// refreshed 8 pt grid).
 abstract final class EditFeedbackMetrics {
-  static const titleGap = 28.0;
-  static const typeBoxSize = Size(185, 47);
-  static const typeBoxRadius = 4.0;
-
-  /// "Type" at 7 from the left; its cap top 5 below the border, the
-  /// value's baseline 8 above it (the text boxes start a little higher).
-  static const typeBoxPadding = EdgeInsets.fromLTRB(7, 2.5, 7, 3);
-  static const typeValueLeft = 10.0;
-  static const typeLabelHeight = 17 / 14;
-  static const typeValueHeight = 1.2;
-
-  /// Not in Figma (0 there): iOS emoji reach higher than Figma's, and
-  /// touched "Type" without it. Makes the box 49.5 instead of 47.
-  static const typeLabelGap = 3.0;
-
-  /// Between an emoji and its text, as on the feedback card. The emoji
-  /// keeps its own width: iOS draws them wider than Figma's 💡.
-  static const emojiGap = 4.0;
-  static const typeToCard = 22.5;
-  static const cardPadding = EdgeInsets.fromLTRB(12, 10.5, 12, 19.5);
-  static const cardEmojiLeft = 2.0;
-  static const cardHeaderGap = 12.0;
-  static const cardToActions = 25.5;
+  /// Figma's type box width; at least 56 high for its two lines.
+  static const refreshedTypeBoxSize = Size(185, 56);
+  static const refreshedTypeBoxPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 8);
+  static const refreshedTypeToCard = 16.0;
 }
 
-/// "edit Feedback" (Settings-11): the type, then the text in the card, and
-/// ✗, a red 🗑 and ✓. An Improvement and an Idea can switch to each other;
-/// a Problem keeps its type and edits only "What went wrong?". The 🗑 shows
-/// only with [canDelete] and asks first.
+/// "edit Feedback" (Settings-11, refreshed look): the type, then the text
+/// in the card, then Cancel and Save, with Delete on its own row. An
+/// Improvement and an Idea can switch to each other; a Problem keeps its
+/// type and edits only "What went wrong?". Delete shows only with
+/// [canDelete] and asks first.
 class EditFeedbackSheet extends StatefulWidget {
   const EditFeedbackSheet({super.key, required this.item, required this.maxLength, required this.canDelete});
 
@@ -138,8 +122,12 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
 
   @override
   Widget build(BuildContext context) {
+    // Refreshed look even when opened without showCommunitySheet's flag.
+    return CommunityRefresh(child: Builder(builder: _build));
+  }
+
+  Widget _build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final theme = Theme.of(context);
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
       // Above the keyboard while typing.
@@ -147,11 +135,12 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
+          // The drag handle above already leaves room at the top.
           padding: const EdgeInsets.fromLTRB(
-            CommunityTokens.screenPadding,
-            28,
-            CommunityTokens.screenPadding,
-            CommunityTokens.actionsBottomGap,
+            RefreshTokens.sheetPadding,
+            0,
+            RefreshTokens.sheetPadding,
+            RefreshTokens.sheetPadding,
           ),
           child: ValueListenableBuilder<TextEditingValue>(
             valueListenable: _text,
@@ -161,21 +150,17 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      l.editFeedbackTitle,
+                      sentenceCase(l.editFeedbackTitle),
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.onSurface,
-                      ),
+                      style: RefreshTokens.title(context),
                     ),
-                    const SizedBox(height: EditFeedbackMetrics.titleGap),
+                    const SizedBox(height: RefreshTokens.sheetPadding),
                     Center(
                       child: Builder(
                         builder: (anchor) => _TypeBox(type: _type, onTap: _isProblem ? null : () => _pickType(anchor)),
                       ),
                     ),
-                    const SizedBox(height: EditFeedbackMetrics.typeToCard),
+                    const SizedBox(height: EditFeedbackMetrics.refreshedTypeToCard),
                     _TextCard(
                       type: _type,
                       number: widget.item.number,
@@ -183,7 +168,7 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
                       hint: _isProblem ? l.problemDescriptionHint : l.topicHint,
                       maxLength: widget.maxLength,
                     ),
-                    const SizedBox(height: EditFeedbackMetrics.cardToActions),
+                    const SizedBox(height: RefreshTokens.sheetPadding),
                     CommunityFormActions(
                       cancelLabel: l.cancel,
                       submitLabel: l.save,
@@ -202,8 +187,9 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
   }
 }
 
-/// The Type box: "Type" small at the top, the emoji and the type below.
-/// Opens the Improvement/Idea menu; a Problem's box does nothing.
+/// The Type box (refreshed look): filled, radius 12, "Type" small at the
+/// top, the emoji and the type below. Opens the Improvement/Idea menu with
+/// a ripple; a Problem's box does nothing.
 class _TypeBox extends StatelessWidget {
   const _TypeBox({required this.type, required this.onTap});
 
@@ -213,76 +199,58 @@ class _TypeBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final theme = Theme.of(context);
     final textScaler = MediaQuery.textScalerOf(context);
-    // Fixed line heights, so the two lines fill Figma's 47 pt box whatever
-    // line height the host's text theme has.
-    final label = theme.textTheme.bodyMedium?.copyWith(
-      fontSize: 14,
-      height: EditFeedbackMetrics.typeLabelHeight,
-      fontWeight: FontWeight.w400,
-      color: CommunityColors.muted(context),
-    );
-    final value = CommunityTextField.textStyle(context)?.copyWith(height: EditFeedbackMetrics.typeValueHeight);
-    final radius = BorderRadius.circular(EditFeedbackMetrics.typeBoxRadius);
+    final fill = RefreshColors.field(context);
+    final radius = BorderRadius.circular(RefreshTokens.controlRadius);
+    const size = EditFeedbackMetrics.refreshedTypeBoxSize;
     return Semantics(
       button: onTap != null,
       label: l.typeFieldLabel,
       value: feedbackTypeLabel(l, type),
       excludeSemantics: true,
       child: Material(
-        color: theme.colorScheme.surface,
-        shape: RoundedRectangleBorder(
-          // Figma's #525252 on black: white at 32%.
-          side: BorderSide(color: theme.colorScheme.onSurface.withValues(alpha: 0.32)),
-          borderRadius: radius,
-        ),
+        color: fill,
+        shape: RoundedRectangleBorder(borderRadius: radius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
             // Grows with large text instead of clipping it.
             constraints: BoxConstraints(
-              minWidth: EditFeedbackMetrics.typeBoxSize.width,
-              maxWidth: EditFeedbackMetrics.typeBoxSize.width * textScaler.scale(1).clamp(1.0, 1.6),
-              minHeight: EditFeedbackMetrics.typeBoxSize.height,
+              minWidth: size.width,
+              maxWidth: size.width * textScaler.scale(1).clamp(1.0, 1.6),
+              minHeight: size.height,
             ),
-            // The label at the top and the value at the bottom, as in Figma,
-            // however tall the box gets.
-            child: IntrinsicHeight(
-              child: Padding(
-                padding: EditFeedbackMetrics.typeBoxPadding,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l.typeFieldLabel, style: label, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: EditFeedbackMetrics.typeLabelGap),
-                    Padding(
-                      padding: EdgeInsets.only(
-                        left: EditFeedbackMetrics.typeValueLeft - EditFeedbackMetrics.typeBoxPadding.left,
+            child: Padding(
+              padding: EditFeedbackMetrics.refreshedTypeBoxPadding,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l.typeFieldLabel,
+                    style: RefreshTokens.meta(context, on: fill),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      EmojiText(feedbackTypeEmoji(type), size: 18),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          feedbackTypeLabel(l, type),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: RefreshTokens.body(context, weight: FontWeight.w500)?.copyWith(height: 1.25),
+                        ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            feedbackTypeEmoji(type),
-                            style: emojiStyle(20).copyWith(height: EditFeedbackMetrics.typeValueHeight),
-                          ),
-                          const SizedBox(width: EditFeedbackMetrics.emojiGap),
-                          Flexible(
-                            child: Text(
-                              feedbackTypeLabel(l, type),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: value,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
@@ -310,37 +278,28 @@ class _TextCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final onSurface = theme.colorScheme.onSurface;
+    final card = RefreshColors.card(context);
     // No borders or fill of the host app's input theme: the card is the box.
     const none = InputBorder.none;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border.all(color: CommunityColors.border(context)),
-        borderRadius: BorderRadius.circular(CommunityTokens.cardRadius),
+        color: card,
+        border: Border.all(color: RefreshColors.faintBorder(context)),
+        borderRadius: BorderRadius.circular(RefreshTokens.cardRadius),
       ),
       child: Padding(
-        padding: EditFeedbackMetrics.cardPadding,
+        padding: const EdgeInsets.all(RefreshTokens.cardPadding),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                const SizedBox(width: EditFeedbackMetrics.cardEmojiLeft),
                 EmojiText(feedbackTypeEmoji(type), size: 20),
-                const SizedBox(width: EditFeedbackMetrics.emojiGap),
-                Text(
-                  '#$number',
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w200,
-                    color: onSurface,
-                  ),
-                ),
+                const SizedBox(width: 8),
+                Text('#$number', style: RefreshTokens.meta(context, on: card)?.copyWith(fontSize: RefreshTokens.bodySize)),
               ],
             ),
-            const SizedBox(height: EditFeedbackMetrics.cardHeaderGap),
+            const SizedBox(height: 12),
             TextField(
               controller: controller,
               maxLength: maxLength,
@@ -352,7 +311,7 @@ class _TextCard extends StatelessWidget {
               buildCounter: CommunityTextField.counter,
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: CommunityTextField.hintStyle(context),
+                hintStyle: RefreshTokens.body(context, color: RefreshColors.meta(context, on: card)),
                 isDense: true,
                 filled: false,
                 contentPadding: EdgeInsets.zero,

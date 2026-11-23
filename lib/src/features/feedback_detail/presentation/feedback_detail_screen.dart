@@ -229,6 +229,7 @@ class FeedbackDetailScreen extends StatelessWidget {
     final result = await showCommunitySheet<EditFeedbackResult>(
       context,
       barrierColor: CommunityTokens.sheetScrim,
+      refreshed: true,
       builder: (_) => EditFeedbackSheet(
         item: item,
         maxLength: FeedbackDetailController.maxFeedbackLength,

@@ -7,6 +7,7 @@ import 'package:community_package/src/data/models/feedback_item.dart';
 import 'package:community_package/src/features/admin/presentation/admin_edit_feedback_sheet.dart';
 import 'package:community_package/src/features/admin/presentation/admin_login_popup.dart';
 import 'package:community_package/src/data/models/timeline_event.dart';
+import 'package:community_package/src/features/feedback_detail/presentation/edit_feedback_sheet.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/timeline_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -211,6 +212,42 @@ void main() {
           final status = find.descendant(of: find.byType(InputDecorator), matching: find.text(l.statusInProgress));
           final fill = RefreshColors.field(tester.element(status));
           expect(RefreshColors.contrast(textColor(tester, status), fill), greaterThanOrEqualTo(4.5));
+        });
+      }
+    }
+  });
+
+  group('Edit Feedback sheet', () {
+    final item = FeedbackItem.fromJson(feedbackJson(3, type: 'idea', isMine: true));
+    for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
+      for (final code in communityLanguages) {
+        testWidgets('$name, $code at 320 px: fits; type box, card and text read at 4.5:1', (tester) async {
+          await pumpLocalized(
+            tester,
+            _opener((_) => EditFeedbackSheet(item: item, maxLength: 2000, canDelete: true)),
+            theme: theme,
+            locale: code,
+            size: const Size(320, 568),
+          );
+          await _open(tester);
+          expect(tester.takeException(), isNull);
+          final l = CommunityLocalizations.forLocale(Locale(code));
+          final sheet = find.byType(EditFeedbackSheet);
+          _expectRefreshedPopup(tester, sheet);
+          // Cancel, Save, Delete.
+          expect(find.descendant(of: sheet, matching: find.byType(RefreshButton)), findsNWidgets(3));
+          final fill = RefreshColors.field(tester.element(sheet));
+          final card = RefreshColors.card(tester.element(sheet));
+          for (final (text, on) in [
+            (l.typeFieldLabel, fill),
+            (l.typeIdea, fill),
+            ('#3', card),
+          ]) {
+            final finder = find.descendant(of: sheet, matching: find.text(text));
+            expect(RefreshColors.contrast(textColor(tester, finder), on), greaterThanOrEqualTo(4.5), reason: text);
+          }
+          final field = tester.widget<TextField>(find.descendant(of: sheet, matching: find.byType(TextField)));
+          expect(RefreshColors.contrast(field.style!.color!, card), greaterThanOrEqualTo(4.5));
         });
       }
     }
