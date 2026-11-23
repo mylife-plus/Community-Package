@@ -1,14 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/di/community_dependencies.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/l10n/community_localizations.dart';
 import '../../../core/navigation/community_navigator.dart';
 import '../../../core/state/loading_state.dart';
-import '../../../core/theme/community_icons.dart';
 import '../../../core/theme/community_tokens.dart';
 import '../../../core/theme/refresh_style.dart';
 import '../../../core/utils/formatters.dart';
@@ -20,6 +18,7 @@ import '../../../core/widgets/controller_scope.dart';
 import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/feedback_card.dart';
 import '../../../core/widgets/feedback_card_skeleton.dart';
+import '../../../core/widgets/refresh_buttons.dart';
 import '../../../data/models/costs_tips.dart';
 import '../../../data/models/feedback_item.dart';
 import '../../privacy/presentation/post_gate.dart';
@@ -144,6 +143,7 @@ class CostsTipsScreen extends StatelessWidget {
     return showCommunitySheet<void>(
       context,
       barrierColor: CommunityTokens.addSheetScrim,
+      refreshed: true,
       builder:
           (_) =>
               controller.tab == CostsTipsTab.costs
@@ -342,16 +342,16 @@ class CostsTipsSwitch extends StatelessWidget {
 }
 
 /// "Total" and the tab's total, centred: red for costs, green for tips.
-/// For the admin, a + at the right (specs.md: x353, 21×21, #909090).
+/// For the admin, a round 48 + at the right (refreshed look, a line icon
+/// like the toolbar's).
 class _TotalRow extends StatelessWidget {
   const _TotalRow({required this.controller, required this.onAdd});
 
   final CostsTipsController controller;
   final VoidCallback onAdd;
 
-  /// The + ends 16 from the screen's right edge; its tap area is wider.
-  static const _addTapSize = Size(44, 40);
-  static const _addRight = 16.0 - (44 - CommunityTokens.toolbarIconSize) / 2;
+  /// The + button to the screen's right edge, as in the headers.
+  static const _addRight = 8.0;
 
   @override
   Widget build(BuildContext context) {
@@ -381,7 +381,7 @@ class _TotalRow extends StatelessWidget {
       children: [
         // Room for the + on both sides keeps the total centred.
         Padding(
-          padding: EdgeInsets.symmetric(horizontal: _addRight + _addTapSize.width),
+          padding: const EdgeInsets.symmetric(horizontal: _addRight + RefreshTokens.minTarget),
           child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: total)),
         ),
         Positioned(
@@ -389,29 +389,12 @@ class _TotalRow extends StatelessWidget {
           top: 0,
           bottom: 0,
           child: Center(
-            child: Tooltip(
-              message: isCosts ? l.addCost : l.addTip,
-              child: Semantics(
-                button: true,
-                label: isCosts ? l.addCost : l.addTip,
-                excludeSemantics: true,
-                child: InkResponse(
-                  onTap: onAdd,
-                  radius: _addTapSize.height / 2,
-                  child: SizedBox.fromSize(
-                    size: _addTapSize,
-                    child: Center(
-                      child: SvgPicture.asset(
-                        CommunityIcons.add,
-                        package: CommunityIcons.package,
-                        width: CommunityTokens.toolbarIconSize,
-                        height: CommunityTokens.toolbarIconSize,
-                        colorFilter: ColorFilter.mode(CommunityColors.muted(context), BlendMode.srcIn),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+            child: RefreshIconButton(
+              tooltip: isCosts ? l.addCost : l.addTip,
+              onPressed: onAdd,
+              iconSize: RefreshTokens.toolbarIconSize,
+              color: RefreshColors.meta(context, on: theme.scaffoldBackgroundColor),
+              icon: const Icon(Icons.add_rounded),
             ),
           ),
         ),
