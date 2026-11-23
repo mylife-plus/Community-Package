@@ -231,4 +231,35 @@ void main() {
       });
     }
   }
+
+  group('Date box', () {
+    const expected = {
+      'en': 'Nov 23, 2026',
+      'de': '23. Nov. 2026',
+      'es': '23 nov 2026',
+      'fr': '23 nov. 2026',
+      'pt': '23 de nov. de 2026',
+    };
+    for (final MapEntry(key: code, value: text) in expected.entries) {
+      testWidgets('$code: the month as a word, on one line at 320 px', (tester) async {
+        await pumpLocalized(
+          tester,
+          Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: DateBox(day: DateTime(2026, 11, 23), onChanged: (_) {}, today: DateTime(2026, 11, 23)),
+            ),
+          ),
+          locale: code,
+          size: const Size(320, 568),
+        );
+        expect(tester.takeException(), isNull);
+        final date = find.text(text);
+        expect(date, findsOneWidget);
+        // One line: as high as a single line of its style.
+        final style = tester.widget<Text>(date).style!;
+        expect(tester.getSize(date).height, lessThanOrEqualTo(style.fontSize! * (style.height ?? 1.5) + 1));
+      });
+    }
+  });
 }
