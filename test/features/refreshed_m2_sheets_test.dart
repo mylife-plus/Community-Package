@@ -3,12 +3,15 @@ import 'package:community_package/src/core/theme/refresh_style.dart';
 import 'package:community_package/src/core/widgets/community_popups.dart';
 import 'package:community_package/src/core/widgets/refresh_buttons.dart';
 import 'package:community_package/src/core/widgets/translation_toggle.dart';
+import 'package:community_package/src/data/models/feedback_item.dart';
+import 'package:community_package/src/features/admin/presentation/admin_edit_feedback_sheet.dart';
 import 'package:community_package/src/features/admin/presentation/admin_login_popup.dart';
 import 'package:community_package/src/data/models/timeline_event.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/timeline_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/feedback_json.dart';
 import '../helpers/host_themes.dart';
 import '../helpers/localized_app.dart';
 
@@ -174,6 +177,40 @@ void main() {
           expect(RefreshColors.contrast(textColor(tester, title), sheet), greaterThanOrEqualTo(4.5));
           final field = tester.widget<TextField>(find.byType(TextField).first);
           expect(field.decoration?.filled, isTrue);
+        });
+      }
+    }
+  });
+
+  group('Admin edit sheet', () {
+    final item = FeedbackItem.fromJson(
+      feedbackJson(3, status: 'in_progress', costCents: 5000, githubUrl: 'https://github.com/a/b/issues/1'),
+    );
+    for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
+      for (final code in communityLanguages) {
+        testWidgets('$name, $code at 320 px: fits; filled fields, the status at 4.5:1, 48 high buttons', (tester) async {
+          await pumpLocalized(
+            tester,
+            _opener((_) => AdminEditFeedbackSheet(item: item)),
+            theme: theme,
+            locale: code,
+            size: const Size(320, 640),
+          );
+          await _open(tester);
+          expect(tester.takeException(), isNull);
+          final l = CommunityLocalizations.forLocale(Locale(code));
+          final sheet = find.byType(AdminEditFeedbackSheet);
+          _expectRefreshedPopup(tester, sheet);
+          // Cancel, Save, Block user, Delete.
+          expect(find.descendant(of: sheet, matching: find.byType(RefreshButton)), findsNWidgets(4));
+          final title = find.text(sentenceCase(l.editFeedbackTitle));
+          expect(tester.widget<Text>(title).style?.fontSize, RefreshTokens.titleSize);
+          for (final field in tester.widgetList<TextField>(find.descendant(of: sheet, matching: find.byType(TextField)))) {
+            expect(field.decoration?.filled, isTrue);
+          }
+          final status = find.descendant(of: find.byType(InputDecorator), matching: find.text(l.statusInProgress));
+          final fill = RefreshColors.field(tester.element(status));
+          expect(RefreshColors.contrast(textColor(tester, status), fill), greaterThanOrEqualTo(4.5));
         });
       }
     }

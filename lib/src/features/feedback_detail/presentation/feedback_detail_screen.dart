@@ -184,6 +184,7 @@ class FeedbackDetailScreen extends StatelessWidget {
     final result = await showCommunitySheet<AdminEditResult>(
       context,
       barrierColor: CommunityTokens.sheetScrim,
+      refreshed: true,
       builder: (_) => AdminEditFeedbackSheet(item: item),
     );
     if (result == null || !context.mounted) return;

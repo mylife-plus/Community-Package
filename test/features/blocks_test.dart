@@ -238,7 +238,7 @@ void main() {
         await tapAndSettle(tester, pencil);
         expect(find.byType(AdminEditFeedbackSheet), findsOneWidget);
         expect(blockButton, findsNothing);
-        expect(find.byTooltip('delete'), findsOneWidget);
+        expect(find.text('Delete'), findsOneWidget);
       });
     }
 

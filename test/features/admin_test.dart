@@ -245,7 +245,7 @@ void main() {
       await tapAndSettle(tester, pencil);
       expect(find.byType(AdminEditFeedbackSheet), findsOneWidget);
       // 🗑 also with a status set.
-      expect(find.byTooltip('delete'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
 
       await tapAndSettle(tester, find.bySemanticsLabel('Progress'));
       await tapAndSettle(tester, find.descendant(of: find.byType(Overlay), matching: find.text('done')).last);
@@ -258,7 +258,7 @@ void main() {
         _admin,
         feedbackJson(3, status: 'done', costCents: 4999, githubUrl: 'https://github.com/a/b/issues/7'),
       );
-      await tapAndSettle(tester, find.byTooltip('save'));
+      await tapAndSettle(tester, find.text('Save'));
 
       final patch = backend.requests.lastWhere((r) => r.method == 'PATCH');
       expect(patch.headers['Authorization'], 'Bearer tok');
@@ -291,7 +291,7 @@ void main() {
       await tapAndSettle(tester, find.bySemanticsLabel('Progress'));
       await tapAndSettle(tester, find.text('no status'));
       backend.answerAt('PATCH', _admin, feedbackJson(3));
-      await tapAndSettle(tester, find.byTooltip('save'));
+      await tapAndSettle(tester, find.text('Save'));
       expect(jsonDecode(backend.requests.last.body), {'status': null, 'costCents': null, 'githubUrl': null});
     });
 
@@ -302,7 +302,7 @@ void main() {
       await tester.pump();
       await tester.enterText(find.widgetWithText(TextField, 'GitHub issue link'), 'https://gitlab.com/a');
       await tester.pump();
-      await tapAndSettle(tester, find.byTooltip('save'));
+      await tapAndSettle(tester, find.text('Save'));
       expect(find.text('Enter an amount like 50 or 49.99.'), findsOneWidget);
       expect(find.text('Enter a link that starts with https://github.com/'), findsOneWidget);
       expect(backend.requests.where((r) => r.method == 'PATCH'), isEmpty);
@@ -311,19 +311,19 @@ void main() {
     testWidgets('saving nothing new sends nothing', (tester) async {
       await open(tester, admin: true);
       await tapAndSettle(tester, pencil);
-      await tapAndSettle(tester, find.byTooltip('save'));
+      await tapAndSettle(tester, find.text('Save'));
       expect(backend.requests.where((r) => r.method == 'PATCH'), isEmpty);
     });
 
     testWidgets('delete asks first, then deletes and leaves the screen', (tester) async {
       await open(tester, admin: true);
       await tapAndSettle(tester, pencil);
-      await tapAndSettle(tester, find.byTooltip('delete'));
+      await tapAndSettle(tester, find.text('Delete'));
       expect(find.text('Delete this feedback and all its comments?'), findsOneWidget);
       await tapAndSettle(tester, find.text('Keep'));
       expect(backend.requests.where((r) => r.method == 'DELETE'), isEmpty);
 
-      await tapAndSettle(tester, find.byTooltip('delete'));
+      await tapAndSettle(tester, find.text('Delete'));
       backend.answerAt('DELETE', _item, {'number': 3});
       await tapAndSettle(tester, find.text('Delete').last);
 
@@ -338,7 +338,7 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Cost'), '5');
       await tester.pump();
       backend.failAt('PATCH', _admin, status: 401, code: 'unauthorized');
-      await tapAndSettle(tester, find.byTooltip('save'));
+      await tapAndSettle(tester, find.text('Save'));
 
       expect(find.text('Admin login expired. Long-press the title to sign in again.'), findsOneWidget);
       expect(backend.admin.isAdmin, isFalse);
@@ -409,7 +409,7 @@ void main() {
         expect(find.widgetWithText(TextField, '50'), findsOneWidget);
         await tester.enterText(find.widgetWithText(TextField, 'Cost'), '1.234');
         await tester.pump();
-        await tapAndSettle(tester, find.byTooltip('save'));
+        await tapAndSettle(tester, find.text('Save'));
         expect(tester.takeException(), isNull);
       });
     }

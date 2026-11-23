@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/l10n/community_localizations.dart';
 import '../../../core/theme/community_tokens.dart';
+import '../../../core/theme/refresh_style.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/community_form_actions.dart';
 import '../../../core/widgets/community_menu.dart';
@@ -10,6 +11,7 @@ import '../../../core/widgets/community_popups.dart';
 import '../../../core/widgets/community_text_field.dart';
 import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/feedback_card.dart';
+import '../../../core/widgets/refresh_buttons.dart';
 import '../../../data/models/feedback_item.dart';
 
 /// What the admin chose in [AdminEditFeedbackSheet]. Closing it any other
@@ -71,10 +73,12 @@ bool isGithubUrl(String text) {
 }
 
 /// "edit Feedback" for the admin (Settings-9, Settings-13): the card, then
-/// Progress, Cost and the GitHub issue link, and ✗, 🚫, a red 🗑 and ✓. The
-/// 🗑 shows for every feedback, also one with a status, and asks first. 🚫
-/// blocks the author (Violation popup, Settings-10). Tapping the card opens
-/// the Edit Feedback sheet for its type and text.
+/// Progress, Cost and the GitHub issue link, then Cancel and Save, with
+/// Block user and Delete on their own row (refreshed look: filled fields,
+/// 48 high buttons). Delete shows for every feedback, also one with a
+/// status, and asks first. Block user blocks the author (Violation popup,
+/// Settings-10). Tapping the card opens the Edit Feedback sheet for its
+/// type and text.
 class AdminEditFeedbackSheet extends StatefulWidget {
   const AdminEditFeedbackSheet({super.key, required this.item});
 
@@ -167,8 +171,12 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
 
   @override
   Widget build(BuildContext context) {
+    // Refreshed look even when opened without showCommunitySheet's flag.
+    return CommunityRefresh(child: Builder(builder: _build));
+  }
+
+  Widget _build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final theme = Theme.of(context);
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     return SheetFields(
       child: Padding(
@@ -177,11 +185,12 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
+          // The drag handle above already leaves room at the top.
           padding: const EdgeInsets.fromLTRB(
-            CommunityTokens.screenPadding,
-            28,
-            CommunityTokens.screenPadding,
-            CommunityTokens.actionsBottomGap,
+            RefreshTokens.sheetPadding,
+            0,
+            RefreshTokens.sheetPadding,
+            RefreshTokens.sheetPadding,
           ),
           child: ListenableBuilder(
             listenable: Listenable.merge([_cost, _github]),
@@ -190,19 +199,13 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  l.editFeedbackTitle,
+                  sentenceCase(l.editFeedbackTitle),
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface,
-                  ),
+                  style: RefreshTokens.title(context),
                 ),
-                // Settings-9: the card 36 under the title, ✗ / ✓ 43 under the
-                // fields.
-                const SizedBox(height: 36),
+                const SizedBox(height: RefreshTokens.sheetPadding),
                 FeedbackCard(item: widget.item, onTap: () => closePopup(context, const EditContentEdit())),
-                const SizedBox(height: 8),
+                const SizedBox(height: RefreshTokens.cardGap),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -211,7 +214,7 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
                         builder: (anchor) => _StatusField(status: _status, onTap: () => _pickStatus(anchor)),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: RefreshTokens.cardGap),
                     Expanded(
                       child: CommunityTextField(
                         controller: _cost,
@@ -227,7 +230,7 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: RefreshTokens.cardGap),
                 CommunityTextField(
                   controller: _github,
                   hint: l.githubIssueLink,
@@ -237,7 +240,7 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
                   textInputAction: TextInputAction.done,
                   errorText: _showErrors && !_githubValid ? l.invalidGithubLink : null,
                 ),
-                const SizedBox(height: 43),
+                const SizedBox(height: RefreshTokens.sheetPadding),
                 CommunityFormActions(
                   cancelLabel: l.cancel,
                   submitLabel: l.save,
@@ -302,7 +305,7 @@ class _StatusField extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: CommunityTextField.textStyle(context)?.copyWith(
-                color: status == null ? null : CommunityColors.of(context).status(status),
+                color: status == null ? null : _statusColor(context, status),
               ),
             ),
           ),
@@ -311,7 +314,7 @@ class _StatusField extends StatelessWidget {
               type: MaterialType.transparency,
               child: InkWell(
                 onTap: onTap,
-                borderRadius: BorderRadius.circular(CommunityTokens.fieldRadius),
+                borderRadius: BorderRadius.circular(RefreshTokens.controlRadius),
               ),
             ),
           ),
@@ -319,4 +322,12 @@ class _StatusField extends StatelessWidget {
       ),
     );
   }
+
+  /// The status colour, raised to 4.5:1 on the filled field.
+  static Color _statusColor(BuildContext context, FeedbackStatus status) => RefreshColors.readable(
+    CommunityColors.of(context).status(status),
+    Theme.of(context).colorScheme.onSurface,
+    RefreshColors.field(context),
+    4.5,
+  );
 }
