@@ -86,6 +86,8 @@ class CommunityLocalizations {
     required this.stepHint,
     required this.problemDescriptionHint,
     required this.similarFeedback,
+    required this.similarSearching,
+    required this.noSimilarFeedback,
     required this.deviceOs,
     required this.deviceApp,
     required this.devicePhone,
@@ -327,6 +329,8 @@ class CommunityLocalizations {
     String? stepHint,
     String? problemDescriptionHint,
     String? similarFeedback,
+    String? similarSearching,
+    String? noSimilarFeedback,
     String? deviceOs,
     String? deviceApp,
     String? devicePhone,
@@ -543,6 +547,8 @@ class CommunityLocalizations {
     stepHint: stepHint ?? this.stepHint,
     problemDescriptionHint: problemDescriptionHint ?? this.problemDescriptionHint,
     similarFeedback: similarFeedback ?? this.similarFeedback,
+    similarSearching: similarSearching ?? this.similarSearching,
+    noSimilarFeedback: noSimilarFeedback ?? this.noSimilarFeedback,
     deviceOs: deviceOs ?? this.deviceOs,
     deviceApp: deviceApp ?? this.deviceApp,
     devicePhone: devicePhone ?? this.devicePhone,
@@ -801,6 +807,12 @@ class CommunityLocalizations {
 
   /// Heading of the similar feedback list under the New Feedback fields.
   final String similarFeedback;
+
+  /// Under the New Feedback fields while a similar search takes a while.
+  final String similarSearching;
+
+  /// Under the New Feedback fields when the search found nothing.
+  final String noSimilarFeedback;
 
   /// Labels of the read-only device boxes.
   final String deviceOs;

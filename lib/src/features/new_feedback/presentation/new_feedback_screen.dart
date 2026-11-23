@@ -142,6 +142,8 @@ class _Form extends StatelessWidget {
                           ),
                           SimilarFeedbackList(
                             items: controller.similar,
+                            searching: controller.similarSearching,
+                            none: controller.noSimilar,
                             onOpen: (item) => _openSimilar(context, item),
                             onReact: (item) => _react(context, item),
                           ),

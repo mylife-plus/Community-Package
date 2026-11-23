@@ -54,12 +54,19 @@ class NewFeedbackController extends GetxController {
   static const similarMinLength = 15;
   static const similarDelay = Duration(milliseconds: 500);
 
+  /// A search that takes longer than this shows "Looking for similar
+  /// feedback…". Quicker answers show no indicator, so it doesn't flash
+  /// (NN/g response-time limits:
+  /// https://www.nngroup.com/articles/response-times-3-important-limits/).
+  static const similarIndicatorDelay = Duration(milliseconds: 300);
+
   final FeedbackRepository _feedback;
   final IdentityRepository _identity;
   final DeviceDetailsSource? _deviceDetailsSource;
   StreamSubscription<Identity>? _identitySubscription;
   StreamSubscription<FeedbackItem>? _itemSubscription;
   Timer? _similarTimer;
+  Timer? _searchingTimer;
   Future<List<FeedbackItem>>? _similarRequest;
   String? _similarText;
   Future<DeviceDetails>? _deviceDetailsRead;
@@ -100,6 +107,13 @@ class NewFeedbackController extends GetxController {
   /// Existing feedback with a similar meaning, best first. Empty until the
   /// text is long enough, and when the search finds nothing or fails.
   List<FeedbackItem> similar = const [];
+
+  /// A search has run for longer than [similarIndicatorDelay].
+  bool similarSearching = false;
+
+  /// The last search worked and found nothing. A failed search stays
+  /// silent: the list is only a hint.
+  bool noSimilar = false;
 
   bool get submitting => submitState == LoadingState.loading;
 
@@ -145,6 +159,7 @@ class NewFeedbackController extends GetxController {
   void onClose() {
     _closed = true;
     _similarTimer?.cancel();
+    _searchingTimer?.cancel();
     _similarRequest = null;
     _identitySubscription?.cancel();
     _itemSubscription?.cancel();
@@ -297,7 +312,7 @@ class NewFeedbackController extends GetxController {
     _similarTimer?.cancel();
     if (text.characters.length < similarMinLength) {
       _similarRequest = null;
-      _showSimilar(const []);
+      _showSimilar(const [], none: false);
       return;
     }
     _similarTimer = Timer(similarDelay, () => unawaited(_searchSimilar(text)));
@@ -306,21 +321,34 @@ class NewFeedbackController extends GetxController {
   Future<void> _searchSimilar(String text) async {
     final request = _feedback.findSimilar(text);
     _similarRequest = request;
+    _searchingTimer?.cancel();
+    _searchingTimer = Timer(similarIndicatorDelay, () {
+      if (_closed || !identical(_similarRequest, request) || similarSearching) return;
+      similarSearching = true;
+      _refresh(force: true);
+    });
     List<FeedbackItem> found;
+    var failed = false;
     try {
       found = await request;
     } on AppError {
       // The list is only a hint: a failed search just shows none.
       found = const [];
+      failed = true;
     }
     // Only the latest search counts; the text changed meanwhile otherwise.
     if (_closed || !identical(_similarRequest, request)) return;
-    _showSimilar(found);
+    _showSimilar(found, none: !failed && found.isEmpty);
   }
 
-  void _showSimilar(List<FeedbackItem> items) {
-    if (_closed || (items.isEmpty && similar.isEmpty)) return;
+  /// Shows [items], or with none, "No similar feedback found" when [none].
+  void _showSimilar(List<FeedbackItem> items, {required bool none}) {
+    if (_closed) return;
+    _searchingTimer?.cancel();
+    if (items.isEmpty && similar.isEmpty && none == noSimilar && !similarSearching) return;
     similar = List.unmodifiable(items);
+    noSimilar = none;
+    similarSearching = false;
     _refresh(force: true);
   }
 
