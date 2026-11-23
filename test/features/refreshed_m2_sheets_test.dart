@@ -1,6 +1,7 @@
 import 'package:community_package/src/core/l10n/community_localizations.dart';
 import 'package:community_package/src/core/theme/refresh_style.dart';
 import 'package:community_package/src/core/widgets/community_popups.dart';
+import 'package:community_package/src/core/widgets/translation_toggle.dart';
 import 'package:community_package/src/data/models/timeline_event.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/timeline_sheet.dart';
 import 'package:flutter/material.dart';
@@ -79,6 +80,46 @@ void main() {
             RefreshColors.contrast(textColor(tester, title), RefreshColors.sheet(tester.element(title))),
             greaterThanOrEqualTo(4.5),
           );
+        });
+      }
+    }
+  });
+
+  group('Show original', () {
+    for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
+      for (final code in communityLanguages) {
+        testWidgets('$name, $code: 48 high, 14 SemiBold, the link colour at 4.5:1 on the card', (tester) async {
+          var taps = 0;
+          await pumpLocalized(
+            tester,
+            Scaffold(
+              body: CommunityRefresh(
+                child: Builder(
+                  builder: (context) => ColoredBox(
+                    color: RefreshColors.card(context),
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: TranslationToggle(showingOriginal: false, onTap: () => taps++),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            theme: theme,
+            locale: code,
+            size: const Size(320, 568),
+          );
+          final l = CommunityLocalizations.forLocale(Locale(code));
+          final toggle = find.byType(TranslationToggle);
+          expect(tester.getSize(toggle).height, 48);
+          final text = tester.widget<Text>(find.text(l.showOriginal));
+          expect(text.style?.fontWeight, FontWeight.w600);
+          expect(text.style?.fontSize, 14);
+          final card = RefreshColors.card(tester.element(toggle));
+          expect(RefreshColors.contrast(text.style!.color!, card), greaterThanOrEqualTo(4.5));
+          expect(find.descendant(of: toggle, matching: find.byType(InkWell)), findsOneWidget);
+          await tester.tap(toggle);
+          expect(taps, 1);
         });
       }
     }
