@@ -498,7 +498,8 @@ class _NewCategoryDialogState extends State<NewCategoryDialog> {
 
 /// The Date box (Settings-20, -22, refreshed look): filled, radius 12,
 /// at least 112×48; caption "Date" in the secondary text size and the day
-/// in the language's short date. Tapping it opens the date picker, from
+/// in the language's short date with the month as a word (Nov 23, 2026;
+/// 23. Nov. 2026). Tapping it opens the date picker, from
 /// 2000 to today.
 class DateBox extends StatelessWidget {
   const DateBox({super.key, required this.day, required this.onChanged, this.today});
@@ -526,7 +527,9 @@ class DateBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final formatted = MaterialLocalizations.of(context).formatCompactDate(day);
+    // The month as a word, so 11/23 and 23/11 can't be confused; in the
+    // language of the date picker it opens.
+    final formatted = MaterialLocalizations.of(context).formatShortDate(day);
     final radius = BorderRadius.circular(RefreshTokens.controlRadius);
     final fill = RefreshColors.field(context);
     return Semantics(

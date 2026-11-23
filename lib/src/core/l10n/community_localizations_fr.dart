@@ -95,6 +95,8 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
         stepHint: 'Étape pour reproduire le problème',
         problemDescriptionHint: "Qu'est-ce qui n'a pas marché ?",
         similarFeedback: 'Feedback similaire',
+        similarSearching: 'Recherche de feedback similaire…',
+        noSimilarFeedback: 'Aucun feedback similaire trouvé',
         deviceOs: 'OS',
         deviceApp: 'App',
         devicePhone: 'Téléphone',

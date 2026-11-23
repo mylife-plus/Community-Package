@@ -148,10 +148,14 @@ void main() {
 
     expect(find.byTooltip('new Feedback'), findsNothing);
     await tap(tester, find.byTooltip('Unlink your ID'));
+    // The ID may break after its hyphens (zero-width spaces).
     expect(
-      find.text(
-        'This will unlink your account ($_id) from all past feedback and comments. '
-        'Once deleted, this cannot be reversed.',
+      find.byWidgetPredicate(
+        (w) =>
+            w is RichText &&
+            w.text.toPlainText().replaceAll('\u200B', '') ==
+                'This will unlink your account ($_id) from all past feedback and comments. '
+                    'Once deleted, this cannot be reversed.',
       ),
       findsOneWidget,
     );
@@ -344,7 +348,13 @@ void main() {
           expect(_dots, findsNWidgets(3));
 
           await tap(tester, find.byTooltip(l.unlinkId));
-          expect(find.text(l.unlinkConfirm(_id)), findsOneWidget);
+          // The ID may break after its hyphens (zero-width spaces).
+          expect(
+            find.byWidgetPredicate(
+              (w) => w is RichText && w.text.toPlainText().replaceAll('\u200B', '') == l.unlinkConfirm(_id),
+            ),
+            findsOneWidget,
+          );
           expect(find.text(sentenceCase(l.delete)), findsOneWidget);
           expect(tester.takeException(), isNull);
         });

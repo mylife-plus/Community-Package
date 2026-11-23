@@ -25,7 +25,7 @@ import '../../privacy/presentation/post_gate.dart';
 import 'add_cost_tip_sheets.dart';
 import 'costs_tips_controller.dart';
 
-/// Costs & Tips (Settings-19, -21): the 🧧 button opens the app's Stripe
+/// Costs & Tips (Settings-19, -21): the Tip button opens the app's Stripe
 /// Payment Link; the switch shows the costs (feedback with a cost set by
 /// the admin) or the tips by year and month. All amounts in USD.
 ///
@@ -197,55 +197,23 @@ class CostsTipsScreen extends StatelessWidget {
   }
 }
 
-/// The 🧧 header button (Settings-19, refreshed look): a round tonal 48
-/// button with 🧧 at 24 and a thin gold edge, so it still stands out as
-/// the tip action.
+/// The Tip header button (Settings-19, refreshed look): a round tonal 48
+/// button with a line coffee icon, like the My History button. The 🧧
+/// emoji stays only as a list marker.
 class TipButton extends StatelessWidget {
   const TipButton({super.key, required this.tooltip, required this.onPressed});
 
   final String tooltip;
   final VoidCallback onPressed;
 
-  static const size = Size.square(RefreshTokens.minTarget);
+  static const icon = Icons.coffee_outlined;
 
   /// The button to the screen's right edge, as on the other headers.
   static const endGap = 8.0;
 
-  static const _emojiSize = 24.0;
-
-  /// Figma's gold edge (#70671C), brightened or darkened until it reaches
-  /// 3:1 on the button (WCAG 1.4.11, non-text contrast).
-  static const _gold = Color(0xFFB59A2B);
-  static const _edgeWidth = 1.5;
-
-  static Color edgeColor(BuildContext context) {
-    final background = RefreshColors.tonal(context, on: Theme.of(context).scaffoldBackgroundColor);
-    return RefreshColors.readable(_gold, Theme.of(context).colorScheme.onSurface, background, 3);
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final background = RefreshColors.tonal(context, on: Theme.of(context).scaffoldBackgroundColor);
-    final shape = CircleBorder(side: BorderSide(color: edgeColor(context), width: _edgeWidth));
-    return Tooltip(
-      message: tooltip,
-      child: Semantics(
-        button: true,
-        label: tooltip,
-        excludeSemantics: true,
-        child: Material(
-          color: background,
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onPressed,
-            customBorder: shape,
-            child: SizedBox.fromSize(size: size, child: const Center(child: EmojiText('🧧', size: _emojiSize))),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      RefreshIconButton(tooltip: tooltip, onPressed: onPressed, tonal: true, icon: const Icon(icon));
 }
 
 /// The Costs / Tips switch (Settings-19, refreshed look): a 48 high track

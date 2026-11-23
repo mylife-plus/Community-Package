@@ -215,12 +215,14 @@ Future<T?> showCommunityDialog<T>(
 
 /// Asks [title] with a [cancelLabel] (outlined, left) and a red
 /// [confirmLabel] (right), as on Edit comment. True only when the user
-/// confirms; tapping outside or back counts as cancel.
+/// confirms; tapping outside or back counts as cancel. [highlight], a part
+/// of [title] such as an ID, is set apart inside the sentence.
 Future<bool> showCommunityConfirm(
   BuildContext context, {
   required String title,
   required String confirmLabel,
   required String cancelLabel,
+  String? highlight,
 }) async {
   final confirmed = await showCommunityDialog<bool>(
     context,
@@ -234,8 +236,8 @@ Future<bool> showCommunityConfirm(
           // a small phone) is taller than the screen allows.
           Flexible(
             child: SingleChildScrollView(
-              child: Text(
-                title,
+              child: Text.rich(
+                _highlighted(dialogContext, title, highlight),
                 textAlign: TextAlign.center,
                 style: RefreshTokens.title(dialogContext)?.copyWith(height: RefreshTokens.bodyLineHeight),
               ),
@@ -259,6 +261,30 @@ Future<bool> showCommunityConfirm(
     ),
   );
   return confirmed ?? false;
+}
+
+/// [text] with [part] in a monospaced face, SemiBold, in the primary colour
+/// at 4.5:1 on the popup. A break may follow each hyphen, so a long ID
+/// wraps between its groups rather than inside one.
+TextSpan _highlighted(BuildContext context, String text, String? part) {
+  final at = part == null || part.isEmpty ? -1 : text.indexOf(part);
+  if (at < 0) return TextSpan(text: text);
+  final scheme = Theme.of(context).colorScheme;
+  return TextSpan(
+    children: [
+      TextSpan(text: text.substring(0, at)),
+      TextSpan(
+        text: part!.replaceAll('-', '-\u200B'),
+        style: TextStyle(
+          fontFamily: 'monospace',
+          fontFamilyFallback: const ['Menlo', 'Courier New'],
+          fontWeight: FontWeight.w600,
+          color: RefreshColors.readable(scheme.primary, scheme.onSurface, RefreshColors.sheet(context), 4.5),
+        ),
+      ),
+      TextSpan(text: text.substring(at + part.length)),
+    ],
+  );
 }
 
 /// Runs [action] behind a blocking loading dialog, the pattern for actions

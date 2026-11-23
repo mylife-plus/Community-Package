@@ -185,6 +185,76 @@ void main() {
       expect(controller.similar, isEmpty);
     });
 
+    testWidgets('a slow search shows the indicator after 300 ms; a quick one never does', (tester) async {
+      final controller = start()..chooseType(FeedbackType.improvement);
+      final slow = Completer<void>();
+      backend.answerAtLater('POST', '/v1/similar', slow.future, _similarJson([feedbackJson(22)]));
+      backend.answerAt('POST', '/v1/similar', _similarJson([]));
+
+      controller.textController.text = _text;
+      await tester.pump(NewFeedbackController.similarDelay);
+      await tester.pump(const Duration(milliseconds: 299));
+      expect(controller.similarSearching, isFalse);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(controller.similarSearching, isTrue);
+
+      slow.complete();
+      await tester.pump();
+      expect(controller.similarSearching, isFalse);
+      expect(controller.similar.map((i) => i.number), [22]);
+
+      // The quick answer comes before the indicator would.
+      var shown = false;
+      void listener() => shown |= controller.similarSearching;
+      controller.addListener(listener);
+      controller.textController.text = '$_text now';
+      await tester.pump(NewFeedbackController.similarDelay);
+      await tester.pump(const Duration(seconds: 1));
+      controller.removeListener(listener);
+      expect(shown, isFalse);
+      expect(controller.noSimilar, isTrue);
+    });
+
+    testWidgets('"no similar feedback" only after a search that worked', (tester) async {
+      final controller = start()..chooseType(FeedbackType.improvement);
+      backend.answerAt('POST', '/v1/similar', _similarJson([]));
+      backend.failAt('POST', '/v1/similar', status: 503);
+
+      controller.textController.text = _text;
+      await tester.pump(NewFeedbackController.similarDelay);
+      await tester.pump();
+      expect(controller.noSimilar, isTrue);
+
+      controller.textController.text = '$_text now';
+      await tester.pump(NewFeedbackController.similarDelay);
+      await tester.pump();
+      expect(controller.noSimilar, isFalse);
+      expect(controller.similarSearching, isFalse);
+    });
+
+    testWidgets('shortening the text clears the indicator and the empty line', (tester) async {
+      final controller = start()..chooseType(FeedbackType.improvement);
+      final slow = Completer<void>();
+      backend.answerAt('POST', '/v1/similar', _similarJson([]));
+      backend.answerAtLater('POST', '/v1/similar', slow.future, _similarJson([feedbackJson(22)]));
+
+      controller.textController.text = _text;
+      await tester.pump(NewFeedbackController.similarDelay);
+      await tester.pump();
+      expect(controller.noSimilar, isTrue);
+      controller.textController.text = 'Print';
+      expect(controller.noSimilar, isFalse);
+
+      controller.textController.text = '$_text now';
+      await tester.pump(NewFeedbackController.similarDelay + NewFeedbackController.similarIndicatorDelay);
+      expect(controller.similarSearching, isTrue);
+      controller.textController.text = 'Print';
+      expect(controller.similarSearching, isFalse);
+      slow.complete();
+      await tester.pump();
+      expect(controller.similar, isEmpty);
+    });
+
     testWidgets('a Problem searches with its description and numbered steps', (tester) async {
       final controller = start()..chooseType(FeedbackType.problem);
       controller.editStep(controller.steps.first.id, 'Open the scanner');

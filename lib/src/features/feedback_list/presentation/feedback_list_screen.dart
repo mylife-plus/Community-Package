@@ -171,6 +171,7 @@ class FeedbackListScreen extends StatelessWidget {
     final confirmed = await showCommunityConfirm(
       context,
       title: l.unlinkConfirm(id),
+      highlight: id,
       confirmLabel: l.delete,
       cancelLabel: l.cancel,
     );

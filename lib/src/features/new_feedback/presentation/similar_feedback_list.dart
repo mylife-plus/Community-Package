@@ -8,11 +8,28 @@ import '../../../data/models/feedback_item.dart';
 
 /// "similar Feedback" under the New Feedback fields: existing feedback with
 /// a similar meaning, so the user can open one, heart it or comment instead
-/// of posting the same again. Nothing shows while [items] is empty.
+/// of posting the same again. Without cards, a quiet grey line says a slow
+/// search is running or that the last one found nothing; otherwise nothing
+/// shows. The line is a live region, so screen readers announce it without
+/// moving focus (WCAG 4.1.3:
+/// https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html).
 class SimilarFeedbackList extends StatelessWidget {
-  const SimilarFeedbackList({super.key, required this.items, required this.onOpen, required this.onReact});
+  const SimilarFeedbackList({
+    super.key,
+    required this.items,
+    this.searching = false,
+    this.none = false,
+    required this.onOpen,
+    required this.onReact,
+  });
 
   final List<FeedbackItem> items;
+
+  /// A search is taking a while.
+  final bool searching;
+
+  /// The last search found nothing.
+  final bool none;
   final ValueChanged<FeedbackItem> onOpen;
   final ValueChanged<FeedbackItem> onReact;
 
@@ -22,7 +39,7 @@ class SimilarFeedbackList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) return const SizedBox.shrink();
+    if (items.isEmpty) return _status(context);
     return Padding(
       padding: const EdgeInsets.only(top: topGap),
       child: Column(
@@ -40,6 +57,20 @@ class SimilarFeedbackList extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _status(BuildContext context) {
+    if (!searching && !none) return const SizedBox.shrink();
+    final l = CommunityLocalizations.of(context);
+    // Text only, no spinner: background content loads without one
+    // (ux-standards.md), and the line is enough of a hint.
+    return Padding(
+      padding: const EdgeInsets.only(top: topGap),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(searching ? l.similarSearching : l.noSimilarFeedback, style: RefreshTokens.meta(context)),
       ),
     );
   }

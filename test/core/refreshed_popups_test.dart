@@ -56,14 +56,43 @@ Future<BuildContext> _pump(
 
 void main() {
   group('confirm dialog', () {
+    const id = '3f2c9a1e-7b4d-4e8a-9c1f-2a6b8d0e5f71';
+
     Future<void> openUnlink(BuildContext context) async {
       final l = CommunityLocalizations.of(context);
       showCommunityConfirm(
         context,
-        title: l.unlinkConfirm('3f2c9a1e-7b4d-4e8a-9c1f-2a6b8d0e5f71'),
+        title: l.unlinkConfirm(id),
+        highlight: id,
         confirmLabel: l.delete,
         cancelLabel: l.cancel,
       );
+    }
+
+    for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
+      testWidgets('$name: the ID stands out inside the unchanged sentence', (tester) async {
+        final context = await _pump(tester, theme: theme);
+        openUnlink(context);
+        await tester.pumpAndSettle();
+
+        final l = CommunityLocalizations.of(context);
+        final text = tester.widget<RichText>(
+          find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().contains('3f2c9a1e')),
+        );
+        expect(text.text.toPlainText().replaceAll('\u200B', ''), l.unlinkConfirm(id));
+        final spans = <TextSpan>[];
+        text.text.visitChildren((span) {
+          if (span is TextSpan && (span.text?.contains('3f2c9a1e') ?? false)) spans.add(span);
+          return true;
+        });
+        final style = spans.single.style!;
+        expect(style.fontFamily, 'monospace');
+        expect(style.fontWeight, FontWeight.w600);
+        // A break may follow each hyphen, so the ID wraps between groups.
+        expect(spans.single.text, contains('-\u200B'));
+        final sheet = RefreshColors.sheet(tester.element(find.byType(Dialog)));
+        expect(RefreshColors.contrast(style.color!, sheet), greaterThanOrEqualTo(4.5));
+      });
     }
 
     testWidgets('Cancel on the left, the red action on the right, 48 high', (tester) async {

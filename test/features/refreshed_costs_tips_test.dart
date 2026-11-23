@@ -96,20 +96,18 @@ void main() {
     expect(tester.getRect(cards.at(1)).top - tester.getRect(cards.first).bottom, 12);
   });
 
-  testWidgets('the 🧧 button: round, 48, tonal, 🧧 at 24, a thin gold edge at 3:1', (tester) async {
+  testWidgets('the Tip button: a round tonal 48 button with a line coffee icon, like My History', (tester) async {
     await start(tester);
     final button = find.byType(TipButton);
-    expect(tester.getSize(button), const Size(48, 48));
+    final iconButton = find.descendant(of: button, matching: find.byType(RefreshIconButton));
+    expect(tester.widget<RefreshIconButton>(iconButton).tonal, isTrue);
+    expect(find.descendant(of: button, matching: find.byIcon(Icons.coffee_outlined)), findsOneWidget);
+    expect(tester.getSize(find.descendant(of: button, matching: find.byType(InkWell)).first), const Size(48, 48));
     expect(tester.getRect(button).right, 390 - 8);
-    final material = tester.widget<Material>(find.descendant(of: button, matching: find.byType(Material)).first);
-    final shape = material.shape! as CircleBorder;
-    expect(shape.side.width, 1.5);
-    expect(RefreshColors.contrast(shape.side.color, material.color!), greaterThanOrEqualTo(3));
-    // Gold: more red and green than blue.
-    expect(shape.side.color.b, lessThan(shape.side.color.g));
-    final context = tester.element(button);
-    expect(material.color, RefreshColors.tonal(context, on: Theme.of(context).scaffoldBackgroundColor));
-    expect(tester.getSize(find.descendant(of: button, matching: find.text('🧧'))).height, greaterThanOrEqualTo(24));
+    // No emoji and no gold edge.
+    expect(find.descendant(of: button, matching: find.text('🧧')), findsNothing);
+    final shape = tester.widget<Material>(find.descendant(of: button, matching: find.byType(Material)).first).shape;
+    expect(shape is OutlinedBorder ? shape.side : BorderSide.none, BorderSide.none);
   });
 
   testWidgets('the switch: 48 high, radius 12; the selected half has a tonal primary fill, no edge', (tester) async {
@@ -231,4 +229,35 @@ void main() {
       });
     }
   }
+
+  group('Date box', () {
+    const expected = {
+      'en': 'Nov 23, 2026',
+      'de': '23. Nov. 2026',
+      'es': '23 nov 2026',
+      'fr': '23 nov. 2026',
+      'pt': '23 de nov. de 2026',
+    };
+    for (final MapEntry(key: code, value: text) in expected.entries) {
+      testWidgets('$code: the month as a word, on one line at 320 px', (tester) async {
+        await pumpLocalized(
+          tester,
+          Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: DateBox(day: DateTime(2026, 11, 23), onChanged: (_) {}, today: DateTime(2026, 11, 23)),
+            ),
+          ),
+          locale: code,
+          size: const Size(320, 568),
+        );
+        expect(tester.takeException(), isNull);
+        final date = find.text(text);
+        expect(date, findsOneWidget);
+        // One line: as high as a single line of its style.
+        final style = tester.widget<Text>(date).style!;
+        expect(tester.getSize(date).height, lessThanOrEqualTo(style.fontSize! * (style.height ?? 1.5) + 1));
+      });
+    }
+  });
 }
