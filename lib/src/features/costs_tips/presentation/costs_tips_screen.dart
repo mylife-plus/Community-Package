@@ -63,61 +63,58 @@ class CostsTipsScreen extends StatelessWidget {
             CommunityDependencies.adminRepository,
           ),
       builder:
-          (controller) => CommunityRefresh(
-            child: Scaffold(
-              appBar: CommunityAppBar(
-                emoji: '🤑',
-                title: l.costsTips,
-                refreshed: true,
-                actions: [
-                  if (link != null) ...[
-                    TipButton(
-                      tooltip: l.tipButton,
-                      onPressed: () {
-                        controller.onTipLinkOpened();
-                        CommunityNavigator.openExternalUrl(context, link);
-                      },
-                    ),
-                    const SizedBox(width: TipButton.endGap),
-                  ],
+          (controller) => Scaffold(
+            appBar: CommunityAppBar(
+              emoji: '🤑',
+              title: l.costsTips,
+              actions: [
+                if (link != null) ...[
+                  TipButton(
+                    tooltip: l.tipButton,
+                    onPressed: () {
+                      controller.onTipLinkOpened();
+                      CommunityNavigator.openExternalUrl(context, link);
+                    },
+                  ),
+                  const SizedBox(width: TipButton.endGap),
                 ],
-              ),
-              body: SafeArea(
-                top: false,
-                bottom: false,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    CommunityOfflineBanner(
-                      visible: controller.showOfflineBar,
-                      message: l.offlineShowingSaved,
-                      actionLabel: l.retry,
-                      onAction: () => _refresh(context, controller),
-                    ),
-                    const SizedBox(height: _switchTop),
-                    Center(child: CostsTipsSwitch(selected: controller.tab, onSelected: controller.selectTab)),
-                    const SizedBox(height: _totalRowTop),
-                    SizedBox(
-                      height: _totalRowHeight,
-                      child: _TotalRow(controller: controller, onAdd: () => _add(context, controller)),
-                    ),
-                    Expanded(
-                      child:
-                          controller.tab == CostsTipsTab.costs
-                              ? _CostsBody(
-                                controller: controller,
-                                onRefresh: () => _refresh(context, controller),
-                                onReact: (item) => _react(context, controller, item),
-                                onDelete: (cost) => _deleteCost(context, controller, cost),
-                              )
-                              : _TipsBody(
-                                controller: controller,
-                                onRefresh: () => _refresh(context, controller),
-                                onDelete: (tip) => _deleteTip(context, controller, tip),
-                              ),
-                    ),
-                  ],
-                ),
+              ],
+            ),
+            body: SafeArea(
+              top: false,
+              bottom: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CommunityOfflineBanner(
+                    visible: controller.showOfflineBar,
+                    message: l.offlineShowingSaved,
+                    actionLabel: l.retry,
+                    onAction: () => _refresh(context, controller),
+                  ),
+                  const SizedBox(height: _switchTop),
+                  Center(child: CostsTipsSwitch(selected: controller.tab, onSelected: controller.selectTab)),
+                  const SizedBox(height: _totalRowTop),
+                  SizedBox(
+                    height: _totalRowHeight,
+                    child: _TotalRow(controller: controller, onAdd: () => _add(context, controller)),
+                  ),
+                  Expanded(
+                    child:
+                        controller.tab == CostsTipsTab.costs
+                            ? _CostsBody(
+                              controller: controller,
+                              onRefresh: () => _refresh(context, controller),
+                              onReact: (item) => _react(context, controller, item),
+                              onDelete: (cost) => _deleteCost(context, controller, cost),
+                            )
+                            : _TipsBody(
+                              controller: controller,
+                              onRefresh: () => _refresh(context, controller),
+                              onDelete: (tip) => _deleteTip(context, controller, tip),
+                            ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -143,7 +140,6 @@ class CostsTipsScreen extends StatelessWidget {
     return showCommunitySheet<void>(
       context,
       barrierColor: CommunityTokens.addSheetScrim,
-      refreshed: true,
       builder:
           (_) =>
               controller.tab == CostsTipsTab.costs

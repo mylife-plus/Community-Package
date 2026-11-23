@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../l10n/community_localizations.dart';
-import '../theme/community_icons.dart';
-import '../theme/community_tokens.dart';
 import '../theme/refresh_style.dart';
 import 'community_text_field.dart';
 import 'refresh_buttons.dart';
@@ -65,76 +62,10 @@ class CommunityListToolbar extends StatelessWidget {
   /// The + while not active. Defaults to the other icons' grey.
   final Color? addColor;
 
+  /// Rounded Material icons in 48 px buttons; an active sort or filter
+  /// (and the open +) gets a tonal background.
   @override
   Widget build(BuildContext context) {
-    if (CommunityRefresh.of(context)) return _refreshed(context);
-    return Container(
-      height: CommunityTokens.toolbarHeight,
-      padding: CommunityTokens.toolbarPadding,
-      child: searchOpen
-          ? _SearchField(
-              controller: searchController,
-              hint: searchHint,
-              maxLength: maxSearchLength,
-              onChanged: onSearchChanged,
-              onSubmitted: onSearchSubmitted,
-              onClose: onCloseSearch,
-            )
-          : _buttons(context),
-    );
-  }
-
-  Widget _buttons(BuildContext context) {
-    final l = CommunityLocalizations.of(context);
-    final onAdd = this.onAdd;
-    return Row(
-      children: [
-        Builder(
-          builder: (buttonContext) => _ToolbarButton(
-            icon: CommunityIcons.sort,
-            size: CommunityTokens.sortIconSize,
-            tooltip: l.sortTooltip,
-            active: sortActive,
-            onPressed: () => onSort(buttonContext),
-          ),
-        ),
-        const SizedBox(width: CommunityTokens.toolbarButtonGap),
-        Builder(
-          builder: (buttonContext) => _ToolbarButton(
-            icon: CommunityIcons.filter,
-            size: CommunityTokens.filterIconSize,
-            tooltip: l.filterTooltip,
-            active: filterActive,
-            onPressed: () => onFilter(buttonContext),
-          ),
-        ),
-        const SizedBox(width: CommunityTokens.toolbarButtonGap),
-        _ToolbarButton(
-          icon: CommunityIcons.search,
-          size: CommunityTokens.searchIconSize,
-          tooltip: l.searchTooltip,
-          active: false,
-          onPressed: onOpenSearch,
-        ),
-        const Spacer(),
-        if (onAdd != null)
-          _ToolbarButton(
-            icon: CommunityIcons.add,
-            size: const Size.square(CommunityTokens.toolbarIconSize),
-            tooltip: addTooltip,
-            active: addActive,
-            color: addColor,
-            onPressed: onAdd,
-          ),
-      ],
-    );
-  }
-}
-
-extension on CommunityListToolbar {
-  /// The refreshed toolbar: rounded Material icons in 48 px buttons; an
-  /// active sort or filter (and the open +) gets a tonal background.
-  Widget _refreshed(BuildContext context) {
     final l = CommunityLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final idle = RefreshColors.meta(context, on: Theme.of(context).scaffoldBackgroundColor);
@@ -167,7 +98,7 @@ extension on CommunityListToolbar {
                 onSubmitted: (_) => onSearchSubmitted(),
                 inputFormatters: [LengthLimitingTextInputFormatter(maxSearchLength)],
                 style: RefreshTokens.body(context),
-                decoration: CommunityTextField.refreshedDecoration(
+                decoration: CommunityTextField.decoration(
                   context,
                   hint: searchHint,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -215,134 +146,6 @@ extension on CommunityListToolbar {
             button(icon: Icons.add_rounded, tooltip: addTooltip, active: addActive, onPressed: onAdd),
         ],
       ),
-    );
-  }
-}
-
-class _ToolbarButton extends StatelessWidget {
-  const _ToolbarButton({
-    required this.icon,
-    required this.size,
-    required this.tooltip,
-    required this.active,
-    required this.onPressed,
-    this.color,
-  });
-
-  /// One of [CommunityIcons].
-  final String icon;
-  final Size size;
-  final String? tooltip;
-  final bool active;
-  final VoidCallback onPressed;
-
-  /// While not active. Defaults to [CommunityColors.icon].
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = active ? Theme.of(context).colorScheme.primary : this.color ?? CommunityColors.icon(context);
-    return Semantics(
-      selected: active,
-      child: IconButton(
-        tooltip: tooltip,
-        onPressed: onPressed,
-        icon: SvgPicture.asset(
-          icon,
-          package: CommunityIcons.package,
-          width: size.width,
-          height: size.height,
-          colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-        ),
-      ),
-    );
-  }
-}
-
-/// One-line search field in the toolbar, with the search icon before the
-/// text and a ✗ after it.
-class _SearchField extends StatelessWidget {
-  const _SearchField({
-    required this.controller,
-    required this.hint,
-    required this.maxLength,
-    required this.onChanged,
-    required this.onSubmitted,
-    required this.onClose,
-  });
-
-  final TextEditingController controller;
-  final String hint;
-  final int maxLength;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onSubmitted;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = CommunityLocalizations.of(context);
-    final theme = Theme.of(context);
-    final muted = CommunityColors.muted(context);
-    OutlineInputBorder border(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(CommunityTokens.fieldRadius),
-      borderSide: BorderSide(color: color),
-    );
-
-    return Row(
-      children: [
-        Expanded(
-          child: TextField(
-            controller: controller,
-            autofocus: true,
-            textInputAction: TextInputAction.search,
-            onChanged: onChanged,
-            onSubmitted: (_) => onSubmitted(),
-            // A limit without the counter under the field.
-            inputFormatters: [LengthLimitingTextInputFormatter(maxLength)],
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontSize: 16,
-              fontWeight: FontWeight.w400,
-              color: theme.colorScheme.onSurface,
-            ),
-            // Every part of the decoration is set, so a host's
-            // InputDecorationTheme cannot add a second box (as Inventory's
-            // did inside the Problem steps, S4).
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: theme.textTheme.bodyLarge?.copyWith(
-                fontSize: 16,
-                fontWeight: FontWeight.w300,
-                color: muted,
-              ),
-              filled: true,
-              fillColor: theme.colorScheme.surface,
-              isDense: true,
-              contentPadding: CommunityTokens.searchFieldPadding,
-              constraints: const BoxConstraints.tightFor(height: CommunityTokens.searchFieldHeight),
-              prefixIcon: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: SvgPicture.asset(
-                  CommunityIcons.search,
-                  package: CommunityIcons.package,
-                  width: 16,
-                  height: 17,
-                  colorFilter: ColorFilter.mode(CommunityColors.icon(context), BlendMode.srcIn),
-                ),
-              ),
-              prefixIconConstraints: const BoxConstraints(),
-              border: border(CommunityColors.fieldBorder(context)),
-              enabledBorder: border(CommunityColors.fieldBorder(context)),
-              focusedBorder: border(theme.colorScheme.primary),
-              disabledBorder: border(CommunityColors.fieldBorder(context)),
-            ),
-          ),
-        ),
-        IconButton(
-          tooltip: l.closeSearch,
-          onPressed: onClose,
-          icon: Icon(Icons.close, size: 24, color: CommunityColors.icon(context)),
-        ),
-      ],
     );
   }
 }

@@ -2,10 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// The refreshed look (design refresh, proof of concept on Feedback detail
-/// and Edit Comment). Figma stays the wireframe for layout and flow; these
-/// are the visual values: an 8 pt grid, softer radii, filled fields, real
-/// buttons and 48 px touch targets.
+/// The package's look on every screen. Figma stays the wireframe for layout
+/// and flow; these are the visual values: an 8 pt grid, softer radii, filled
+/// fields, real buttons and 48 px touch targets.
 abstract final class RefreshTokens {
   static const screenPadding = 16.0;
   static const cardPadding = 16.0;
@@ -64,18 +63,6 @@ abstract final class RefreshTokens {
         fontWeight: weight,
         color: color ?? RefreshColors.meta(context, on: on),
       );
-}
-
-/// Turns the refreshed look on for the shared widgets below it. Routes
-/// (sheets, menus) don't inherit it: a sheet that should be refreshed wraps
-/// its own content.
-class CommunityRefresh extends InheritedWidget {
-  const CommunityRefresh({super.key, required super.child});
-
-  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<CommunityRefresh>() != null;
-
-  @override
-  bool updateShouldNotify(CommunityRefresh oldWidget) => false;
 }
 
 /// Surface layers of the refreshed look, from the host's colour scheme.

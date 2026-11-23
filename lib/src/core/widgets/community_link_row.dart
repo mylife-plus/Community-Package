@@ -1,43 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
-import '../theme/community_icons.dart';
 import '../theme/community_tokens.dart';
 import '../theme/refresh_style.dart';
 import 'emoji_text.dart';
 import 'refresh_buttons.dart';
 
-/// Link rows stacked into one rounded block, 1 px apart.
+/// Link rows in one card (radius 16, a faint edge), split by faint
+/// dividers that start under the label.
 class CommunityLinkGroup extends StatelessWidget {
   const CommunityLinkGroup({super.key, required this.rows});
 
   final List<CommunityLinkRow> rows;
 
-  /// The refreshed rows: 56 high, the faint divider starting under the label.
-  static const refreshedRowHeight = 56.0;
-  static const _refreshedEmojiSize = 22.0;
-  static const _refreshedEmojiGap = 12.0;
-  static const _dividerIndent = RefreshTokens.cardPadding + _refreshedEmojiSize + _refreshedEmojiGap;
+  static const rowHeight = 56.0;
+  static const _emojiSize = 22.0;
+  static const _emojiGap = 12.0;
+  static const _dividerIndent = RefreshTokens.cardPadding + _emojiSize + _emojiGap;
 
   @override
   Widget build(BuildContext context) {
-    if (CommunityRefresh.of(context)) return _refreshed(context);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(CommunityTokens.rowRadius),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < rows.length; i++) ...[if (i > 0) const SizedBox(height: CommunityTokens.rowGap), rows[i]],
-        ],
-      ),
-    );
-  }
-}
-
-extension on CommunityLinkGroup {
-  /// The refreshed group: one card (radius 16, a faint edge), the rows
-  /// split by faint dividers.
-  Widget _refreshed(BuildContext context) {
     final border = RefreshColors.faintBorder(context);
     return Material(
       color: RefreshColors.card(context),
@@ -50,7 +31,7 @@ extension on CommunityLinkGroup {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) Divider(height: 1, thickness: 1, indent: CommunityLinkGroup._dividerIndent, color: border),
+            if (i > 0) Divider(height: 1, thickness: 1, indent: _dividerIndent, color: border),
             rows[i],
           ],
         ],
@@ -81,84 +62,21 @@ class CommunityLinkRow extends StatelessWidget {
   /// Read out for [count].
   final String? countLabel;
 
-  /// Hashtag Groups: the count ends where the arrow's 24 px box starts.
-  static const _countGap = 0.0;
-
+  /// On the group's card, 56 high, emoji 22, the label at 15 Medium, a
+  /// rounded chevron in the secondary text colour.
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final onSurface = theme.colorScheme.onSurface;
-    if (CommunityRefresh.of(context)) return _refreshed(context);
-    return Material(
-      color: theme.colorScheme.surface,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          height: CommunityTokens.rowHeight,
-          child: Padding(
-            padding: CommunityTokens.rowPadding,
-            child: Row(
-              children: [
-                EmojiText(emoji, size: CommunityTokens.rowEmojiSize),
-                const SizedBox(width: CommunityTokens.rowEmojiGap),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      color: onSurface,
-                    ),
-                  ),
-                ),
-                if (count > 0) ...[
-                  Semantics(
-                    label: countLabel,
-                    excludeSemantics: countLabel != null,
-                    child: Text(
-                      '$count',
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: CommunityColors.of(context).unreadCount,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: _countGap),
-                ],
-                SvgPicture.asset(
-                  CommunityIcons.arrowRight,
-                  package: CommunityIcons.package,
-                  width: CommunityTokens.iconSize,
-                  height: CommunityTokens.iconSize,
-                  colorFilter: ColorFilter.mode(onSurface, BlendMode.srcIn),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-extension on CommunityLinkRow {
-  /// The refreshed row: on the group's card, 56 high, emoji 22, the label
-  /// at 15 Medium, a rounded chevron in the secondary text colour.
-  Widget _refreshed(BuildContext context) {
     final card = RefreshColors.card(context);
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: CommunityLinkGroup.refreshedRowHeight),
+        constraints: const BoxConstraints(minHeight: CommunityLinkGroup.rowHeight),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: RefreshTokens.cardPadding, vertical: 8),
           child: Row(
             children: [
-              EmojiText(emoji, size: CommunityLinkGroup._refreshedEmojiSize),
-              const SizedBox(width: CommunityLinkGroup._refreshedEmojiGap),
+              EmojiText(emoji, size: CommunityLinkGroup._emojiSize),
+              const SizedBox(width: CommunityLinkGroup._emojiGap),
               Expanded(
                 child: Text(
                   sentenceCase(label),

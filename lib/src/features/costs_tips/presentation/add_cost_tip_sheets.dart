@@ -219,7 +219,6 @@ class _AddCostSheetState extends State<AddCostSheet> {
           ),
         ),
         const SizedBox(height: AddCostSheet.categoryGap),
-        // Its own context, inside the frame's SheetFields.
         Builder(
           builder: (context) => TextField(
             controller: _description,
@@ -444,11 +443,6 @@ class _NewCategoryDialogState extends State<NewCategoryDialog> {
 
   @override
   Widget build(BuildContext context) {
-    // A dialog is a route: it doesn't inherit the sheet's look.
-    return CommunityRefresh(child: Builder(builder: _build));
-  }
-
-  Widget _build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
     final emojiMissing = _showErrors && _emoji == null;
     return SingleChildScrollView(
@@ -803,37 +797,30 @@ class _SheetFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Refreshed look even when opened without showCommunitySheet's flag.
-    return CommunityRefresh(child: Builder(builder: _build));
-  }
-
-  Widget _build(BuildContext context) {
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
-    return SheetFields(
-      child: Padding(
-        padding: EdgeInsets.only(bottom: bottom),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            // The drag handle above already leaves room at the top.
-            padding: const EdgeInsets.fromLTRB(
-              RefreshTokens.sheetPadding,
-              0,
-              RefreshTokens.sheetPadding,
-              RefreshTokens.sheetPadding,
-            ),
-            child: ListenableBuilder(
-              listenable: listenable,
-              builder:
-                  (context, _) => Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(sentenceCase(title), textAlign: TextAlign.center, style: RefreshTokens.title(context)),
-                      ...children,
-                    ],
-                  ),
-            ),
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottom),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          // The drag handle above already leaves room at the top.
+          padding: const EdgeInsets.fromLTRB(
+            RefreshTokens.sheetPadding,
+            0,
+            RefreshTokens.sheetPadding,
+            RefreshTokens.sheetPadding,
+          ),
+          child: ListenableBuilder(
+            listenable: listenable,
+            builder:
+                (context, _) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(sentenceCase(title), textAlign: TextAlign.center, style: RefreshTokens.title(context)),
+                    ...children,
+                  ],
+                ),
           ),
         ),
       ),

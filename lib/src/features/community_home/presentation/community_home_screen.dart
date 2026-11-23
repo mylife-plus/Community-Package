@@ -53,9 +53,7 @@ class CommunityHomeScreen extends StatelessWidget {
   static const _privacySize = 14.0;
 
   @override
-  Widget build(BuildContext context) => CommunityRefresh(child: Builder(builder: _build));
-
-  Widget _build(BuildContext context) {
+  Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
     final theme = Theme.of(context);
     final meta = RefreshColors.meta(context, on: theme.scaffoldBackgroundColor);
@@ -64,7 +62,6 @@ class CommunityHomeScreen extends StatelessWidget {
       appBar: CommunityAppBar(
         emoji: '❤️',
         title: l.communityTitle,
-        refreshed: true,
         // Hidden on purpose: the admin login (requirements, "Admin").
         onTitleLongPress: () => _adminGate().openFromTitle(context),
       ),

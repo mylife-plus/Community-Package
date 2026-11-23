@@ -90,7 +90,6 @@ void main() {
   testWidgets('the screen has the refreshed look: header, cards 16 from the sides, 12 apart', (tester) async {
     await start(tester);
     final screen = find.byType(CostsTipsScreen);
-    expect(find.descendant(of: screen, matching: find.byType(CommunityRefresh)), findsOneWidget);
     expect(tester.getSize(find.descendant(of: screen, matching: find.byType(AppBar))).height, 56);
     final cards = find.byType(FeedbackCard);
     expect(tester.getRect(cards.first).left, 16);

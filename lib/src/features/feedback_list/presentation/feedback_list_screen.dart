@@ -5,7 +5,6 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/l10n/community_localizations.dart';
 import '../../../core/navigation/community_navigator.dart';
 import '../../../core/state/loading_state.dart';
-import '../../../core/theme/community_tokens.dart';
 import '../../../core/theme/refresh_style.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/community_app_bar.dart';
@@ -59,7 +58,7 @@ class FeedbackListScreen extends StatelessWidget {
             identity: CommunityDependencies.identityRepository,
             comments: CommunityDependencies.commentRepository,
           ),
-      builder: (controller) => _look(Scaffold(
+      builder: (controller) => Scaffold(
         appBar: _appBar(context, controller),
         body: Column(
           children: [
@@ -111,15 +110,11 @@ class FeedbackListScreen extends StatelessWidget {
             ),
           ],
         ),
-      )),
+      ),
     );
   }
 
   static const _toolbarTop = 8.0;
-
-  /// Every list (All Feedback, My History, Follow the Progress) has the
-  /// refreshed look.
-  Widget _look(Widget screen) => CommunityRefresh(child: screen);
 
   /// Settings-15: All Feedback has the My History icon on the right, with a
   /// dot while some own feedback has news. Settings-16/17: My History has a
@@ -128,15 +123,14 @@ class FeedbackListScreen extends StatelessWidget {
     final l = CommunityLocalizations.of(context);
     if (controller.scope == FeedbackScope.progress) {
       // Settings-23: no My History icon here.
-      return CommunityAppBar(emoji: '💪', title: l.progress, refreshed: true);
+      return CommunityAppBar(emoji: '💪', title: l.progress);
     }
     if (controller.scope == FeedbackScope.mine) {
       final scheme = Theme.of(context).colorScheme;
       final background = Theme.of(context).scaffoldBackgroundColor;
       return CommunityAppBar(
-        titleIconData: Icons.person_outline_rounded,
+        titleIcon: Icons.person_outline_rounded,
         title: sentenceCase(l.myHistoryTitle),
-        refreshed: true,
         actions: [
           if (controller.canUnlink) ...[
             // The 🗑 that unlinks the ID: a round 48 button, a line icon in
@@ -155,7 +149,6 @@ class FeedbackListScreen extends StatelessWidget {
     return CommunityAppBar(
       emoji: '✍️',
       title: l.feedbackTitle,
-      refreshed: true,
       actions: [
         // The refreshed header action: a round tonal 48 button with a line
         // person icon; the dot on the icon's corner.
@@ -237,10 +230,10 @@ class _Body extends StatelessWidget {
           );
         }
         return ListView.separated(
-          padding: _listPadding(context),
+          padding: _listPadding,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: 4,
-          separatorBuilder: (_, _) => SizedBox(height: _cardGap(context)),
+          separatorBuilder: (_, _) => const SizedBox(height: RefreshTokens.cardGap),
           itemBuilder: (_, _) => const FeedbackCardSkeleton(),
         );
       case LoadingState.error:
@@ -303,22 +296,12 @@ class _Body extends StatelessWidget {
   }
 }
 
-EdgeInsets _listPadding(BuildContext context) => CommunityRefresh.of(context)
-    ? const EdgeInsets.fromLTRB(
-        RefreshTokens.screenPadding,
-        8,
-        RefreshTokens.screenPadding,
-        RefreshTokens.screenPadding * 2,
-      )
-    : const EdgeInsets.fromLTRB(
-        CommunityTokens.screenPadding,
-        CommunityTokens.listTop,
-        CommunityTokens.screenPadding,
-        CommunityTokens.cardGap * 3,
-      );
-
-double _cardGap(BuildContext context) =>
-    CommunityRefresh.of(context) ? RefreshTokens.cardGap : CommunityTokens.cardGap;
+const _listPadding = EdgeInsets.fromLTRB(
+  RefreshTokens.screenPadding,
+  8,
+  RefreshTokens.screenPadding,
+  RefreshTokens.screenPadding * 2,
+);
 
 class _List extends StatelessWidget {
   const _List({required this.controller, required this.onRefresh, required this.onReact});
@@ -342,10 +325,10 @@ class _List extends StatelessWidget {
       child: RefreshIndicator(
         onRefresh: onRefresh,
         child: ListView.separated(
-          padding: _listPadding(context),
+          padding: _listPadding,
           physics: const AlwaysScrollableScrollPhysics(),
           itemCount: items.length + (showFooter ? 1 : 0),
-          separatorBuilder: (_, _) => SizedBox(height: _cardGap(context)),
+          separatorBuilder: (_, _) => const SizedBox(height: RefreshTokens.cardGap),
           itemBuilder: (context, index) {
             if (index < items.length) {
               final item = items[index];
@@ -373,23 +356,7 @@ class _LoadMoreError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    if (CommunityRefresh.of(context)) {
-      // The refreshed look: secondary text at 4.5:1, an outlined Retry.
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          children: [
-            Text(
-              l.loadMoreFailed,
-              textAlign: TextAlign.center,
-              style: RefreshTokens.meta(context, on: Theme.of(context).scaffoldBackgroundColor),
-            ),
-            const SizedBox(height: 8),
-            RefreshButton(label: l.retry, onPressed: controller.loadMore, kind: RefreshButtonKind.secondary),
-          ],
-        ),
-      );
-    }
+    // Secondary text at 4.5:1, an outlined Retry.
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
@@ -397,11 +364,10 @@ class _LoadMoreError extends StatelessWidget {
           Text(
             l.loadMoreFailed,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: CommunityColors.muted(context),
-            ),
+            style: RefreshTokens.meta(context, on: Theme.of(context).scaffoldBackgroundColor),
           ),
-          TextButton(onPressed: controller.loadMore, child: Text(l.retry)),
+          const SizedBox(height: 8),
+          RefreshButton(label: l.retry, onPressed: controller.loadMore, kind: RefreshButtonKind.secondary),
         ],
       ),
     );

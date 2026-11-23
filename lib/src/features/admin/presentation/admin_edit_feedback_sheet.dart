@@ -171,15 +171,9 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
 
   @override
   Widget build(BuildContext context) {
-    // Refreshed look even when opened without showCommunitySheet's flag.
-    return CommunityRefresh(child: Builder(builder: _build));
-  }
-
-  Widget _build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
-    return SheetFields(
-      child: Padding(
+    return Padding(
       // Above the keyboard while typing.
       padding: EdgeInsets.only(bottom: bottom),
       child: SafeArea(
@@ -258,7 +252,6 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
             ),
           ),
         ),
-      ),
       ),
     );
   }

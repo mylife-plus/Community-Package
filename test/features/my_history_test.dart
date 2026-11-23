@@ -267,7 +267,7 @@ void main() {
 
       final cost = tester.getRect(find.textContaining('50 \$'));
       final statusDot = rects.firstWhere((r) => r != top && r != commentDot);
-      expect(cost.left - statusDot.right, moreOrLessEquals(7.5, epsilon: 0.01));
+      expect(cost.left - statusDot.right, moreOrLessEquals(12, epsilon: 0.01));
       // Read out with the card.
       expect(find.bySemanticsLabel(RegExp('New status')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('New updates')), findsOneWidget);

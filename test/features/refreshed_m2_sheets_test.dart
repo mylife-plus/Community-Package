@@ -32,7 +32,7 @@ Widget _opener(WidgetBuilder builder) => Builder(
   builder: (context) => Scaffold(
     body: Center(
       child: TextButton(
-        onPressed: () => showCommunitySheet<void>(context, refreshed: true, builder: builder),
+        onPressed: () => showCommunitySheet<void>(context, builder: builder),
         child: const Text('open'),
       ),
     ),
@@ -54,7 +54,6 @@ Widget _dialogOpener(WidgetBuilder builder) => Builder(
 /// Every [RefreshButton] in the popup is 48 high and the text in [popup]
 /// reads at 4.5:1 on the sheet colour.
 void _expectRefreshedPopup(WidgetTester tester, Finder popup) {
-  expect(find.descendant(of: popup, matching: find.byType(CommunityRefresh)), findsWidgets);
   final buttons = find.descendant(of: popup, matching: find.byType(RefreshButton));
   expect(buttons, findsWidgets);
   for (final button in buttons.evaluate()) {
@@ -123,14 +122,12 @@ void main() {
           await pumpLocalized(
             tester,
             Scaffold(
-              body: CommunityRefresh(
-                child: Builder(
-                  builder: (context) => ColoredBox(
-                    color: RefreshColors.card(context),
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      child: TranslationToggle(showingOriginal: false, onTap: () => taps++),
-                    ),
+              body: Builder(
+                builder: (context) => ColoredBox(
+                  color: RefreshColors.card(context),
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: TranslationToggle(showingOriginal: false, onTap: () => taps++),
                   ),
                 ),
               ),

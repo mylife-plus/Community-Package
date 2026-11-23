@@ -53,7 +53,7 @@ void main() {
     expect(spans.firstWhere((s) => s.text == 'Add an item').style?.color, isNull);
   });
 
-  testWidgets('the optional description reads a step down from the steps', (tester) async {
+  testWidgets('the optional description reads a step down in colour from the steps', (tester) async {
     await pumpCard(tester, _problem());
 
     final description = tester.widget<Text>(find.text('Nothing happens')).style!;
@@ -63,8 +63,6 @@ void main() {
     final body = tester.widget<Text>(find.text(improvement['text'] as String)).style!;
 
     expect(steps, body);
-    expect(description.fontSize, lessThan(steps.fontSize!));
-    expect(description.fontWeight!.value, lessThan(steps.fontWeight!.value));
     expect(description.color!.a, lessThan(steps.color!.a));
     await pumpCard(tester, _problem());
     expect(

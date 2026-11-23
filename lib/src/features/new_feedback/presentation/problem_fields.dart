@@ -26,40 +26,33 @@ class ScreenPickerField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final theme = Theme.of(context);
     final chosen = screen;
     final style = chosen == null
         ? CommunityTextField.hintStyle(context)
         : CommunityTextField.textStyle(context);
-    // The refreshed look: a filled field (radius 12, no border), 48 high.
-    final refreshed = CommunityRefresh.of(context);
-    final radius = BorderRadius.circular(refreshed ? RefreshTokens.controlRadius : CommunityTokens.fieldRadius);
+    // A filled field (radius 12, no border), 48 high.
+    final radius = BorderRadius.circular(RefreshTokens.controlRadius);
 
     return Semantics(
       button: true,
       child: Material(
-        color: refreshed ? RefreshColors.field(context) : theme.colorScheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: refreshed ? BorderSide.none : BorderSide(color: CommunityColors.fieldBorder(context)),
-        ),
+        color: RefreshColors.field(context),
+        shape: RoundedRectangleBorder(borderRadius: radius),
         child: InkWell(
           onTap: onTap,
           borderRadius: radius,
           child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: refreshed ? RefreshTokens.minTarget : CommunityTokens.fieldMinHeight,
-            ),
+            constraints: const BoxConstraints(minHeight: RefreshTokens.minTarget),
             child: Padding(
-              padding: refreshed ? RefreshTokens.fieldPadding : CommunityTokens.fieldPadding,
+              padding: RefreshTokens.fieldPadding,
               child: Row(
                 children: [
                   const EmojiText('📲', size: 20),
-                  SizedBox(width: refreshed ? 8 : 6),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       chosen == null
-                          ? (refreshed ? sentenceCase(l.selectScreen) : l.selectScreen)
+                          ? sentenceCase(l.selectScreen)
                           : formatScreenNames(chosen.labels(context)),
                       style: style,
                     ),
@@ -135,42 +128,29 @@ class _ProblemStepFieldState extends State<ProblemStepField> {
     final l = CommunityLocalizations.of(context);
     final theme = Theme.of(context);
     final textStyle = CommunityTextField.textStyle(context);
-    final refreshed = CommunityRefresh.of(context);
-    final padding = refreshed ? RefreshTokens.fieldPadding : CommunityTokens.fieldPadding;
+    const padding = RefreshTokens.fieldPadding;
     final fill = RefreshColors.field(context);
 
     // The number sits outside the TextField: a prefix inside it (prefixText)
     // shows only while the field is focused or filled (input_decorator.dart,
     // _labelShouldWithdraw), and Flutter 3.29 has no widget hint to colour
-    // it in. Its own bordered box keeps it visible and on the first line.
-    // The refreshed look: filled like the other fields, the primary border
-    // only while focused (always 1.5 wide, transparent otherwise, so the
-    // text doesn't move); the number at 4.5:1 on the fill.
-    final decoration = refreshed
-        ? BoxDecoration(
-            color: fill,
-            border: Border.all(
-              color: _focused ? theme.colorScheme.primary : Colors.transparent,
-              width: RefreshTokens.focusBorderWidth,
-            ),
-            borderRadius: BorderRadius.circular(RefreshTokens.controlRadius),
-          )
-        : BoxDecoration(
-            color: theme.colorScheme.surface,
-            border: Border.all(
-              color: _focused ? theme.colorScheme.primary : CommunityColors.fieldBorder(context),
-            ),
-            borderRadius: BorderRadius.circular(CommunityTokens.fieldRadius),
-          );
-    final numberColor = refreshed
-        ? RefreshColors.readable(theme.colorScheme.primary, theme.colorScheme.onSurface, fill, 4.5)
-        : theme.colorScheme.primary;
-    // Inside the 1.5 border, so the text sits where a plain field's does.
-    final inset = refreshed ? RefreshTokens.focusBorderWidth : 0.0;
-    return Container(
-      constraints: BoxConstraints(
-        minHeight: refreshed ? RefreshTokens.minTarget : CommunityTokens.fieldMinHeight,
+    // it in. Its own box keeps it visible and on the first line: filled like
+    // the other fields, the primary border only while focused (always 1.5
+    // wide, transparent otherwise, so the text doesn't move); the number at
+    // 4.5:1 on the fill.
+    final decoration = BoxDecoration(
+      color: fill,
+      border: Border.all(
+        color: _focused ? theme.colorScheme.primary : Colors.transparent,
+        width: RefreshTokens.focusBorderWidth,
       ),
+      borderRadius: BorderRadius.circular(RefreshTokens.controlRadius),
+    );
+    final numberColor = RefreshColors.readable(theme.colorScheme.primary, theme.colorScheme.onSurface, fill, 4.5);
+    // Inside the 1.5 border, so the text sits where a plain field's does.
+    const inset = RefreshTokens.focusBorderWidth;
+    return Container(
+      constraints: const BoxConstraints(minHeight: RefreshTokens.minTarget),
       alignment: Alignment.centerLeft,
       padding: EdgeInsets.only(left: padding.left - inset),
       decoration: decoration,
@@ -179,7 +159,7 @@ class _ProblemStepFieldState extends State<ProblemStepField> {
         textBaseline: TextBaseline.alphabetic,
         children: [
           Text('${widget.number}.', style: textStyle?.copyWith(color: numberColor)),
-          SizedBox(width: refreshed ? 8 : 6),
+          const SizedBox(width: 8),
           Expanded(
             child: TextField(
               controller: _text,
@@ -253,7 +233,7 @@ class DeviceDetailsRow extends StatelessWidget {
     final app = _DeviceBox(label: l.deviceApp, value: value((d) => d.appVersion));
     final phone = _DeviceBox(label: l.devicePhone, value: value((d) => d.deviceModel));
     const flex = CommunityTokens.deviceBoxFlex;
-    final gap = CommunityRefresh.of(context) ? _DeviceBox.refreshedGap : CommunityTokens.deviceBoxGap;
+    const gap = _DeviceBox.gap;
 
     // Settings-3: one row in Figma's widths. A value too wide for its box
     // borrows spare room from the others; values never shrink. When the row
@@ -315,20 +295,12 @@ class _DeviceBox extends StatelessWidget {
   final String label;
   final String value;
 
-  /// The refreshed look: filled boxes (radius 12, no border), 8 apart,
-  /// the label at 13 and the value at 15 Medium.
-  static const refreshedGap = 8.0;
-  static const _refreshedPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 6);
+  /// Filled boxes (radius 12, no border), 8 apart, the label at 13 and
+  /// the value at 15 Medium.
+  static const gap = 8.0;
+  static const _padding = EdgeInsets.symmetric(horizontal: 12, vertical: 6);
 
-  static TextStyle? _valueStyle(BuildContext context) {
-    final theme = Theme.of(context);
-    if (CommunityRefresh.of(context)) return RefreshTokens.body(context, weight: FontWeight.w500);
-    return theme.textTheme.bodyLarge?.copyWith(
-      fontSize: 20,
-      fontWeight: FontWeight.w400,
-      color: theme.colorScheme.onSurface,
-    );
-  }
+  static TextStyle? _valueStyle(BuildContext context) => RefreshTokens.body(context, weight: FontWeight.w500);
 
   /// The box's width with [value] on one line at full size.
   double neededWidth(BuildContext context) {
@@ -340,57 +312,18 @@ class _DeviceBox extends StatelessWidget {
     )..layout();
     final text = painter.width;
     painter.dispose();
-    if (CommunityRefresh.of(context)) return text + _refreshedPadding.horizontal;
-    // The 1 px border on each side.
-    return text + CommunityTokens.deviceBoxPadding.horizontal + CommunityTokens.deviceValueIndent + 2;
+    return text + _padding.horizontal;
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    if (CommunityRefresh.of(context)) return _refreshed(context);
-    return Semantics(
-      label: '$label $value',
-      excludeSemantics: true,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: CommunityTokens.fieldMinHeight),
-        padding: CommunityTokens.deviceBoxPadding,
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          border: Border.all(color: CommunityColors.fieldBorder(context)),
-          borderRadius: BorderRadius.circular(CommunityTokens.fieldRadius),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 12,
-                fontWeight: FontWeight.w400,
-                color: CommunityColors.caption(context),
-              ),
-            ),
-            // Full size, so all three values share one baseline; the row
-            // gives a long value a line of its own instead.
-            Padding(
-              padding: const EdgeInsets.only(left: CommunityTokens.deviceValueIndent),
-              child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: _valueStyle(context)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _refreshed(BuildContext context) {
     final fill = RefreshColors.field(context);
     return Semantics(
       label: '$label $value',
       excludeSemantics: true,
       child: Container(
         constraints: const BoxConstraints(minHeight: RefreshTokens.minTarget),
-        padding: _refreshedPadding,
+        padding: _padding,
         decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(RefreshTokens.controlRadius)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

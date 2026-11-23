@@ -62,7 +62,6 @@ void main() {
     await tapAndSettle(tester, find.byType(ScreenPickerField));
 
     final sheet = find.byType(ScreenPickerSheet);
-    expect(find.byType(CommunityRefresh), findsWidgets);
     expect(tester.widget<Text>(find.descendant(of: sheet, matching: find.text('Select a screen'))).style?.fontSize, 17);
     final row = find.ancestor(of: find.text('Sell Items'), matching: find.byType(InkWell)).first;
     expect(tester.getSize(row).height, greaterThanOrEqualTo(48));

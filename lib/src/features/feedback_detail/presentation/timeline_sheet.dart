@@ -64,11 +64,6 @@ class _TimelineSheetState extends State<TimelineSheet> {
 
   @override
   Widget build(BuildContext context) {
-    // Refreshed look even when opened without showCommunitySheet's flag.
-    return CommunityRefresh(child: Builder(builder: _build));
-  }
-
-  Widget _build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
     return SafeArea(
       top: false,

@@ -85,11 +85,6 @@ class _BlockUserDialogState extends State<BlockUserDialog> {
 
   @override
   Widget build(BuildContext context) {
-    // A dialog is a route: it doesn't inherit the screen's look.
-    return CommunityRefresh(child: Builder(builder: _build));
-  }
-
-  Widget _build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
     final reason = _reason;
     return SingleChildScrollView(
@@ -148,7 +143,7 @@ InputDecoration _fieldDecoration(
   Widget? suffix,
 }) {
   const padding = RefreshTokens.fieldPadding;
-  return CommunityTextField.refreshedDecoration(context, hint: hint, errorText: errorText).copyWith(
+  return CommunityTextField.decoration(context, hint: hint, errorText: errorText).copyWith(
     hintStyle: hintStyle ?? _fieldHintStyle(context),
     prefixIcon: Padding(
       padding: EdgeInsets.only(left: padding.left, right: prefixText == null ? _iconGap : 0),

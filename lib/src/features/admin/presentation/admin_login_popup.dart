@@ -63,11 +63,6 @@ class _AdminLoginPopupState extends State<AdminLoginPopup> {
 
   @override
   Widget build(BuildContext context) {
-    // A dialog is a route: it doesn't inherit the screen's look.
-    return CommunityRefresh(child: Builder(builder: _build));
-  }
-
-  Widget _build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
     return AutofillGroup(
       child: SingleChildScrollView(

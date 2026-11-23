@@ -17,67 +17,11 @@ class ScreenPickerSheet extends StatelessWidget {
   final List<ScreenChoice> screens;
   final ScreenChoice? selected;
 
+  /// The title at 17 under the handle, the screens in one card (radius 16,
+  /// a faint edge), 24 from the sheet's sides.
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final theme = Theme.of(context);
-    if (CommunityRefresh.of(context)) return _refreshed(context, l);
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(9, 20, 9, 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const EmojiText('📲', size: 18),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  l.selectScreen,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Flexible(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(9, 0, 9, 32),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(CommunityTokens.rowRadius),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < screens.length; i++) ...[
-                    if (i > 0) const SizedBox(height: CommunityTokens.rowGap),
-                    _ScreenRow(
-                      choice: screens[i],
-                      selected: screens[i] == selected,
-                      onTap: () => closePopup(context, screens[i]),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-extension on ScreenPickerSheet {
-  /// The refreshed sheet (opened with `refreshed: true`): the title at 17
-  /// under the handle, the screens in one card (radius 16, a faint edge),
-  /// 24 from the sheet's sides.
-  Widget _refreshed(BuildContext context, CommunityLocalizations l) {
     final border = RefreshColors.faintBorder(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -138,49 +82,10 @@ class _ScreenRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  /// At least 48 high, indented by depth, the chosen screen on a tonal
+  /// background with a primary tick.
+  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    if (CommunityRefresh.of(context)) return _refreshed(context);
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: Material(
-        color: theme.colorScheme.surface,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: CommunityTokens.rowHeight),
-            child: Padding(
-              padding: CommunityTokens.rowPadding.copyWith(
-                left: CommunityTokens.rowPadding.left + choice.depth * CommunityTokens.screenIndent,
-                right: 12,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      choice.label(context),
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontSize: 16,
-                        // Top-level screens stand out from the screens under them.
-                        fontWeight: choice.depth == 0 ? FontWeight.w600 : FontWeight.w400,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                  ),
-                  if (selected) Icon(Icons.check, size: 20, color: theme.colorScheme.primary),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// The refreshed row: at least 48 high, indented by depth, the chosen
-  /// screen on a tonal background with a primary tick.
-  Widget _refreshed(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final card = RefreshColors.card(context);
     final background = selected ? RefreshColors.tonal(context, on: card) : card;

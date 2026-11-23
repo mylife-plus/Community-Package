@@ -11,67 +11,49 @@ import 'refresh_buttons.dart';
 // Flutter's own APIs with the package's context, so host apps need no
 // GetMaterialApp.
 
-/// A bottom sheet in the package's style. It grows with its content up to
-/// the whole screen below the status bar, so long content must scroll; a
-/// Column with an Expanded child fills that height. Dragging the sheet down
-/// closes it with null. [barrierColor] dims the screen behind it; null
-/// keeps Flutter's default.
+/// A bottom sheet in the package's style: surfaceContainerHigh, 24 at the
+/// top and a drag handle. It grows with its content up to the whole screen
+/// below the status bar, so long content must scroll; a Column with an
+/// Expanded child fills that height. Dragging the sheet down closes it with
+/// null. [barrierColor] dims the screen behind it; null keeps Flutter's
+/// default.
 Future<T?> showCommunitySheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   Color? barrierColor,
-  bool refreshed = false,
 }) {
-  if (refreshed) {
-    // The refreshed sheet: surfaceContainerHigh, 24 at the top, a drag
-    // handle, and the refreshed look for the widgets inside it (a route
-    // doesn't inherit it from the screen).
-    return showModalBottomSheet<T>(
-      context: context,
-      barrierColor: barrierColor,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: RefreshColors.sheet(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(RefreshTokens.sheetRadius)),
-      ),
-      builder: (context) => CommunityRefresh(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Drawn here rather than with showDragHandle, so its colour
-            // doesn't depend on the host's onSurfaceVariant.
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Center(
-                child: Container(
-                  width: 32,
-                  height: 4,
-                  decoration: ShapeDecoration(
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.28),
-                    shape: const StadiumBorder(),
-                  ),
-                ),
-              ),
-            ),
-            Flexible(child: builder(context)),
-          ],
-        ),
-      ),
-    );
-  }
   return showModalBottomSheet<T>(
     context: context,
     barrierColor: barrierColor,
     // Without this Flutter caps the sheet at 9/16 of the screen height.
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+    backgroundColor: RefreshColors.sheet(context),
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(CommunityTokens.sheetRadius)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(RefreshTokens.sheetRadius)),
     ),
-    builder: builder,
+    builder: (context) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Drawn here rather than with showDragHandle, so its colour
+        // doesn't depend on the host's onSurfaceVariant.
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Center(
+            child: Container(
+              width: 32,
+              height: 4,
+              decoration: ShapeDecoration(
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.28),
+                shape: const StadiumBorder(),
+              ),
+            ),
+          ),
+        ),
+        Flexible(child: builder(context)),
+      ],
+    ),
   );
 }
 
@@ -209,7 +191,7 @@ void showCommunitySnackBar(BuildContext context, String message, {double bottomC
 /// A floating snackbar's gap to whatever is below it.
 const _snackBarBottom = 12.0;
 
-/// A popup in the refreshed style (like [showCommunityConfirm]) with
+/// A popup (like [showCommunityConfirm]) with
 /// [builder]'s content: the sheet colour, radius 24. Tapping outside or
 /// back closes it with null. [horizontalInset] is the gap to the screen's
 /// sides; [backgroundColor] defaults to the sheet colour.

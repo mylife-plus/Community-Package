@@ -73,32 +73,28 @@ class FeedbackDetailScreen extends StatelessWidget {
             comments: CommunityDependencies.commentRepository,
             admin: CommunityDependencies.adminRepository,
           ),
-      // Design refresh proof of concept: this screen and its Edit Comment
-      // sheet use the refreshed look.
-      builder: (controller) => CommunityRefresh(
-        child: Scaffold(
-          appBar: _appBar(context, controller),
-          body: Column(
-            children: [
-              CommunityOfflineBanner(
-                visible: controller.showOfflineBar,
-                message: CommunityLocalizations.of(context).offlineShowingSaved,
-                actionLabel: CommunityLocalizations.of(context).retry,
-                onAction: () => _retry(context, controller),
+      builder: (controller) => Scaffold(
+        appBar: _appBar(context, controller),
+        body: Column(
+          children: [
+            CommunityOfflineBanner(
+              visible: controller.showOfflineBar,
+              message: CommunityLocalizations.of(context).offlineShowingSaved,
+              actionLabel: CommunityLocalizations.of(context).retry,
+              onAction: () => _retry(context, controller),
+            ),
+            Expanded(
+              child: _Body(
+                controller: controller,
+                onReact: () => _react(context, controller),
+                onSendComment: () => _sendComment(context, controller),
+                onSendReply: (thread) => _sendReply(context, controller, thread),
+                onEdit: (comment) => _edit(context, controller, comment),
+                onAdminEdit: () => _editAsAdmin(context, controller),
+                onEditOwn: () => _editContent(context, controller),
               ),
-              Expanded(
-                child: _Body(
-                  controller: controller,
-                  onReact: () => _react(context, controller),
-                  onSendComment: () => _sendComment(context, controller),
-                  onSendReply: (thread) => _sendReply(context, controller, thread),
-                  onEdit: (comment) => _edit(context, controller, comment),
-                  onAdminEdit: () => _editAsAdmin(context, controller),
-                  onEditOwn: () => _editContent(context, controller),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -116,7 +112,7 @@ class FeedbackDetailScreen extends StatelessWidget {
   PreferredSizeWidget _appBar(BuildContext context, FeedbackDetailController controller) {
     final l = CommunityLocalizations.of(context);
     final item = controller.item;
-    if (item == null) return CommunityAppBar(emoji: '✍️', title: l.feedbackTitle, refreshed: true);
+    if (item == null) return CommunityAppBar(emoji: '✍️', title: l.feedbackTitle);
     final githubUrl = item.githubUrl;
     final scheme = Theme.of(context).colorScheme;
     final actions = [
@@ -157,14 +153,12 @@ class FeedbackDetailScreen extends StatelessWidget {
           4.5,
         ),
         actions: actions,
-        refreshed: true,
       );
     }
     return CommunityAppBar(
       emoji: feedbackTypeEmoji(item.type),
       title: feedbackTypeLabel(l, item.type),
       actions: actions,
-      refreshed: true,
     );
   }
 
@@ -172,7 +166,6 @@ class FeedbackDetailScreen extends StatelessWidget {
     showCommunitySheet<void>(
       context,
       barrierColor: CommunityTokens.sheetScrim,
-      refreshed: true,
       builder: (_) => TimelineSheet(load: controller.loadTimeline),
     );
   }
@@ -184,7 +177,6 @@ class FeedbackDetailScreen extends StatelessWidget {
     final result = await showCommunitySheet<AdminEditResult>(
       context,
       barrierColor: CommunityTokens.sheetScrim,
-      refreshed: true,
       builder: (_) => AdminEditFeedbackSheet(item: item),
     );
     if (result == null || !context.mounted) return;
@@ -229,7 +221,6 @@ class FeedbackDetailScreen extends StatelessWidget {
     final result = await showCommunitySheet<EditFeedbackResult>(
       context,
       barrierColor: CommunityTokens.sheetScrim,
-      refreshed: true,
       builder: (_) => EditFeedbackSheet(
         item: item,
         maxLength: FeedbackDetailController.maxFeedbackLength,
@@ -293,7 +284,6 @@ class FeedbackDetailScreen extends StatelessWidget {
   Future<void> _edit(BuildContext context, FeedbackDetailController controller, FeedbackComment comment) async {
     final result = await showCommunitySheet<EditCommentResult>(
       context,
-      refreshed: true,
       builder: (_) => EditCommentSheet(
         comment: comment,
         maxLength: FeedbackDetailController.maxCommentLength,
@@ -434,7 +424,6 @@ class _Body extends StatelessWidget {
           sending: controller.isSending(FeedbackDetailController.newCommentKey),
           onSend: onSendComment,
           maxLength: FeedbackDetailController.maxCommentLength,
-          large: true,
           autofocus: true,
         ),
       ..._comments(context),

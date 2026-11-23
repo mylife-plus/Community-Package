@@ -21,20 +21,10 @@ class FeedbackTypePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
     final chosen = type;
-    if (CommunityRefresh.of(context)) {
-      return _RefreshedPill(
-        emoji: chosen == null ? null : feedbackTypeEmoji(chosen),
-        label: chosen == null ? l.chooseTopic : feedbackTypeLabel(l, chosen),
-        onTap: onTap,
-      );
-    }
-    return _Frame(
-      minWidth: CommunityTokens.topicPillMinWidth,
-      child: _Row(
-        emoji: chosen == null ? null : feedbackTypeEmoji(chosen),
-        label: chosen == null ? l.chooseTopic : feedbackTypeLabel(l, chosen),
-        onTap: onTap,
-      ),
+    return _Pill(
+      emoji: chosen == null ? null : feedbackTypeEmoji(chosen),
+      label: chosen == null ? l.chooseTopic : feedbackTypeLabel(l, chosen),
+      onTap: onTap,
     );
   }
 }
@@ -52,45 +42,17 @@ class FeedbackTypeMenu extends StatelessWidget {
 
   final List<FeedbackType> types;
 
-  /// Ticked in the refreshed look.
+  /// Ticked in the menu.
   final FeedbackType? selected;
   final ValueChanged<FeedbackType> onSelected;
   final VoidCallback onClose;
 
+  /// The raised menu box (radius 12, a faint edge, a shadow), "Choose
+  /// Topic" on top (tapping it closes the menu), then a 48 px row per type
+  /// with a tick on the chosen one.
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    if (CommunityRefresh.of(context)) return _refreshed(context, l);
-    final divider = Container(height: 1, color: Theme.of(context).colorScheme.primary);
-    return _Frame(
-      minWidth: CommunityTokens.topicMenuMinWidth,
-      bottomRadius: CommunityTokens.topicMenuBottomRadius,
-      child: IntrinsicWidth(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Row(label: l.chooseTopic, onTap: onClose),
-            for (final type in types) ...[
-              divider,
-              _Row(
-                emoji: feedbackTypeEmoji(type),
-                label: feedbackTypeLabel(l, type),
-                onTap: () => onSelected(type),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-extension on FeedbackTypeMenu {
-  /// The refreshed menu: the raised menu box (radius 12, a faint edge, a
-  /// shadow), "Choose Topic" on top (tapping it closes the menu), then a
-  /// 48 px row per type with a tick on the chosen one.
-  Widget _refreshed(BuildContext context, CommunityLocalizations l) {
     return CommunityMenuFrame(
       children: [
         CommunityMenuRow(
@@ -110,10 +72,10 @@ extension on FeedbackTypeMenu {
   }
 }
 
-/// The refreshed closed picker: on the menu's raised colour, radius 12, a
+/// The closed picker: on the menu's raised colour, radius 12, a
 /// faint edge, 48 high, the topic at the title size.
-class _RefreshedPill extends StatelessWidget {
-  const _RefreshedPill({this.emoji, required this.label, required this.onTap});
+class _Pill extends StatelessWidget {
+  const _Pill({this.emoji, required this.label, required this.onTap});
 
   final String? emoji;
   final String label;
@@ -146,76 +108,6 @@ class _RefreshedPill extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Black box with the blue outline shared by the pill and the menu.
-class _Frame extends StatelessWidget {
-  const _Frame({required this.minWidth, this.bottomRadius = CommunityTokens.topicRadius, required this.child});
-
-  final double minWidth;
-
-  /// Settings-1: the open menu's bottom corners are a little tighter.
-  final double bottomRadius;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final radius = BorderRadius.vertical(
-      top: const Radius.circular(CommunityTokens.topicRadius),
-      bottom: Radius.circular(bottomRadius),
-    );
-    return ConstrainedBox(
-      constraints: BoxConstraints(minWidth: minWidth),
-      child: Material(
-        color: scheme.surface,
-        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: scheme.primary)),
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      ),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({this.emoji, required this.label, required this.onTap});
-
-  final String? emoji;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final emoji = this.emoji;
-    return InkWell(
-      onTap: onTap,
-      // No alignment here: it would stretch the closed pill to full width.
-      child: Container(
-        height: CommunityTokens.topicRowHeight,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (emoji != null) ...[EmojiText(emoji, size: 18), const SizedBox(width: 6)],
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );

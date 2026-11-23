@@ -42,7 +42,6 @@ void main() {
     await pumpLocalized(tester, screen());
     await tester.pumpAndSettle();
 
-    expect(find.byType(CommunityRefresh), findsOneWidget);
     final card = find.byType(FeedbackCard).first;
     final status = tester.getRect(find.descendant(of: card, matching: find.text('in progress')));
     final cost = tester.getRect(find.descendant(of: card, matching: find.textContaining('💰')));
@@ -95,7 +94,6 @@ void main() {
       backend.answer(page());
       await pumpLocalized(tester, screen(scope: scope));
       await tester.pumpAndSettle();
-      expect(find.byType(CommunityRefresh), findsOneWidget, reason: scope.name);
       // The refreshed header: 56 high, the rounded back arrow.
       expect(tester.getSize(find.byType(AppBar)).height, 56, reason: scope.name);
       expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget, reason: scope.name);

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/community_tokens.dart';
 import '../theme/refresh_style.dart';
 
 /// Placeholder with the shape of a [FeedbackCard], shown while a list loads.
@@ -26,62 +25,11 @@ class _FeedbackCardSkeletonState extends State<FeedbackCardSkeleton>
     super.dispose();
   }
 
+  /// The card's shape: card colour, radius 16, a faint edge, 16 inside,
+  /// the 48 high top row, two lines of text and the bottom row with the
+  /// heart pill.
   @override
   Widget build(BuildContext context) {
-    if (CommunityRefresh.of(context)) return _refreshed(context);
-    final theme = Theme.of(context);
-    return ExcludeSemantics(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          border: Border.all(color: CommunityColors.border(context)),
-          borderRadius: BorderRadius.circular(CommunityTokens.cardRadius),
-        ),
-        child: Padding(
-          padding: CommunityTokens.cardPadding,
-          child: AnimatedBuilder(
-            animation: _pulse,
-            builder: (context, _) {
-              final bar = theme.colorScheme.onSurface.withValues(alpha: _pulse.value);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      _Bar(color: bar, width: 44, height: 18),
-                      const Spacer(),
-                      _Bar(color: bar, width: 48, height: 14),
-                    ],
-                  ),
-                  const SizedBox(height: CommunityTokens.cardSectionGap),
-                  _Bar(color: bar, height: 16),
-                  const SizedBox(height: 6),
-                  _Bar(color: bar, width: 200, height: 16),
-                  const SizedBox(height: CommunityTokens.cardSectionGap),
-                  Row(
-                    children: [
-                      _Bar(color: bar, width: 90, height: 16),
-                      const Spacer(),
-                      _Bar(
-                        color: bar,
-                        width: CommunityTokens.reactionChipSize.width,
-                        height: CommunityTokens.reactionChipSize.height,
-                      ),
-                    ],
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// The refreshed card's shape: card colour, radius 16, a faint edge, 16
-  /// inside, the 48 high top row, two lines of text and the bottom row
-  /// with the heart pill.
-  Widget _refreshed(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
     return ExcludeSemantics(
       child: DecoratedBox(
@@ -96,7 +44,7 @@ class _FeedbackCardSkeletonState extends State<FeedbackCardSkeleton>
             animation: _pulse,
             builder: (context, _) {
               final bar = onSurface.withValues(alpha: _pulse.value);
-              const radius = _refreshedBarRadius;
+              const radius = _barRadius;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -132,11 +80,11 @@ class _FeedbackCardSkeletonState extends State<FeedbackCardSkeleton>
     );
   }
 
-  static const _refreshedBarRadius = 6.0;
+  static const _barRadius = 6.0;
 }
 
 class _Bar extends StatelessWidget {
-  const _Bar({required this.color, required this.height, this.width, this.radius = CommunityTokens.cardRadius});
+  const _Bar({required this.color, required this.height, required this.radius, this.width});
 
   final Color color;
   final double height;

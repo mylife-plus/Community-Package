@@ -34,9 +34,7 @@ class NewFeedbackScreen extends StatelessWidget {
   final PostGate? postGate;
 
   @override
-  Widget build(BuildContext context) => CommunityRefresh(child: Builder(builder: _build));
-
-  Widget _build(BuildContext context) {
+  Widget build(BuildContext context) {
     return ControllerScope<NewFeedbackController>(
       create:
           createController ??
@@ -94,7 +92,6 @@ class _Form extends StatelessWidget {
           emoji: '✍️',
           title: sentenceCase(l.newFeedbackTitle),
           onBack: () => _leave(context),
-          refreshed: true,
         ),
         body: SafeArea(
           top: false,
@@ -237,7 +234,6 @@ class _Form extends StatelessWidget {
     FocusScope.of(context).unfocus();
     final choice = await showCommunitySheet<ScreenChoice>(
       context,
-      refreshed: true,
       builder: (_) => ScreenPickerSheet(screens: controller.screens, selected: controller.screen),
     );
     if (choice != null) controller.chooseScreen(choice);
