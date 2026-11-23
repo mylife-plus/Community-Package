@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:community_package/community_package.dart';
 import 'package:community_package/src/core/di/community_dependencies.dart';
 import 'package:community_package/src/core/identity/admin_token_store.dart';
+import 'package:community_package/src/core/theme/refresh_style.dart';
 import 'package:community_package/src/core/widgets/feedback_card.dart';
 import 'package:community_package/src/core/widgets/unread_dot.dart';
 import 'package:community_package/src/core/widgets/refresh_buttons.dart';
@@ -76,6 +77,26 @@ void main() {
 
   final myHistoryRequest = predicate<Map<String, String>>((q) => q['mine'] == '1', 'asks for mine=1');
 
+  testWidgets('refreshed header: a line person icon before the title, the 🗑 a round 48 line icon in the error colour', (
+    tester,
+  ) async {
+    await start(tester);
+    await openAllFeedback(tester);
+    await openMyHistory(tester, [feedbackJson(3, isMine: true), feedbackJson(2, isMine: true)]);
+
+    final appBar = find.byType(AppBar).last;
+    expect(find.descendant(of: appBar, matching: find.text('My History')), findsOneWidget);
+    expect(find.descendant(of: appBar, matching: find.byIcon(Icons.person_outline_rounded)), findsOneWidget);
+    final trash = find.byIcon(Icons.delete_outline_rounded);
+    expect(trash, findsOneWidget);
+    final button = find.ancestor(of: trash, matching: find.byType(RefreshIconButton));
+    expect(tester.widget<RefreshIconButton>(button).tonal, isFalse);
+    expect(tester.getSize(find.ancestor(of: trash, matching: find.byType(InkWell)).first), const Size(48, 48));
+    expect(tester.getRect(button).right, tester.getSize(appBar).width - 8);
+    final background = Theme.of(tester.element(trash)).scaffoldBackgroundColor;
+    expect(RefreshColors.contrast(tester.widget<RefreshIconButton>(button).color!, background), greaterThanOrEqualTo(3));
+  });
+
   testWidgets('the dot follows the path, and opening the item clears it all the way back', (tester) async {
     await start(tester, unread: {3});
     expect(CommunityPackage.hasUnread.value, isTrue);
@@ -96,7 +117,7 @@ void main() {
       feedbackJson(2, isMine: true),
     ]);
     expect(lastList(backend).url.queryParameters, myHistoryRequest);
-    expect(find.text('my History'), findsOneWidget);
+    expect(find.text('My History'), findsOneWidget);
     final card3 = find.ancestor(of: find.text('#3'), matching: find.byType(FeedbackCard));
     final card2 = find.ancestor(of: find.text('#2'), matching: find.byType(FeedbackCard));
     expect(find.descendant(of: card3, matching: find.byType(UnreadDot)), findsNWidgets(3));
@@ -319,7 +340,7 @@ void main() {
             'nextCursor': null,
           });
           await tap(tester, find.byTooltip(RegExp('^${RegExp.escape(l.screenMyHistory)}')));
-          expect(find.text(l.myHistoryTitle), findsOneWidget);
+          expect(find.text(sentenceCase(l.myHistoryTitle)), findsOneWidget);
           expect(_dots, findsNWidgets(3));
 
           await tap(tester, find.byTooltip(l.unlinkId));

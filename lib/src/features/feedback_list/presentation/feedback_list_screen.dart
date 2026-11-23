@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/di/community_dependencies.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/l10n/community_localizations.dart';
 import '../../../core/navigation/community_navigator.dart';
 import '../../../core/state/loading_state.dart';
-import '../../../core/theme/community_icons.dart';
 import '../../../core/theme/community_tokens.dart';
 import '../../../core/theme/refresh_style.dart';
 import '../../../core/utils/formatters.dart';
@@ -71,9 +69,9 @@ class FeedbackListScreen extends StatelessWidget {
               actionLabel: l.retry,
               onAction: () => _retry(context, controller),
             ),
-            SizedBox(height: _refreshed ? _refreshedToolbarTop : CommunityTokens.listToolbarTop),
+            const SizedBox(height: _toolbarTop),
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: _refreshed ? RefreshTokens.screenPadding : 0),
+              padding: const EdgeInsets.symmetric(horizontal: RefreshTokens.screenPadding),
               child: CommunityListToolbar(
                 sortActive: controller.query.sort != FeedbackSort.newest,
                 filterActive: controller.query.hasFilter,
@@ -117,13 +115,11 @@ class FeedbackListScreen extends StatelessWidget {
     );
   }
 
-  /// Design refresh, batch 2: All Feedback has the refreshed look; My
-  /// History and Follow the Progress get it with the other M2 screens.
-  bool get _refreshed => scope == FeedbackScope.all;
+  static const _toolbarTop = 8.0;
 
-  static const _refreshedToolbarTop = 8.0;
-
-  Widget _look(Widget screen) => _refreshed ? CommunityRefresh(child: screen) : screen;
+  /// Every list (All Feedback, My History, Follow the Progress) has the
+  /// refreshed look.
+  Widget _look(Widget screen) => CommunityRefresh(child: screen);
 
   /// Settings-15: All Feedback has the My History icon on the right, with a
   /// dot while some own feedback has news. Settings-16/17: My History has a
@@ -132,22 +128,26 @@ class FeedbackListScreen extends StatelessWidget {
     final l = CommunityLocalizations.of(context);
     if (controller.scope == FeedbackScope.progress) {
       // Settings-23: no My History icon here.
-      return CommunityAppBar(emoji: '💪', title: l.progress);
+      return CommunityAppBar(emoji: '💪', title: l.progress, refreshed: true);
     }
     if (controller.scope == FeedbackScope.mine) {
+      final scheme = Theme.of(context).colorScheme;
+      final background = Theme.of(context).scaffoldBackgroundColor;
       return CommunityAppBar(
-        titleIcon: CommunityIcons.person,
-        title: l.myHistoryTitle,
+        titleIconData: Icons.person_outline_rounded,
+        title: sentenceCase(l.myHistoryTitle),
+        refreshed: true,
         actions: [
           if (controller.canUnlink) ...[
-            IconButton(
+            // The 🗑 that unlinks the ID: a round 48 button, a line icon in
+            // the error colour at 3:1 or more on the screen (WCAG 1.4.11).
+            RefreshIconButton(
               tooltip: l.unlinkId,
               onPressed: () => _unlink(context, controller),
-              // Figma's #343434 is too faint on the screen (about 1.4:1), so
-              // the 🗑 has the other icons' grey.
-              icon: _HeaderIcon(CommunityIcons.trash, color: CommunityColors.icon(context)),
+              color: RefreshColors.readable(scheme.error, scheme.onSurface, background, 3),
+              icon: const Icon(Icons.delete_outline_rounded),
             ),
-            const SizedBox(width: _trashEndGap),
+            const SizedBox(width: 8),
           ],
         ],
       );
@@ -169,9 +169,6 @@ class FeedbackListScreen extends StatelessWidget {
       ],
     );
   }
-
-  /// Settings-17: the 🗑 sits 6 further in than the My History icon.
-  static const _trashEndGap = 6.0;
 
   /// The Unlink popup (requirements doc text, with the user's ID).
   Future<void> _unlink(BuildContext context, FeedbackListController controller) async {
@@ -406,33 +403,6 @@ class _LoadMoreError extends StatelessWidget {
           ),
           TextButton(onPressed: controller.loadMore, child: Text(l.retry)),
         ],
-      ),
-    );
-  }
-}
-
-/// A 24 px header icon box with a line icon drawn at its Figma size
-/// (19×22), in the app bar's text colour unless [color] is given.
-class _HeaderIcon extends StatelessWidget {
-  const _HeaderIcon(this.asset, {this.color});
-
-  final String asset;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = this.color ?? theme.appBarTheme.foregroundColor ?? theme.colorScheme.onSurface;
-    return SizedBox.square(
-      dimension: CommunityTokens.iconSize,
-      child: Center(
-        child: SvgPicture.asset(
-          asset,
-          package: CommunityIcons.package,
-          width: 19,
-          height: 22,
-          colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-        ),
       ),
     );
   }

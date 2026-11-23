@@ -90,20 +90,48 @@ void main() {
     expect(tester.getRect(button).right, 390 - 8);
   });
 
-  testWidgets('My History and Follow the Progress keep the old look until batch 4', (tester) async {
+  testWidgets('My History and Follow the Progress have the refreshed look', (tester) async {
     for (final scope in [FeedbackScope.mine, FeedbackScope.progress]) {
       backend.answer(page());
       await pumpLocalized(tester, screen(scope: scope));
       await tester.pumpAndSettle();
-      expect(find.byType(CommunityRefresh), findsNothing, reason: scope.name);
+      expect(find.byType(CommunityRefresh), findsOneWidget, reason: scope.name);
+      // The refreshed header: 56 high, the rounded back arrow.
+      expect(tester.getSize(find.byType(AppBar)).height, 56, reason: scope.name);
+      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget, reason: scope.name);
+      // The toolbar 16 from the sides, the cards 12 apart.
+      final cards = find.byType(FeedbackCard);
+      expect(tester.getRect(cards.first).left, 16, reason: scope.name);
+      expect(tester.getRect(cards.at(1)).top - tester.getRect(cards.first).bottom, 12, reason: scope.name);
     }
   });
 
   for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
+    testWidgets('$name: My History unread dots stand out from the refreshed card at 3:1', (tester) async {
+      backend.answer({
+        'items': [feedbackJson(3, isMine: true, status: 'planned', unreadComments: true, unreadStatus: true)],
+        'nextCursor': null,
+      });
+      await pumpLocalized(tester, screen(scope: FeedbackScope.mine), theme: theme);
+      await tester.pumpAndSettle();
+
+      final dots = find.byKey(const ValueKey('community_unread_dot'));
+      // The card corner, the status and the 💬.
+      expect(dots, findsNWidgets(3));
+      final card = RefreshColors.card(tester.element(find.byType(FeedbackCard)));
+      for (final dot in dots.evaluate()) {
+        final color = ((dot.widget as Container).decoration! as BoxDecoration).color!;
+        expect(RefreshColors.contrast(color, card), greaterThanOrEqualTo(3));
+      }
+    });
+  }
+
+  for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
     for (final code in communityLanguages) {
-      testWidgets('$name, $code at 320 px: loading and cards fit; text reads at 4.5:1', (tester) async {
+      for (final scope in FeedbackScope.values) {
+      testWidgets('$name, $code, ${scope.name} at 320 px: loading and cards fit; text reads at 4.5:1', (tester) async {
         backend.answer(page());
-        await pumpLocalized(tester, screen(), theme: theme, locale: code, size: const Size(320, 568));
+        await pumpLocalized(tester, screen(scope: scope), theme: theme, locale: code, size: const Size(320, 568));
         expect(tester.takeException(), isNull);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -120,8 +148,16 @@ void main() {
           greaterThanOrEqualTo(4.5),
         );
         final l = CommunityLocalizations.forLocale(Locale(code));
-        expect(find.text(l.feedbackTitle), findsOneWidget);
+        final title = switch (scope) {
+          FeedbackScope.all => l.feedbackTitle,
+          FeedbackScope.mine => sentenceCase(l.myHistoryTitle),
+          FeedbackScope.progress => l.progress,
+        };
+        expect(find.text(title), findsOneWidget);
+        final titleColor = textColor(tester, find.text(title));
+        expect(RefreshColors.contrast(titleColor, theme.scaffoldBackgroundColor), greaterThanOrEqualTo(4.5));
       });
+      }
     }
   }
 }

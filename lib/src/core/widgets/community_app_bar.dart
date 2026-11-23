@@ -15,6 +15,7 @@ class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
     super.key,
     this.emoji,
     this.titleIcon,
+    this.titleIconData,
     required this.title,
     this.actions,
     this.onBack,
@@ -34,6 +35,10 @@ class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// title has a line icon (My History).
   final String? emoji;
   final String? titleIcon;
+
+  /// The refreshed look's line icon before the title (My History), in
+  /// place of [titleIcon].
+  final IconData? titleIconData;
   final String title;
 
   /// For example a status colour. Defaults to the app bar's text colour.
@@ -145,6 +150,10 @@ class CommunityAppBar extends StatelessWidget implements PreferredSizeWidget {
           children: [
             if (emoji case final emoji?) ...[
               EmojiText(emoji, size: 20),
+              const SizedBox(width: 8),
+            ],
+            if (titleIconData case final icon?) ...[
+              Icon(icon, size: RefreshTokens.iconSize, color: titleColor ?? color),
               const SizedBox(width: 8),
             ],
             Flexible(
