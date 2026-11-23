@@ -172,6 +172,7 @@ class FeedbackDetailScreen extends StatelessWidget {
     showCommunitySheet<void>(
       context,
       barrierColor: CommunityTokens.sheetScrim,
+      refreshed: true,
       builder: (_) => TimelineSheet(load: controller.loadTimeline),
     );
   }

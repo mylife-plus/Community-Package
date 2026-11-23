@@ -1,0 +1,86 @@
+import 'package:community_package/src/core/l10n/community_localizations.dart';
+import 'package:community_package/src/core/theme/refresh_style.dart';
+import 'package:community_package/src/core/widgets/community_popups.dart';
+import 'package:community_package/src/data/models/timeline_event.dart';
+import 'package:community_package/src/features/feedback_detail/presentation/timeline_sheet.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/host_themes.dart';
+import '../helpers/localized_app.dart';
+
+final _now = DateTime.utc(2026, 11, 23, 12);
+
+final _events = [
+  TimelineEvent(kind: TimelineKind.created, at: _now.subtract(const Duration(days: 40))),
+  TimelineEvent(kind: TimelineKind.edited, at: _now.subtract(const Duration(days: 30))),
+  TimelineEvent(kind: TimelineKind.planned, at: _now.subtract(const Duration(days: 20))),
+  TimelineEvent(kind: TimelineKind.inProgress, at: _now.subtract(const Duration(days: 10))),
+  TimelineEvent(kind: TimelineKind.done, at: _now.subtract(const Duration(hours: 2))),
+];
+
+/// A screen with a button that opens [builder] in a refreshed sheet.
+Widget _opener(WidgetBuilder builder) => Builder(
+  builder: (context) => Scaffold(
+    body: Center(
+      child: TextButton(
+        onPressed: () => showCommunitySheet<void>(context, refreshed: true, builder: builder),
+        child: const Text('open'),
+      ),
+    ),
+  ),
+);
+
+Future<void> _open(WidgetTester tester) async {
+  await tester.tap(find.text('open'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('Timeline sheet', () {
+    testWidgets('title at 17, rows in one rounded card, at least 48 high, with faint dividers', (tester) async {
+      await pumpLocalized(tester, _opener((_) => TimelineSheet(load: () async => _events, now: _now)));
+      await _open(tester);
+
+      final title = tester.widget<Text>(find.text('Timeline'));
+      expect(title.style?.fontSize, RefreshTokens.titleSize);
+      final card = find.ancestor(of: find.text('done'), matching: find.byType(Material)).first;
+      final shape = tester.widget<Material>(card).shape! as RoundedRectangleBorder;
+      expect(shape.borderRadius, BorderRadius.circular(RefreshTokens.cardRadius));
+      expect(find.descendant(of: card, matching: find.byType(Divider)), findsNWidgets(_events.length - 1));
+      final row = find.ancestor(of: find.text('done'), matching: find.byType(ConstrainedBox)).first;
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+      // 24 from the sheet's sides.
+      expect(tester.getRect(card).left, 24);
+    });
+
+    for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
+      for (final code in communityLanguages) {
+        testWidgets('$name, $code at 320 px: fits; labels and ages read at 4.5:1', (tester) async {
+          await pumpLocalized(
+            tester,
+            _opener((_) => TimelineSheet(load: () async => _events, now: _now)),
+            theme: theme,
+            locale: code,
+            size: const Size(320, 568),
+          );
+          await _open(tester);
+          expect(tester.takeException(), isNull);
+          final l = CommunityLocalizations.forLocale(Locale(code));
+          final title = find.text(l.timeline);
+          final card = find.ancestor(of: find.text(l.timelineCreated), matching: find.byType(Material)).first;
+          final cardColor = tester.widget<Material>(card).color!;
+          expect(cardColor, RefreshColors.card(tester.element(card)));
+          for (final text in tester.widgetList<Text>(find.descendant(of: card, matching: find.byType(Text)))) {
+            if (text.data!.runes.length <= 2 && text.data!.codeUnitAt(0) > 0x2000) continue; // emoji
+            expect(RefreshColors.contrast(text.style!.color!, cardColor), greaterThanOrEqualTo(4.5), reason: text.data);
+          }
+          expect(
+            RefreshColors.contrast(textColor(tester, title), RefreshColors.sheet(tester.element(title))),
+            greaterThanOrEqualTo(4.5),
+          );
+        });
+      }
+    }
+  });
+}
