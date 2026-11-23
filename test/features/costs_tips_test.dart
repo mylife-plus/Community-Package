@@ -12,6 +12,7 @@ import 'package:community_package/src/features/costs_tips/presentation/add_cost_
 import 'package:community_package/src/features/costs_tips/presentation/costs_tips_controller.dart';
 import 'package:community_package/src/features/costs_tips/presentation/costs_tips_screen.dart';
 import 'package:community_package/src/core/widgets/refresh_buttons.dart';
+import 'package:community_package/src/core/theme/refresh_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -209,15 +210,17 @@ void main() {
     expect(find.text('2.89 \$'), findsOneWidget);
     expect(find.text('🍺 Beer Tip'), findsOneWidget);
 
-    // Settings-21: totals end 18 from the right edge, tip amounts 21.5;
+    // Refreshed look: header totals and tip amounts end 32 from the right
+    // edge (16 screen + 16 row padding), like the labels start 32 in;
     // months sit indented under their year.
     final width = tester.getSize(find.byType(CostsTipsScreen)).width;
     final totals = find.text('12.89 \$');
-    expect(tester.getTopRight(totals.at(0)).dx, closeTo(width - 18, 0.5));
-    expect(tester.getTopRight(totals.at(1)).dx, closeTo(width - 18, 0.5));
-    expect(tester.getTopRight(find.text('2.89 \$')).dx, closeTo(width - 21, 0.5));
-    expect(tester.getTopLeft(find.text('${now.year}')).dx, closeTo(16, 0.5));
-    expect(tester.getTopLeft(find.text(monthName)).dx, closeTo(16 + TipGroupHeader.nestedIndent, 0.5));
+    expect(tester.getTopRight(totals.at(0)).dx, closeTo(width - 32, 0.5));
+    expect(tester.getTopRight(totals.at(1)).dx, closeTo(width - 32, 0.5));
+    expect(tester.getTopRight(find.text('2.89 \$')).dx, closeTo(width - 32, 0.5));
+    expect(tester.getTopLeft(find.text('${now.year}')).dx, closeTo(32, 0.5));
+    expect(tester.getTopLeft(find.text(monthName)).dx, closeTo(32 + TipGroupHeader.nestedIndent, 0.5));
+    expect(tester.getTopLeft(find.text('🍺 Beer Tip')).dx, closeTo(32, 0.5));
 
     // A month collapses its tips; the year collapses its months.
     await tap(tester, find.text(otherName));
@@ -374,8 +377,11 @@ void main() {
           tester.getTopLeft(f).dy,
       ];
       expect(ys, [...ys]..sort());
-      final amount = tester.widget<Text>(find.text('7 \$'));
-      expect(amount.style?.color, const Color(0xFFFF0000));
+      // The cost red, raised to 4.5:1 on the card.
+      final amount = find.text('7 \$');
+      final color = tester.widget<Text>(amount).style!.color!;
+      expect(color.r, greaterThan(color.g * 2));
+      expect(RefreshColors.contrast(color, RefreshColors.card(tester.element(amount))), greaterThanOrEqualTo(4.5));
     });
 
     testWidgets('add Cost: today and Maintenance by default, checks the fields, saves, shows the cost', (tester) async {
