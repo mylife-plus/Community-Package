@@ -219,11 +219,12 @@ class FeedbackCard extends StatelessWidget {
 bool _hasProblemDetails(FeedbackItem item) =>
     item.type == FeedbackType.problem && (item.steps?.isNotEmpty ?? false);
 
-/// 📲 path, the description, "1. … → 2. …" and the device line.
+/// The description ("What went wrong?"), 📲 path, "1. … → 2. …" and the
+/// device line.
 ///
-/// The steps are the card's main text, like an Improvement's. The optional
-/// description is a step down in colour, so the two do not run together (Material type hierarchy:
-/// https://m3.material.io/styles/typography/applying-type).
+/// The optional description comes first, in the main text colour and
+/// Medium on a box in the field grey, so it stands out from the details
+/// below it.
 class _ProblemDetails extends StatelessWidget {
   const _ProblemDetails({required this.item, required this.style});
 
@@ -234,7 +235,8 @@ class _ProblemDetails extends StatelessWidget {
   /// line 29 below the steps' last line.
   static const _pathGap = 11.5;
   static const _deviceGap = 9.0;
-  static const _stepsGap = 6.0;
+  static const _descriptionPadding = 12.0;
+  static const _descriptionGap = 12.0;
 
   @override
   Widget build(BuildContext context) {
@@ -257,6 +259,29 @@ class _ProblemDetails extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (description != null) ...[
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: RefreshColors.field(context),
+              borderRadius: BorderRadius.circular(RefreshTokens.controlRadius),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(_descriptionPadding),
+              child: SizedBox(
+                width: double.infinity,
+                child: Text(
+                  description,
+                  style: style?.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: _descriptionGap),
+        ],
         if (path != null) ...[
           Text.rich(
             TextSpan(
@@ -268,17 +293,6 @@ class _ProblemDetails extends StatelessWidget {
             style: style,
           ),
           const SizedBox(height: _pathGap),
-        ],
-        if (description != null) ...[
-          Text(
-            description,
-            style: style?.copyWith(
-              fontSize: 15,
-              fontWeight: FontWeight.w400,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
-            ),
-          ),
-          const SizedBox(height: _stepsGap),
         ],
         Text.rich(
           TextSpan(
