@@ -144,8 +144,11 @@ describe('translation of feedback', () => {
     });
   });
 
-  it('translates a Problem without a description', async () => {
-    const { number } = await post({ type: 'problem', steps: ['Liste öffnen'] }, 'de');
+  it('translates an older Problem saved without a description', async () => {
+    const { number } = await post({ type: 'problem', description: 'Alt', steps: ['Liste öffnen'] }, 'de');
+    await env.DB.prepare("UPDATE feedback SET description = NULL, text = ?1 WHERE app_id = 'inventory' AND number = ?2")
+      .bind(problemText(null, ['Liste öffnen']), number)
+      .run();
     expect((await detail(number, 'en')).translation).toEqual({
       text: '1. [en] Liste öffnen',
       description: null,
@@ -218,8 +221,10 @@ describe('translation of feedback', () => {
   it(`starts at most ${MAX_NEW_TRANSLATIONS} new translations per response`, async () => {
     const steps = (n: number) => Array.from({ length: 10 }, (_, i) => `Grenze ${n} Schritt ${i + 1}`);
     const posted: Item[] = [];
-    for (let n = 1; n <= 4; n++) posted.push(await post({ type: 'problem', steps: steps(n) }, 'de'));
-    const all = posted.flatMap((p) => p.steps as string[]);
+    for (let n = 1; n <= 4; n++) {
+      posted.push(await post({ type: 'problem', description: `Grenze ${n}`, steps: steps(n) }, 'de'));
+    }
+    const all = posted.flatMap((p) => [p.description as string, ...(p.steps as string[])]);
     const asked = async () => (await fakeAi.translatedInputs()).filter((i) => all.includes(i.text)).length;
 
     const page = async () => {
@@ -232,7 +237,7 @@ describe('translation of feedback', () => {
     expect(first.some((i) => i.translationPending)).toBe(true);
 
     const second = await page();
-    expect(await asked()).toBe(40);
+    expect(await asked()).toBe(44);
     expect(second.every((i) => !i.translationPending && i.translation !== null)).toBe(true);
   });
 
@@ -283,7 +288,7 @@ describe('texts kept as written', () => {
   });
 
   it('applies the letter rules to each Problem step and comment', async () => {
-    const { number } = await post({ type: 'problem', steps: ['Liste öffnen', '2'] }, 'de');
+    const { number } = await post({ type: 'problem', description: 'Kaputt', steps: ['Liste öffnen', '2'] }, 'de');
     expect((await detail(number, 'en')).translation?.steps).toEqual(['[en] Liste öffnen', '2']);
     await comment(number, 'OK', 'de');
     const [thread] = await comments(number, 'en');

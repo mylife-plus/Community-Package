@@ -184,13 +184,13 @@ void main() {
     test('sends null for what is not known', () async {
       backend.answer(feedbackJson(26, type: 'problem'), status: 201);
 
-      await repo.createProblem(steps: ['Open the app']);
+      await repo.createProblem(steps: ['Open the app'], description: 'It crashes');
 
       expect(jsonDecode(backend.requests.single.body), {
         'type': 'problem',
         'steps': ['Open the app'],
         'screenPath': null,
-        'description': null,
+        'description': 'It crashes',
         'osVersion': null,
         'appVersion': null,
         'deviceModel': null,
@@ -204,7 +204,7 @@ void main() {
       published.clear();
 
       backend.answer(feedbackJson(3, type: 'problem'), status: 201);
-      await repo.createProblem(steps: ['Open the app']);
+      await repo.createProblem(steps: ['Open the app'], description: 'It crashes');
       await pumpEventQueue();
 
       expect(published, [

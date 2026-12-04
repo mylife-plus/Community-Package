@@ -27,6 +27,7 @@ async function nextNumber() {
 
 const problem = {
   type: 'problem',
+  description: 'No item gets added.',
   screenPath: 'Inventory > Sell Items > Add Items',
   steps: ['Tap plus', 'Add an item'],
   osVersion: 'iOS 18.1',
@@ -67,23 +68,14 @@ describe('POST /v1/feedback with a Problem', () => {
     expect(res.status).toBe(201);
   });
 
-  it('builds the text from the steps alone without a description', async () => {
-    const res = await post({ ...problem, description: '   ' });
-    const item = (await res.json()) as Item;
-
-    expect(res.status).toBe(201);
-    expect(item.text).toBe('1. Tap plus\n2. Add an item');
-    expect(item.description).toBeNull();
-  });
-
   it('ignores a text sent with a Problem', async () => {
     const item = (await (await post({ ...problem, text: 'Something else' })).json()) as Item;
 
-    expect(item.text).toBe('1. Tap plus\n2. Add an item');
+    expect(item.text).toBe('No item gets added.\n\n1. Tap plus\n2. Add an item');
   });
 
   it('accepts a Problem without a screen or device details', async () => {
-    const res = await post({ type: 'problem', steps: ['Open the app'] });
+    const res = await post({ type: 'problem', description: 'It crashes', steps: ['Open the app'] });
 
     expect(res.status).toBe(201);
     expect((await res.json()) as Item).toMatchObject({
@@ -122,6 +114,9 @@ describe('POST /v1/feedback rejects a Problem with', () => {
     ['a step over 500 characters', { steps: ['a'.repeat(501)] }, 'Each step must be 1 to 500 characters', { field: 'steps', index: 0, maxLength: 500 }],
     ['a description over 100 characters', { description: 'a'.repeat(101) }, 'description must be at most 100 characters', { field: 'description', maxLength: 100 }],
     ['a description that is not text', { description: 5 }, 'Invalid description', { field: 'description' }],
+    ['no description', { description: undefined }, 'A Problem needs a description', { field: 'description' }],
+    ['a null description', { description: null }, 'A Problem needs a description', { field: 'description' }],
+    ['a blank description', { description: '   ' }, 'A Problem needs a description', { field: 'description' }],
     ['a screen path over 300 characters', { screenPath: 'a'.repeat(301) }, 'screenPath must be at most 300 characters', { field: 'screenPath', maxLength: 300 }],
     ['a screen path that is not text', { screenPath: ['Sell Items'] }, 'Invalid screenPath', { field: 'screenPath' }],
     ['a device detail over 100 characters', { deviceModel: 'a'.repeat(101) }, 'deviceModel must be at most 100 characters', { field: 'deviceModel', maxLength: 100 }],

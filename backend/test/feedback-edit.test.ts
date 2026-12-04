@@ -155,9 +155,6 @@ describe('PATCH /v1/feedback/:number', () => {
       steps: ['Tap plus', 'Save'],
     });
 
-    // Blank removes the description.
-    const cleared = await request('PATCH', `/feedback/${f.number}`, { anonId: f.author }, { description: '' });
-    expect(await cleared.json()).toMatchObject({ description: null, text: '1. Tap plus\n2. Save' });
 
     for (const body of [{ type: 'idea' }, { type: 'idea', text: 'Now an idea' }]) {
       const bad = await request('PATCH', `/feedback/${f.number}`, { anonId: f.author }, body);
@@ -166,7 +163,27 @@ describe('PATCH /v1/feedback/:number', () => {
     }
     const tooLong = await request('PATCH', `/feedback/${f.number}`, { anonId: f.author }, { description: 'x'.repeat(101) });
     expect(((await tooLong.json()) as ErrorBody).error.details).toEqual({ field: 'description', maxLength: 100 });
-    expect(await kinds(f.number)).toEqual(['created', 'edited', 'edited']);
+    expect(await kinds(f.number)).toEqual(['created', 'edited']);
+  });
+
+  it('refuses to clear a Problem description with 400', async () => {
+    const f = await seed({
+      type: 'problem',
+      text: 'It crashes\n\n1. Tap plus',
+      description: 'It crashes',
+      steps: ['Tap plus'],
+    });
+    for (const description of ['', '   ', null]) {
+      const res = await request('PATCH', `/feedback/${f.number}`, { anonId: f.author }, { description });
+      expect(res.status, JSON.stringify(description)).toBe(400);
+      expect(((await res.json()) as ErrorBody).error).toEqual({
+        code: 'bad_request',
+        message: 'A Problem needs a description',
+        details: { field: 'description' },
+      });
+    }
+    expect(await dbRow(f.id)).toMatchObject({ description: 'It crashes', text: 'It crashes\n\n1. Tap plus' });
+    expect(await kinds(f.number)).toEqual(['created']);
   });
 
   it('is refused for a blocked author', async () => {

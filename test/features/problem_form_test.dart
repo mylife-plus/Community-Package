@@ -120,6 +120,13 @@ void main() {
   /// read the decoration rather than look for the text.
   String? stepHint(WidgetTester tester, int index) => tester.widget<TextField>(stepField(index)).decoration!.hintText;
 
+  final descriptionField = find.widgetWithText(TextField, 'What went wrong?');
+
+  Future<void> typeDescription(WidgetTester tester, String text) async {
+    await tester.enterText(descriptionField, text);
+    await tester.pumpAndSettle();
+  }
+
   bool submitEnabled(WidgetTester tester) =>
       tester.widget<InkWell>(find.descendant(of: submit, matching: find.byType(InkWell))).onTap != null;
 
@@ -221,6 +228,7 @@ void main() {
 
     expect(find.byType(ScreenPickerField), findsNothing);
     await typeStep(tester, 0, 'Tap plus');
+    await typeDescription(tester, 'Nothing happens');
     expect(submitEnabled(tester), isTrue);
   });
 
@@ -386,14 +394,32 @@ void main() {
     expect(stepHint(tester, 1), 'Step to reproduce the Problem');
   });
 
-  testWidgets('✓ needs a screen and a step', (tester) async {
+  testWidgets('✓ needs what went wrong, a screen and a step', (tester) async {
     await openProblem(tester);
 
     await typeStep(tester, 0, 'Tap plus');
     expect(submitEnabled(tester), isFalse);
 
     await pickScreen(tester, 'Add Items');
+    expect(submitEnabled(tester), isFalse); // "What went wrong?" is still empty
+
+    await typeDescription(tester, 'Nothing happens');
     expect(submitEnabled(tester), isTrue);
+  });
+
+  testWidgets('Submit stays off while "What went wrong?" is blank', (tester) async {
+    await openProblem(tester);
+    await pickScreen(tester, 'Add Items');
+    await typeStep(tester, 0, 'Tap plus');
+
+    await typeDescription(tester, '   ');
+    expect(submitEnabled(tester), isFalse);
+
+    await typeDescription(tester, 'Nothing happens');
+    expect(submitEnabled(tester), isTrue);
+
+    await typeDescription(tester, '');
+    expect(submitEnabled(tester), isFalse);
   });
 
   testWidgets('submit posts the Problem and its card shows path, description, steps and device', (
@@ -463,6 +489,7 @@ void main() {
     expect(find.text('Lager → Verkaufen → Artikel hinzufügen'), findsOneWidget);
 
     await typeStep(tester, 0, 'Tap plus');
+    await typeDescription(tester, 'Nothing happens');
     final page = {
       'items': [_problemJson(26)],
       'nextCursor': null,

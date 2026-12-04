@@ -33,7 +33,7 @@ class CommunityLocalizationsDe extends CommunityLocalizations {
         allFeedback: 'alles Feedback',
         privacyNotice: 'Datenschutzhinweis',
         privacyIntro:
-            'Wenn du dein erstes Feedback sendest, erzeugen wir eine eindeutige Kennung (UUID), '
+            'Wenn du deinen ersten Beitrag sendest, erzeugen wir eine eindeutige Kennung (UUID), '
             'die sicher auf deinem Gerät gespeichert wird.',
         privacyWhyTitle: 'Warum wir das tun:',
         privacyWhyBody:

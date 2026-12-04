@@ -34,7 +34,7 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
         allFeedback: 'todo o Feedback',
         privacyNotice: 'Aviso de Privacidade',
         privacyIntro:
-            'Quando envia o seu primeiro feedback, geramos um identificador único (UUID), '
+            'Quando envia a sua primeira publicação, geramos um identificador único (UUID), '
             'guardado de forma segura no seu dispositivo.',
         privacyWhyTitle: 'Porque o fazemos:',
         privacyWhyBody:

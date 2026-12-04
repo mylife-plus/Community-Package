@@ -48,6 +48,10 @@ void main() {
   final saveButton = find.descendant(of: sheet, matching: find.text('Save'));
   final sheetField = find.descendant(of: sheet, matching: find.byType(TextField));
 
+  bool saveEnabled(WidgetTester tester) =>
+      tester.widget<RefreshButton>(find.ancestor(of: saveButton, matching: find.byType(RefreshButton))).onPressed !=
+      null;
+
   Future<void> tapAndSettle(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder);
     await tester.tap(finder);
@@ -199,14 +203,47 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(feedbackTypeLabel(l, FeedbackType.idea)), findsNothing);
 
-      // Blank removes the description.
-      await tester.enterText(sheetField, '');
+      await tester.enterText(sheetField, ' It crashes on save ');
       await tester.pump();
-      expect(find.descendant(of: sheet, matching: find.text('What went wrong?')), findsOneWidget);
-      backend.answerAt('PATCH', _item, problemJson(description: null));
+      backend.answerAt('PATCH', _item, problemJson(description: 'It crashes on save'));
       await tapAndSettle(tester, saveButton);
-      expect(jsonDecode(backend.requests.lastWhere((r) => r.method == 'PATCH').body), {'description': ''});
-      expect(find.text('It crashes'), findsNothing);
+      expect(jsonDecode(backend.requests.lastWhere((r) => r.method == 'PATCH').body), {
+        'description': 'It crashes on save',
+      });
+      expect(sheet, findsNothing);
+      expect(find.text('It crashes on save'), findsOneWidget);
+    });
+
+    testWidgets('cannot save a Problem with "What went wrong?" cleared', (tester) async {
+      await open(tester, item: problemJson());
+      await tapAndSettle(tester, pencil);
+      expect(saveEnabled(tester), isTrue);
+
+      for (final blank in ['', '   ']) {
+        await tester.enterText(sheetField, blank);
+        await tester.pump();
+        expect(find.descendant(of: sheet, matching: find.text('What went wrong?')), findsOneWidget);
+        expect(saveEnabled(tester), isFalse, reason: '"$blank"');
+        await tester.tap(saveButton);
+        await tester.pumpAndSettle();
+        expect(sheet, findsOneWidget);
+      }
+
+      await tester.enterText(sheetField, 'Still crashes');
+      await tester.pump();
+      expect(saveEnabled(tester), isTrue);
+      expect(backend.requests.where((r) => r.method == 'PATCH'), isEmpty);
+    });
+
+    testWidgets('an older Problem without a description can be saved only with text', (tester) async {
+      await open(tester, item: problemJson(description: null));
+      await tapAndSettle(tester, pencil);
+      expect(tester.widget<TextField>(sheetField).controller!.text, isEmpty);
+      expect(saveEnabled(tester), isFalse);
+
+      await tester.enterText(sheetField, 'It crashes');
+      await tester.pump();
+      expect(saveEnabled(tester), isTrue);
     });
 
     testWidgets('sees the blocked popup when blocked', (tester) async {

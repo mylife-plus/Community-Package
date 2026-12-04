@@ -208,8 +208,8 @@ class FeedbackRepository {
   /// from [description] and [steps].
   Future<FeedbackItem> createProblem({
     required List<String> steps,
+    required String description,
     String? screenPath,
-    String? description,
     DeviceDetails device = DeviceDetails.unknown,
   }) => _create({
     'type': FeedbackType.problem.name,
@@ -271,7 +271,7 @@ class FeedbackRepository {
 
   /// Edits feedback [number]: the author's own, or any as the admin. An
   /// Improvement or Idea sends [type] and [text]; a Problem sends only
-  /// [description] (blank removes it). Throws [AppError]: a blocked author
+  /// [description], which must not be blank. Throws [AppError]: a blocked author
   /// gets [AppErrorType.blocked].
   Future<FeedbackItem> editFeedback(
     int number, {
