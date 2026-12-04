@@ -197,22 +197,20 @@ class _Form extends StatelessWidget {
     );
   }
 
-  /// The optional description, screen, steps and the device details.
+  /// The description, screen, steps and the device details.
   List<Widget> _problemFields(BuildContext context, CommunityLocalizations l) {
     final submitting = controller.submitting;
     const gap = SizedBox(height: _problemFieldGap);
     final steps = controller.steps;
     return [
-      if (NewFeedbackController.askProblemDescription) ...[
-        CommunityTextField(
-          controller: controller.descriptionController,
-          hint: l.problemDescriptionHint,
-          maxLength: NewFeedbackController.maxTextLength,
-          enabled: !submitting,
-          leading: const EmojiText('⚠️', size: 20),
-        ),
-        gap,
-      ],
+      CommunityTextField(
+        controller: controller.descriptionController,
+        hint: l.problemDescriptionHint,
+        maxLength: NewFeedbackController.maxTextLength,
+        enabled: !submitting,
+        leading: const EmojiText('⚠️', size: 20),
+      ),
+      gap,
       if (controller.asksScreen) ...[
         ScreenPickerField(
           screen: controller.screen,

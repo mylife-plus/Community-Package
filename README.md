@@ -196,8 +196,8 @@ Feedback routes need `X-App-Id`; writes also need `X-Anon-Id`. Admin requests se
 |---|---|---|
 | GET | `/v1/health` | `{"status":"ok","db":"ok"}` when the Worker can reach D1 |
 | GET | `/v1/feedback` | 20 items and a `nextCursor`. Optional: `sort` (`newest`, `oldest`, `reactions`, `comments`), `type` and `status` (comma lists), `q` (words in the text, or a number such as `21` or `#21`), `mine=1` (only the caller's own, My History), `progress=1` (only feedback with a status), `cursor`. Items carry `unread`, `unreadComments` and `unreadStatus`, true only on the caller's own feedback |
-| POST | `/v1/feedback` | Creates feedback, returns the item. Text and a Problem's description: up to 100 characters; steps: up to 500 each |
-| PATCH | `/v1/feedback/:number` | Edit your own feedback; the admin, any. Improvement and Idea: `type` (`improvement` or `idea`) and `text`. Problem: only `description` (blank removes it); the type stays. Up to 100 characters. Adds `edited` to the timeline |
+| POST | `/v1/feedback` | Creates feedback, returns the item. Text and a Problem's description (required): up to 100 characters; steps: up to 500 each |
+| PATCH | `/v1/feedback/:number` | Edit your own feedback; the admin, any. Improvement and Idea: `type` (`improvement` or `idea`) and `text`. Problem: only `description` (required, not blank); the type stays. Up to 100 characters. Adds `edited` to the timeline |
 | DELETE | `/v1/feedback/:number` | Deletes the feedback with its comments, hearts and timeline: your own while it has no status (`403` with `details.field` `status` after), the admin any |
 | PUT / DELETE | `/v1/feedback/:number/reaction` | Heart on / off, returns the item |
 | GET | `/v1/feedback/:number/timeline` | `{"items": [{"kind", "at"}]}`, oldest first. Kinds: `created`, `edited`, `planned`, `in_progress`, `done` |

@@ -36,15 +36,11 @@ class NewFeedbackController extends GetxController {
   }) : screens = pickerScreens(screens),
        _deviceDetailsSource = deviceDetails;
 
-  /// Longest text and Problem description, in characters as the user sees
-  /// them. The backend checks the same limits.
+  /// Longest text and Problem description ("What went wrong?"), in
+  /// characters as the user sees them. The backend checks the same limits.
   static const maxTextLength = 100;
   static const maxSteps = 10;
   static const maxStepLength = 500;
-
-  /// Problems get an optional "What went wrong?" field. It is not in Figma;
-  /// false removes it from the form.
-  static const askProblemDescription = true;
 
   static const types = [FeedbackType.improvement, FeedbackType.problem, FeedbackType.idea];
 
@@ -75,7 +71,7 @@ class NewFeedbackController extends GetxController {
   /// Improvement and Idea text.
   final textController = TextEditingController();
 
-  /// The Problem's optional description.
+  /// The Problem's description ("What went wrong?"). Required.
   final descriptionController = TextEditingController();
 
   /// Null until the user picks a topic.
@@ -131,14 +127,16 @@ class NewFeedbackController extends GetxController {
       hasText ||
       screen != null ||
       _steps.any((step) => step.isFilled) ||
-      descriptionController.text.trim().isNotEmpty;
+      hasDescription;
+
+  bool get hasDescription => descriptionController.text.trim().isNotEmpty;
 
   /// Ready to send, and not sent yet: after a success the screen leaves.
   bool get canSubmit {
     final chosen = type;
     if (chosen == null || submitting || submitState == LoadingState.success) return false;
     return switch (chosen) {
-      FeedbackType.problem => (!asksScreen || screen != null) && filledSteps.isNotEmpty,
+      FeedbackType.problem => hasDescription && (!asksScreen || screen != null) && filledSteps.isNotEmpty,
       FeedbackType.improvement || FeedbackType.idea => hasText,
     };
   }
@@ -264,11 +262,10 @@ class NewFeedbackController extends GetxController {
   }
 
   Future<FeedbackItem> _sendProblem() async {
-    final description = descriptionController.text.trim();
     return _feedback.createProblem(
       steps: filledSteps,
       screenPath: screen?.savedPath,
-      description: askProblemDescription && description.isNotEmpty ? description : null,
+      description: descriptionController.text.trim(),
       device: await _loadDeviceDetails(),
     );
   }
@@ -292,7 +289,7 @@ class NewFeedbackController extends GetxController {
     final numbered = [
       for (final (i, step) in filledSteps.indexed) '${i + 1}. $step',
     ].join('\n');
-    final description = askProblemDescription ? descriptionController.text.trim() : '';
+    final description = descriptionController.text.trim();
     if (numbered.isEmpty) return description;
     return description.isEmpty ? numbered : '$description\n\n$numbered';
   }

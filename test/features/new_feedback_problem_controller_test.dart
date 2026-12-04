@@ -31,9 +31,14 @@ void main() {
     tag: _tag,
   );
 
-  /// A Problem form with [screen] chosen.
-  NewFeedbackController problem({String? screen = 'Inventory > Sell Items > Add Items'}) {
+  /// A Problem form with [screen] chosen and, unless null, [description]
+  /// typed into "What went wrong?".
+  NewFeedbackController problem({
+    String? screen = 'Inventory > Sell Items > Add Items',
+    String? description = 'It crashes',
+  }) {
     final controller = start()..chooseType(FeedbackType.problem);
+    if (description != null) controller.descriptionController.text = description;
     if (screen != null) {
       controller.chooseScreen(controller.screens.firstWhere((s) => s.savedPath == screen));
     }
@@ -66,8 +71,8 @@ void main() {
     expect(controller.screens.last.savedPath, 'Community > Costs & Tips');
   });
 
-  test('needs a screen and a filled step', () {
-    final controller = problem(screen: null);
+  test('needs a description, a screen and a filled step', () {
+    final controller = problem(screen: null, description: null);
     expect(controller.canSubmit, isFalse);
 
     type(controller, 0, '   ');
@@ -77,7 +82,16 @@ void main() {
     expect(controller.canSubmit, isFalse); // no screen yet
 
     controller.chooseScreen(controller.screens[1]);
+    expect(controller.canSubmit, isFalse); // no description yet
+
+    controller.descriptionController.text = '   ';
+    expect(controller.canSubmit, isFalse);
+
+    controller.descriptionController.text = 'It crashes';
     expect(controller.canSubmit, isTrue);
+
+    controller.descriptionController.clear();
+    expect(controller.canSubmit, isFalse);
   });
 
   test('a parent screen can be chosen', () {
@@ -90,6 +104,7 @@ void main() {
 
   test('without screens from the host it asks no screen', () {
     final controller = start(screens: const [])..chooseType(FeedbackType.problem);
+    controller.descriptionController.text = 'It crashes';
 
     expect(controller.asksScreen, isFalse);
     type(controller, 0, 'Tap plus');
@@ -180,16 +195,12 @@ void main() {
     });
   });
 
-  test('a blank description is sent as null', () async {
-    final controller = problem();
+  test('a blank description sends nothing', () {
+    final controller = problem(description: '   ');
     type(controller, 0, 'Tap plus');
-    controller.descriptionController.text = '   ';
-    backend.answer(feedbackJson(26, type: 'problem'), status: 201);
 
-    controller.beginSubmit();
-    await controller.send();
-
-    expect(jsonDecode(backend.requests.single.body)['description'], isNull);
+    expect(controller.beginSubmit(), isFalse);
+    expect(backend.requests, isEmpty);
   });
 
   test('reads the device details once when the form opens', () async {
@@ -234,19 +245,18 @@ void main() {
   });
 
   test('any input counts before leaving: screen, step or description', () {
-    var controller = problem(screen: null);
+    var controller = problem(screen: null, description: null);
     expect(controller.hasInput, isFalse);
     controller.chooseScreen(controller.screens.first);
     expect(controller.hasInput, isTrue);
     Get.delete<NewFeedbackController>(tag: _tag, force: true);
 
-    controller = problem(screen: null);
+    controller = problem(screen: null, description: null);
     type(controller, 0, 'Tap plus');
     expect(controller.hasInput, isTrue);
     Get.delete<NewFeedbackController>(tag: _tag, force: true);
 
-    controller = problem(screen: null);
-    controller.descriptionController.text = 'Broken';
+    controller = problem(screen: null, description: 'Broken');
     expect(controller.hasInput, isTrue);
   });
 

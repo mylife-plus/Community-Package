@@ -177,7 +177,7 @@ function readEdit(row: EditableRow, fields: Record<string, unknown>) {
       throw new ApiError('bad_request', 'A Problem keeps its type', 400, { field: 'type' });
     }
     if (!('description' in fields)) return { type: row.type, text: row.text, description: row.description };
-    const description = readOptional(fields.description, 'description', MAX_TEXT_LENGTH);
+    const description = readDescription(fields.description);
     return { type: row.type, text: problemText(description, storedSteps(row)), description };
   }
   const type = fields.type === undefined ? row.type : fields.type;
@@ -372,11 +372,11 @@ async function readCreateBody(request: Request): Promise<NewFeedback> {
   };
 }
 
-// A Problem has no text field of its own: the steps, an optional
-// description, the screen it happens on and the device details.
+// A Problem has no text field of its own: the steps, the description
+// ("What went wrong?"), the screen it happens on and the device details.
 function readProblem(fields: Record<string, unknown>): NewFeedback {
   const steps = readSteps(fields.steps);
-  const description = readOptional(fields.description, 'description', MAX_TEXT_LENGTH);
+  const description = readDescription(fields.description);
   return {
     type: 'problem',
     text: problemText(description, steps),
@@ -408,6 +408,15 @@ function readSteps(value: unknown): string[] {
     }
     return trimmed;
   });
+}
+
+/** A Problem's description ("What went wrong?"), trimmed. Required. */
+function readDescription(value: unknown): string {
+  const description = readOptional(value, 'description', MAX_TEXT_LENGTH);
+  if (description === null) {
+    throw new ApiError('bad_request', 'A Problem needs a description', 400, { field: 'description' });
+  }
+  return description;
 }
 
 /** A trimmed optional string field. Missing, null or blank is null. */

@@ -19,8 +19,8 @@ sealed class EditFeedbackResult {
 }
 
 /// Save the changed values: [type] and [text] for an Improvement or an
-/// Idea, [description] for a Problem (blank removes it). Null leaves one
-/// as it is.
+/// Idea, [description] for a Problem (never blank). Null leaves one as it
+/// is.
 class SaveFeedbackEdit extends EditFeedbackResult {
   const SaveFeedbackEdit({this.type, this.text, this.description});
 
@@ -170,8 +170,8 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
                       deleteLabel: l.delete,
                       onCancel: () => closePopup(context),
                       onDelete: widget.canDelete ? _delete : null,
-                      // A Problem may lose its description; the others need text.
-                      onSubmit: !_isProblem && value.text.trim().isEmpty ? null : _save,
+                      // Every type needs text: the Problem's "What went wrong?" too.
+                      onSubmit: value.text.trim().isEmpty ? null : _save,
                     ),
                   ],
                 ),
