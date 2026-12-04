@@ -34,7 +34,7 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
         allFeedback: 'tout le Feedback',
         privacyNotice: 'Avis de confidentialité',
         privacyIntro:
-            'Lorsque vous envoyez votre premier feedback, nous générons un identifiant unique '
+            'Lorsque vous envoyez votre première publication, nous générons un identifiant unique '
             '(UUID), stocké de façon sécurisée sur votre appareil.',
         privacyWhyTitle: 'Pourquoi\u00A0:',
         privacyWhyBody:

@@ -33,7 +33,7 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         allFeedback: 'all Feedback',
         privacyNotice: 'Privacy Notice',
         privacyIntro:
-            'When you submit your first feedback, we generate one unique identifier (UUID) '
+            'When you submit your first post, we generate one unique identifier (UUID) '
             'that is securely stored on your device.',
         privacyWhyTitle: 'Why we do this:',
         privacyWhyBody:

@@ -33,7 +33,7 @@ class CommunityLocalizationsEs extends CommunityLocalizations {
         allFeedback: 'todas las Sugerencias',
         privacyNotice: 'Aviso de privacidad',
         privacyIntro:
-            'Cuando envías tu primera sugerencia, generamos un identificador único (UUID) '
+            'Cuando envías tu primera publicación, generamos un identificador único (UUID) '
             'que se guarda de forma segura en tu dispositivo.',
         privacyWhyTitle: 'Por qué lo hacemos:',
         privacyWhyBody:
