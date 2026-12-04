@@ -119,7 +119,7 @@ New feedback goes into the index as it is posted. Feedback that is already in th
 npm run backfill    # embeds all feedback into the index; safe to run again
 ```
 
-It uses your `wrangler.jsonc` and `wrangler login`. New vectors can take a minute to show up in searches.
+It uses your `wrangler.jsonc` and `wrangler login`. For another config file, pass it with `--config` (relative to `backend/`): `npm run backfill -- --config wrangler.production.jsonc`. New vectors can take a minute to show up in searches.
 
 `seed/dev.sql` fills a database with invented sample data for development. It deletes everything first, so never run it on a database in use.
 

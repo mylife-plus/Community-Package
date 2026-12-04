@@ -3,14 +3,17 @@
 // again; each run replaces the vectors it writes.
 //
 //   npm run backfill
+//   npm run backfill -- --config wrangler.production.jsonc
 //
-// Uses wrangler.jsonc and your `wrangler login`. Reads the feedback from the
+// Uses wrangler.jsonc (or the --config file, relative to backend/) and your
+// `wrangler login`. Reads the feedback from the
 // remote D1 database with `wrangler d1 execute --remote`, then embeds it and
 // writes it through the AI and VECTORIZE bindings (remote, see
 // https://developers.cloudflare.com/workers/local-development/#remote-bindings).
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
 import { getPlatformProxy } from 'wrangler';
 import { type IndexedFeedback, indexFeedback } from '../src/lib/similar.ts';
 
@@ -18,7 +21,10 @@ import { type IndexedFeedback, indexFeedback } from '../src/lib/similar.ts';
 const BATCH_SIZE = 50;
 
 const root = path.join(import.meta.dirname, '..');
-const configPath = path.join(root, 'wrangler.jsonc');
+const { values: args } = parseArgs({
+  options: { config: { type: 'string', default: 'wrangler.jsonc' } },
+});
+const configPath = path.resolve(root, args.config);
 
 function databaseName(): string {
   const json = readFileSync(configPath, 'utf8')
@@ -27,7 +33,7 @@ function databaseName(): string {
     .join('\n')
     .replace(/,(\s*[}\]])/g, '$1');
   const name = JSON.parse(json).d1_databases?.[0]?.database_name;
-  if (typeof name !== 'string') throw new Error('No D1 database in wrangler.jsonc');
+  if (typeof name !== 'string') throw new Error(`No D1 database in ${configPath}`);
   return name;
 }
 
@@ -40,6 +46,8 @@ function readFeedback(): IndexedFeedback[] {
       'execute',
       databaseName(),
       '--remote',
+      '--config',
+      configPath,
       '--json',
       '--command',
       'SELECT id, app_id, type, number, text FROM feedback ORDER BY id',
