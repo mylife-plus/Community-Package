@@ -300,9 +300,9 @@ void main() {
       final manualTip = {
         'id': 4,
         'manual': true,
-        'name': '🍺 Beer',
-        'emoji': '🍺',
-        'title': 'Beer',
+        'name': '🍰 Cake',
+        'emoji': '🍰',
+        'title': 'Cake',
         'date': '2026-11-03',
         'amountCents': 500,
         'createdAt': '2026-11-03T12:00:00.000Z',
@@ -398,7 +398,7 @@ void main() {
       r.tipsStream.listen(seen.add);
       backend.failAt('POST', '/v1/admin/tips', status: 400, code: 'bad_request');
       await expectLater(
-        r.addTip(day: DateTime(2026, 11, 2), emoji: '🍺', title: 'Beer', amountCents: 500),
+        r.addTip(day: DateTime(2026, 11, 2), emoji: '🍰', title: 'Cake', amountCents: 500),
         throwsA(isA<AppError>()),
       );
       await pumpEventQueue();

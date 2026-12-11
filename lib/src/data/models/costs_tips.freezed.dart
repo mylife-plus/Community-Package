@@ -312,7 +312,7 @@ as List<ManualCost>,
 /// @nodoc
 mixin _$CostCategory {
 
- int get id; String get emoji; String get name;
+ int get id; String? get emoji; String get name;
 /// Create a copy of CostCategory
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -350,7 +350,7 @@ abstract mixin class $CostCategoryCopyWith<$Res>  {
   factory $CostCategoryCopyWith(CostCategory value, $Res Function(CostCategory) _then) = _$CostCategoryCopyWithImpl;
 @useResult
 $Res call({
- int id, String emoji, String name
+ int id, String? emoji, String name
 });
 
 
@@ -367,11 +367,11 @@ class _$CostCategoryCopyWithImpl<$Res>
 
 /// Create a copy of CostCategory
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? emoji = null,Object? name = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? emoji = freezed,Object? name = null,}) {
   return _then(CostCategory(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as int,emoji: null == emoji ? _self.emoji : emoji // ignore: cast_nullable_to_non_nullable
-as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as int,emoji: freezed == emoji ? _self.emoji : emoji // ignore: cast_nullable_to_non_nullable
+as String?,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }
@@ -457,7 +457,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String emoji,  String name)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String? emoji,  String name)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CostCategory() when $default != null:
 return $default(_that.id,_that.emoji,_that.name);case _:
@@ -478,7 +478,7 @@ return $default(_that.id,_that.emoji,_that.name);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String emoji,  String name)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String? emoji,  String name)  $default,) {final _that = this;
 switch (_that) {
 case _CostCategory():
 return $default(_that.id,_that.emoji,_that.name);case _:
@@ -498,7 +498,7 @@ return $default(_that.id,_that.emoji,_that.name);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String emoji,  String name)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String? emoji,  String name)?  $default,) {final _that = this;
 switch (_that) {
 case _CostCategory() when $default != null:
 return $default(_that.id,_that.emoji,_that.name);case _:
@@ -513,11 +513,11 @@ return $default(_that.id,_that.emoji,_that.name);case _:
 @JsonSerializable()
 
 class _CostCategory implements CostCategory {
-  const _CostCategory({required this.id, required this.emoji, required this.name});
+  const _CostCategory({required this.id, this.emoji, required this.name});
   factory _CostCategory.fromJson(Map<String, dynamic> json) => _$CostCategoryFromJson(json);
 
 @override final  int id;
-@override final  String emoji;
+@override final  String? emoji;
 @override final  String name;
 
 /// Create a copy of CostCategory
@@ -555,7 +555,7 @@ abstract mixin class _$CostCategoryCopyWith<$Res> implements $CostCategoryCopyWi
   factory _$CostCategoryCopyWith(_CostCategory value, $Res Function(_CostCategory) _then) = __$CostCategoryCopyWithImpl;
 @override @useResult
 $Res call({
- int id, String emoji, String name
+ int id, String? emoji, String name
 });
 
 
@@ -572,11 +572,11 @@ class __$CostCategoryCopyWithImpl<$Res>
 
 /// Create a copy of CostCategory
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? emoji = null,Object? name = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? emoji = freezed,Object? name = null,}) {
   return _then(_CostCategory(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as int,emoji: null == emoji ? _self.emoji : emoji // ignore: cast_nullable_to_non_nullable
-as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as int,emoji: freezed == emoji ? _self.emoji : emoji // ignore: cast_nullable_to_non_nullable
+as String?,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }

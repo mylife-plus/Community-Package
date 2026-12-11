@@ -186,7 +186,7 @@ describe('GET /v1/tips', () => {
     fakeStripe([
       [
         session({ id: 'cs_new', created: 2_000_000_000, amount_total: 289 }),
-        session({ id: 'cs_old', created: 1_000_000_000, amount_total: 1000, line_items: { data: [{ description: 'Beer Tip' }] } }),
+        session({ id: 'cs_old', created: 1_000_000_000, amount_total: 1000, line_items: { data: [{ description: 'Cake Tip' }] } }),
       ],
     ]);
     const before = Date.now();
@@ -198,7 +198,7 @@ describe('GET /v1/tips', () => {
       totalCents: 1289,
       items: [
         { name: '☕️ Coffee Tip', amountCents: 289, createdAt: new Date(2_000_000_000_000).toISOString() },
-        { name: 'Beer Tip', amountCents: 1000, createdAt: new Date(1_000_000_000_000).toISOString() },
+        { name: 'Cake Tip', amountCents: 1000, createdAt: new Date(1_000_000_000_000).toISOString() },
       ],
     });
     expect(JSON.stringify(body)).not.toContain('example.com');

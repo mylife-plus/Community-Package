@@ -230,6 +230,8 @@ class CommunityLocalizations {
     required this.newCategory,
     required this.categoryName,
     required this.chooseEmoji,
+    required this.emojiSearchHint,
+    required this.noEmoji,
     required this.enterDescription,
     required this.enterTitle,
     required this.enterName,
@@ -479,6 +481,8 @@ class CommunityLocalizations {
     String? newCategory,
     String? categoryName,
     String? chooseEmoji,
+    String? emojiSearchHint,
+    String? noEmoji,
     String? enterDescription,
     String? enterTitle,
     String? enterName,
@@ -703,6 +707,8 @@ class CommunityLocalizations {
     newCategory: newCategory ?? this.newCategory,
     categoryName: categoryName ?? this.categoryName,
     chooseEmoji: chooseEmoji ?? this.chooseEmoji,
+    emojiSearchHint: emojiSearchHint ?? this.emojiSearchHint,
+    noEmoji: noEmoji ?? this.noEmoji,
     enterDescription: enterDescription ?? this.enterDescription,
     enterTitle: enterTitle ?? this.enterTitle,
     enterName: enterName ?? this.enterName,
@@ -1104,6 +1110,12 @@ class CommunityLocalizations {
   final String newCategory;
   final String categoryName;
   final String chooseEmoji;
+
+  /// Hint of the search field in the emoji picker.
+  final String emojiSearchHint;
+
+  /// Button in the emoji picker that removes the chosen emoji.
+  final String noEmoji;
   final String enterDescription;
   final String enterTitle;
   final String enterName;

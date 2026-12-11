@@ -9,6 +9,7 @@ import 'package:community_package/src/core/widgets/refresh_buttons.dart';
 import 'package:community_package/src/data/repositories/identity_repository.dart';
 import 'package:community_package/src/features/costs_tips/presentation/add_cost_tip_sheets.dart';
 import 'package:community_package/src/features/costs_tips/presentation/costs_tips_screen.dart';
+import 'package:community_package/src/features/costs_tips/presentation/emoji_picker_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -199,7 +200,7 @@ void main() {
 
   for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
     for (final code in communityLanguages) {
-      testWidgets('$name, $code at 320 px: Add Cost, the emoji grid and Add Tip fit; amounts read at 4.5:1', (tester) async {
+      testWidgets('$name, $code at 320 px: Add Cost, the emoji picker and Add Tip fit; amounts read at 4.5:1', (tester) async {
         await start(tester, theme: theme, locale: code, size: const Size(320, 568), admin: true);
         final l = CommunityLocalizations.forLocale(Locale(code));
         backend.answerAt('GET', '/v1/admin/cost-categories', {
@@ -227,12 +228,23 @@ void main() {
         await openTips(tester, code);
         await tester.tap(find.byTooltip(l.addTip));
         await tester.pumpAndSettle();
+        // The full emoji picker, its title and search in the language.
         await tester.tap(find.byType(EmojiBox));
         await tester.pumpAndSettle();
-        expect(find.text('🍺'), findsOneWidget);
+        expect(find.text(sentenceCase(l.chooseEmoji)), findsOneWidget);
         expect(tester.takeException(), isNull);
-        await tester.tap(find.text('🍺'));
+        await tester.tap(find.byIcon(Icons.search));
         await tester.pumpAndSettle();
+        expect(find.text(l.emojiSearchHint), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+        expect(find.byType(EmojiPickerSheet), findsNothing);
+        await tester.tap(find.byType(EmojiBox));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('🙂'));
+        await tester.pumpAndSettle();
+        expect(find.descendant(of: find.byType(EmojiBox), matching: find.text('🙂')), findsOneWidget);
         await tester.enterText(find.widgetWithText(TextField, l.tipAmount).first, '5');
         await tester.pump();
         final tip = tester.widget<TextField>(find.widgetWithText(TextField, l.tipAmount).first);

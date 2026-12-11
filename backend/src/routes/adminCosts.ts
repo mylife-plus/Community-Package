@@ -10,6 +10,7 @@ import {
   type ManualCostRow,
   type ManualTipRow,
   ensureDefaultCategory,
+  toCategoryJson,
   readAmount,
   readDate,
   readEmoji,
@@ -41,7 +42,7 @@ adminCosts.get('/cost-categories', async (c) => {
     .prepare('SELECT id, emoji, name FROM cost_categories WHERE app_id = ? ORDER BY created_at, id')
     .bind(appId)
     .all<CategoryRow>();
-  return c.json({ items: results });
+  return c.json({ items: results.map(toCategoryJson) });
 });
 
 // A new category. A name the app already has returns that category.
@@ -57,7 +58,7 @@ adminCosts.post('/cost-categories', async (c) => {
   )
     .bind(appId, emoji, name, Date.now())
     .first<CategoryRow>();
-  return c.json(row, 201);
+  return c.json(toCategoryJson(row!), 201);
 });
 
 type CostFields = { date: string; description: string; amount: number; categoryId: number };

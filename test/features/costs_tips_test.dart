@@ -11,8 +11,10 @@ import 'package:community_package/src/data/repositories/identity_repository.dart
 import 'package:community_package/src/features/costs_tips/presentation/add_cost_tip_sheets.dart';
 import 'package:community_package/src/features/costs_tips/presentation/costs_tips_controller.dart';
 import 'package:community_package/src/features/costs_tips/presentation/costs_tips_screen.dart';
+import 'package:community_package/src/features/costs_tips/presentation/emoji_picker_sheet.dart';
 import 'package:community_package/src/core/widgets/refresh_buttons.dart';
 import 'package:community_package/src/core/theme/refresh_style.dart';
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -198,7 +200,7 @@ void main() {
       tips: tipsJson([
         tip('☕️ Coffee Tip', 289, thisMonth),
         tip('☕️ Coffee Tip', 1000, thisMonth.subtract(const Duration(hours: 1))),
-        tip('🍺 Beer Tip', 500, lastYear),
+        tip('🍰 Cake Tip', 500, lastYear),
       ]),
     );
     await tap(tester, find.text('Tips'));
@@ -212,7 +214,7 @@ void main() {
     expect(find.text('12.89 \$'), findsNWidgets(2)); // this year and this month
     expect(find.byType(TipRow), findsNWidgets(3));
     expect(find.text('2.89 \$'), findsOneWidget);
-    expect(find.text('🍺 Beer Tip'), findsOneWidget);
+    expect(find.text('🍰 Cake Tip'), findsOneWidget);
 
     // Refreshed look: header totals end 32 from the right edge (16 screen
     // + 16 row padding), like the labels start 32 in; a tip card's amount
@@ -224,11 +226,11 @@ void main() {
     expect(tester.getTopLeft(find.text('2.89 \$')).dx, closeTo(32, 0.5));
     expect(tester.getTopLeft(find.text('${now.year}')).dx, closeTo(32, 0.5));
     expect(tester.getTopLeft(find.text(monthName)).dx, closeTo(32 + TipGroupHeader.nestedIndent, 0.5));
-    expect(tester.getTopLeft(find.text('🍺 Beer Tip')).dx, closeTo(32, 0.5));
+    expect(tester.getTopLeft(find.text('🍰 Cake Tip')).dx, closeTo(32, 0.5));
 
     // A month collapses its tips; the year collapses its months.
     await tap(tester, find.text(otherName));
-    expect(find.text('🍺 Beer Tip'), findsNothing);
+    expect(find.text('🍰 Cake Tip'), findsNothing);
     expect(find.text(otherName), findsOneWidget);
     await tap(tester, find.text('${now.year}'));
     expect(find.text(monthName), findsNothing);
@@ -258,11 +260,11 @@ void main() {
       await open(tester, tips: tips);
       await tap(tester, find.text('Tips'));
       await pull(tester, {
-        ...tipsJson([tip('☕️ Coffee Tip', 100, DateTime(2026, 11, 1)), tip('🍺 Beer Tip', 500, DateTime(2026, 11, 2))]),
+        ...tipsJson([tip('☕️ Coffee Tip', 100, DateTime(2026, 11, 1)), tip('🍰 Cake Tip', 500, DateTime(2026, 11, 2))]),
         'refresh': 'done',
       });
       expect(backend.requests.last.url.queryParameters['refresh'], '1');
-      expect(find.text('🍺 Beer Tip'), findsOneWidget);
+      expect(find.text('🍰 Cake Tip'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
     });
 
@@ -351,11 +353,11 @@ void main() {
 
     testWidgets('not signed in: a manual tip shows with its day age and does nothing when tapped', (tester) async {
       await start(tester);
-      await open(tester, tips: tipsJson([manualTip(3, _today(), '🍺', 'Beer', 2000)]));
+      await open(tester, tips: tipsJson([manualTip(3, _today(), '🍕', 'Pizza', 2000)]));
       await tap(tester, find.text('Tips'));
       expect(find.byTooltip('add Tip'), findsNothing);
       expect(find.text('today'), findsOneWidget);
-      await tap(tester, find.text('🍺 Beer'));
+      await tap(tester, find.text('🍕 Pizza'));
       expect(find.text('Delete this tip?'), findsNothing);
     });
 
@@ -475,7 +477,8 @@ void main() {
       expect(tester.getSize(box).width, greaterThan(AddCostSheet.categoryWidth));
     });
 
-    testWidgets('add Cost: a new category with an emoji from the grid', (tester) async {
+    // Johannes, M2 test: the emoji is optional, and any emoji can be picked.
+    testWidgets('add Cost: a new category, its emoji optional, from the full picker', (tester) async {
       await start(tester, admin: true);
       await open(tester);
       backend.answerAt('GET', '/v1/admin/cost-categories', _categories);
@@ -484,19 +487,29 @@ void main() {
       await tap(tester, find.text('Maintenance'));
       await tap(tester, find.text('new Category'));
       expect(find.byType(NewCategoryDialog), findsOneWidget);
-      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Servers');
-      await tap(tester, find.descendant(of: find.byType(NewCategoryDialog), matching: find.text('Save')));
-      expect(find.text('Choose an emoji.'), findsOneWidget);
+      final box = find.descendant(of: find.byType(NewCategoryDialog), matching: find.byType(EmojiBox));
 
-      await tap(tester, find.descendant(of: find.byType(NewCategoryDialog), matching: find.byType(EmojiBox)));
-      expect(find.text('🛠️'), findsOneWidget);
-      expect(find.text('🍕'), findsOneWidget);
-      await tap(tester, find.text('🖥️'));
-      backend.answerAt('POST', '/v1/admin/cost-categories', {'id': 2, 'emoji': '🖥️', 'name': 'Servers'}, status: 201);
+      // Every emoji, by category, with a search.
+      await tap(tester, box);
+      expect(find.byType(EmojiPickerSheet), findsOneWidget);
+      expect(find.text('Choose an emoji'), findsOneWidget);
+      expect(find.byType(EmojiPicker), findsOneWidget);
+      expect(find.text('no emoji'), findsNothing);
+      await tap(tester, find.text('🙂'));
+      expect(find.byType(EmojiPickerSheet), findsNothing);
+      expect(find.descendant(of: box, matching: find.text('🙂')), findsOneWidget);
+
+      // "no emoji" takes it away again.
+      await tap(tester, box);
+      await tap(tester, find.text('No emoji'));
+      expect(find.descendant(of: box, matching: find.text('🙂')), findsNothing);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Servers');
+      backend.answerAt('POST', '/v1/admin/cost-categories', {'id': 2, 'emoji': null, 'name': 'Servers'}, status: 201);
       await tap(tester, find.descendant(of: find.byType(NewCategoryDialog), matching: find.text('Save')));
 
       final post = backend.requests.lastWhere((r) => r.url.path == '/v1/admin/cost-categories' && r.method == 'POST');
-      expect(jsonDecode(post.body), {'emoji': '🖥️', 'name': 'Servers'});
+      expect(jsonDecode(post.body), {'emoji': null, 'name': 'Servers'});
       expect(find.byType(NewCategoryDialog), findsNothing);
       expect(find.text('Servers'), findsOneWidget);
       expect(find.text('Maintenance'), findsNothing);
@@ -584,7 +597,7 @@ void main() {
       expect(find.text('1 \$'), findsWidgets);
     });
 
-    testWidgets('add Tip: needs an emoji, a title and an amount; the tip shows this month', (tester) async {
+    testWidgets('add Tip: needs a title and an amount, the emoji is optional; the tip shows this month', (tester) async {
       await start(tester, admin: true);
       await open(tester);
       await tap(tester, find.text('Tips'));
@@ -595,26 +608,41 @@ void main() {
       expect(tester.getTopLeft(find.widgetWithText(TextField, 'Tip').first).dx, closeTo(titleLeft, 0.5));
 
       await tap(tester, find.text('Save'));
-      expect(find.text('Choose an emoji.'), findsOneWidget);
+      expect(find.text('Enter a title.'), findsOneWidget);
       expect(find.text('Enter an amount like 50 or 49.99.'), findsOneWidget);
 
-      await tap(tester, find.byType(EmojiBox));
-      await tap(tester, find.text('🍺'));
-      await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Beer from Max');
+      await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Thanks from Max');
       await tester.enterText(find.widgetWithText(TextField, 'Tip'), '20');
       await tester.pump();
-      expect(find.text('Choose an emoji.'), findsNothing);
-      backend.answerAt('POST', '/v1/admin/tips', manualTip(3, _today(), '🍺', 'Beer from Max', 2000), status: 201);
-      backend.answerAt('GET', '/v1/tips', tipsJson([manualTip(3, _today(), '🍺', 'Beer from Max', 2000)]));
+      backend.answerAt('POST', '/v1/admin/tips', {...manualTip(3, _today(), '', 'Thanks from Max', 2000), 'name': 'Thanks from Max', 'emoji': null}, status: 201);
+      backend.answerAt('GET', '/v1/tips', tipsJson([{...manualTip(3, _today(), '', 'Thanks from Max', 2000), 'name': 'Thanks from Max', 'emoji': null}]));
       await tap(tester, find.text('Save'));
 
       final post = backend.requests.lastWhere((r) => r.url.path == '/v1/admin/tips');
-      expect(jsonDecode(post.body), {'date': _today(), 'emoji': '🍺', 'title': 'Beer from Max', 'amountCents': 2000});
+      expect(jsonDecode(post.body), {'date': _today(), 'emoji': null, 'title': 'Thanks from Max', 'amountCents': 2000});
       expect(find.byType(AddTipSheet), findsNothing);
-      expect(find.text('🍺 Beer from Max'), findsOneWidget);
+      expect(find.text('Thanks from Max'), findsOneWidget);
       expect(find.text('today'), findsOneWidget);
       final l = CommunityLocalizations.forLocale(const Locale('en'));
       expect(find.text(l.monthNames[DateTime.now().month - 1]), findsOneWidget);
+    });
+
+    testWidgets('add Tip: an emoji from the picker goes with the tip', (tester) async {
+      await start(tester, admin: true);
+      await open(tester);
+      await tap(tester, find.text('Tips'));
+      await tap(tester, find.byTooltip('add Tip'));
+      await tap(tester, find.byType(EmojiBox));
+      await tap(tester, find.text('🙂'));
+      await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Thanks from Max');
+      await tester.enterText(find.widgetWithText(TextField, 'Tip'), '20');
+      await tester.pump();
+      backend.answerAt('POST', '/v1/admin/tips', manualTip(3, _today(), '🙂', 'Thanks from Max', 2000), status: 201);
+      backend.answerAt('GET', '/v1/tips', tipsJson([manualTip(3, _today(), '🙂', 'Thanks from Max', 2000)]));
+      await tap(tester, find.text('Save'));
+      final post = backend.requests.lastWhere((r) => r.url.path == '/v1/admin/tips');
+      expect(jsonDecode(post.body)['emoji'], '🙂');
+      expect(find.text('🙂 Thanks from Max'), findsOneWidget);
     });
 
     testWidgets('a manual tip opens edit Tip to change or delete it; a Stripe tip does not open', (tester) async {
@@ -674,7 +702,7 @@ void main() {
   });
 
   test('a manual tip keeps its day in every time zone', () {
-    final tip = Tip.fromJson(manualTip(1, '2026-01-01', '🍺', 'x', 1));
+    final tip = Tip.fromJson(manualTip(1, '2026-01-01', '🍕', 'x', 1));
     expect(tip.localTime, DateTime(2026, 1, 1));
     expect(CostsTipsController.groupTips([tip]).single.months.single.month, 1);
   });
@@ -719,7 +747,7 @@ void main() {
             },
             tips: tipsJson([
               tip('☕️ A very long coffee tip name for testing', 99999, DateTime(2026, 9, 3)),
-              manualTip(2, '2026-09-01', '🍺', 'Twenty-five letters long!', 9999999),
+              manualTip(2, '2026-09-01', '🍰', 'Twenty-five letters long!', 9999999),
             ]),
           );
           expect(find.byType(FeedbackCard), findsNWidgets(2));
@@ -744,9 +772,9 @@ void main() {
 
           await tap(tester, find.byTooltip(l.addTip));
           await tap(tester, find.text(sentenceCase(l.save)));
-          expect(find.text(l.chooseEmoji), findsOneWidget);
+          expect(find.text(l.enterTitle), findsOneWidget);
           await tap(tester, find.byType(EmojiBox));
-          expect(find.text('🧧'), findsWidgets);
+          expect(find.text(sentenceCase(l.chooseEmoji)), findsOneWidget);
           expect(tester.takeException(), isNull);
           await tester.tapAt(const Offset(5, 5));
           await tester.pumpAndSettle();

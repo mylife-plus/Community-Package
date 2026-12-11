@@ -704,9 +704,8 @@ class ManualCostRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final emoji = cost.category.emoji;
     return AmountRow(
-      emoji: emoji.isEmpty ? null : emoji,
+      emoji: cost.category.emoji,
       meta: cost.category.name,
       label: cost.description,
       age: formatDayAge(l, cost.day),

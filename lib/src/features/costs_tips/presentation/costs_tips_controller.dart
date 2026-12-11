@@ -57,7 +57,8 @@ class NewTip {
   const NewTip({required this.day, required this.emoji, required this.title, required this.amountCents});
 
   final DateTime day;
-  final String emoji;
+  /// None is null.
+  final String? emoji;
   final String title;
   final int amountCents;
 }
@@ -253,7 +254,7 @@ class CostsTipsController extends GetxController {
   Future<List<CostCategory>> loadCategories() => _repository.getCategories();
 
   /// A new category from the add Cost sheet.
-  Future<CostCategory> addCategory({required String emoji, required String name}) =>
+  Future<CostCategory> addCategory({required String? emoji, required String name}) =>
       _repository.addCategory(emoji: emoji, name: name);
 
   /// Saves [cost]. Returns the error to tell the admin about, if any.

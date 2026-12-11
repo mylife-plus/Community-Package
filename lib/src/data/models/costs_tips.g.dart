@@ -33,7 +33,7 @@ Map<String, dynamic> _$CostsSummaryToJson(_CostsSummary instance) =>
 _CostCategory _$CostCategoryFromJson(Map<String, dynamic> json) =>
     _CostCategory(
       id: (json['id'] as num).toInt(),
-      emoji: json['emoji'] as String,
+      emoji: json['emoji'] as String?,
       name: json['name'] as String,
     );
 

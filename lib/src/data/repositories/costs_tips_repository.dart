@@ -94,7 +94,7 @@ class CostsTipsRepository {
   }
 
   /// Adds a category; a name the app already has gives that category.
-  Future<CostCategory> addCategory({required String emoji, required String name}) async {
+  Future<CostCategory> addCategory({required String? emoji, required String name}) async {
     final appId = _api.appId;
     final json = await _api.postJson('/admin/cost-categories', {'emoji': emoji, 'name': name});
     final category = readResponse(() => CostCategory.fromJson(json), what: 'cost category');
@@ -168,7 +168,7 @@ class CostsTipsRepository {
   /// loads again behind it.
   Future<Tip> addTip({
     required DateTime day,
-    required String emoji,
+    required String? emoji,
     required String title,
     required int amountCents,
   }) async {
@@ -191,7 +191,7 @@ class CostsTipsRepository {
   Future<Tip> updateTip(
     Tip tip, {
     required DateTime day,
-    required String emoji,
+    required String? emoji,
     required String title,
     required int amountCents,
   }) async {

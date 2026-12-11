@@ -49,12 +49,21 @@ export function readShortText(value: unknown, field: string, max: number): strin
   return trimmed;
 }
 
-/** One emoji (one user-perceived character). */
+/**
+ * One emoji (one user-perceived character), or none: null, missing or
+ * blank. None is stored as '' (the columns are NOT NULL) and sent as null.
+ */
 export function readEmoji(value: unknown): string {
+  if (value === undefined || value === null || value === '') return '';
   if (typeof value === 'string' && value.length <= 16 && graphemeCount(value) === 1 && value.trim() === value) {
     return value;
   }
   throw new ApiError('bad_request', 'Invalid emoji', 400, { field: 'emoji' });
+}
+
+/** A category in the API's shape: no emoji is null. */
+export function toCategoryJson(row: CategoryRow) {
+  return { id: row.id, emoji: row.emoji || null, name: row.name };
 }
 
 /** An amount of 1 cent to [max] cents. */
@@ -97,7 +106,7 @@ export function toManualCostJson(row: ManualCostRow) {
     date: row.date,
     description: row.description,
     amountCents: row.amount_cents,
-    category: { id: row.category_id, emoji: row.category_emoji, name: row.category_name },
+    category: toCategoryJson({ id: row.category_id, emoji: row.category_emoji, name: row.category_name }),
   };
 }
 
@@ -111,8 +120,8 @@ export function toManualTipJson(row: ManualTipRow) {
   return {
     id: row.id,
     manual: true,
-    name: `${row.emoji} ${row.title}`,
-    emoji: row.emoji,
+    name: row.emoji ? `${row.emoji} ${row.title}` : row.title,
+    emoji: row.emoji || null,
     title: row.title,
     date: row.date,
     amountCents: row.amount_cents,

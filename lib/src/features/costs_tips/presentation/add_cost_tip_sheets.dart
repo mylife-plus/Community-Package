@@ -15,6 +15,7 @@ import '../../../core/widgets/refresh_buttons.dart';
 import '../../../data/models/costs_tips.dart';
 import '../../admin/presentation/admin_edit_feedback_sheet.dart' show costInputText, maxCostCents, parseCostCents;
 import 'costs_tips_controller.dart';
+import 'emoji_picker_sheet.dart';
 
 /// Longest cost description; the backend checks the same.
 const maxCostDescription = 100;
@@ -24,16 +25,6 @@ const maxTipTitle = 25;
 
 /// Longest category name; the backend checks the same.
 const maxCategoryName = 25;
-
-/// The emoji the admin picks from for tips and categories: a fixed set, no
-/// emoji keyboard.
-const pickableEmoji = [
-  '☕️', '🍕', '🍺', '🍰', '🎁', '💝', //
-  '❤️', '🙏', '👏', '🎉', '⭐️', '🚀', //
-  '💡', '🛠️', '🔧', '🔄', '🐛', '🖥️', //
-  '☁️', '📱', '💻', '🔒', '📈', '📣', //
-  '🎨', '📚', '🧾', '💳', '🏦', '🧧', //
-];
 
 /// "add Cost" (Settings-20, refreshed look): Date, Category, Description
 /// and Cost, then Cancel and Save. [onSave] runs behind a loading dialog; the sheet closes when it
@@ -54,7 +45,7 @@ class AddCostSheet extends StatefulWidget {
   });
 
   final Future<List<CostCategory>> Function() loadCategories;
-  final Future<CostCategory> Function({required String emoji, required String name}) addCategory;
+  final Future<CostCategory> Function({required String? emoji, required String name}) addCategory;
   final Future<AppError?> Function(NewCost cost) onSave;
 
   /// The cost being edited.
@@ -167,7 +158,7 @@ class _AddCostSheetState extends State<AddCostSheet> {
 
   /// The new Category popup, then saving it. Null when cancelled.
   Future<CostCategory?> _newCategory() async {
-    final entered = await showCommunityDialog<({String emoji, String name})>(
+    final entered = await showCommunityDialog<({String? emoji, String name})>(
       context,
       builder: (dialogContext) => const NewCategoryDialog(),
     );
@@ -372,13 +363,12 @@ class _AddTipSheetState extends State<AddTipSheet> {
 
   Future<void> _save() async {
     final cents = _cents;
-    final emoji = _emoji;
-    if (!_titleValid || cents == null || emoji == null) {
+    if (!_titleValid || cents == null) {
       setState(() => _showErrors = true);
       return;
     }
     setState(() => _saveError = null);
-    final tip = NewTip(day: _day, emoji: emoji, title: _title.text.trim(), amountCents: cents);
+    final tip = NewTip(day: _day, emoji: _emoji, title: _title.text.trim(), amountCents: cents);
     final error = await runWithLoading(context, () => widget.onSave(tip));
     if (!mounted) return;
     if (error == null) {
@@ -398,7 +388,6 @@ class _AddTipSheetState extends State<AddTipSheet> {
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
     final saveError = _saveError;
-    final emojiMissing = _showErrors && _emoji == null;
     final titleMissing = _showErrors && !_titleValid;
     return _SheetFrame(
       title: widget.initial == null ? l.addTip : l.editTip,
@@ -416,7 +405,6 @@ class _AddTipSheetState extends State<AddTipSheet> {
                 EmojiBox(
                   emoji: _emoji,
                   label: l.chooseEmoji,
-                  error: emojiMissing,
                   onPicked: (emoji) => setState(() => _emoji = emoji),
                 ),
                 const SizedBox(width: EmojiBox.gap),
@@ -427,7 +415,7 @@ class _AddTipSheetState extends State<AddTipSheet> {
                     maxLength: maxTipTitle,
                     keyboardType: TextInputType.text,
                     textInputAction: TextInputAction.next,
-                    errorText: emojiMissing ? l.chooseEmoji : (titleMissing ? l.enterTitle : null),
+                    errorText: titleMissing ? l.enterTitle : null,
                   ),
                 ),
               ],
@@ -494,19 +482,17 @@ class _NewCategoryDialogState extends State<NewCategoryDialog> {
   }
 
   void _save() {
-    final emoji = _emoji;
     final name = _name.text.trim();
-    if (emoji == null || name.isEmpty) {
+    if (name.isEmpty) {
       setState(() => _showErrors = true);
       return;
     }
-    closePopup(context, (emoji: emoji, name: name));
+    closePopup(context, (emoji: _emoji, name: name));
   }
 
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final emojiMissing = _showErrors && _emoji == null;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(RefreshTokens.sheetPadding),
       child: Column(
@@ -521,7 +507,6 @@ class _NewCategoryDialogState extends State<NewCategoryDialog> {
               EmojiBox(
                 emoji: _emoji,
                 label: l.chooseEmoji,
-                error: emojiMissing,
                 onPicked: (emoji) => setState(() => _emoji = emoji),
               ),
               const SizedBox(width: EmojiBox.gap),
@@ -536,10 +521,7 @@ class _NewCategoryDialogState extends State<NewCategoryDialog> {
                         keyboardType: TextInputType.text,
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _save(),
-                        errorText:
-                            emojiMissing
-                                ? l.chooseEmoji
-                                : (_showErrors && _name.text.trim().isEmpty ? l.enterName : null),
+                        errorText: _showErrors && _name.text.trim().isEmpty ? l.enterName : null,
                       ),
                 ),
               ),
@@ -628,16 +610,16 @@ class DateBox extends StatelessWidget {
 
 /// The square "+" box before the tip title (Settings-22, refreshed look):
 /// filled, 48×48, radius 12, a line + until an emoji is picked. Opens the
-/// emoji grid and then shows the emoji picked.
+/// emoji picker and then shows the emoji picked; the emoji is optional.
 class EmojiBox extends StatelessWidget {
-  const EmojiBox({super.key, required this.emoji, required this.label, required this.onPicked, this.error = false});
+  const EmojiBox({super.key, required this.emoji, required this.label, required this.onPicked});
 
+  /// Optional: null shows a +.
   final String? emoji;
   final String label;
-  final ValueChanged<String> onPicked;
 
-  /// Drawn with the error border.
-  final bool error;
+  /// The new emoji, or null for "no emoji".
+  final ValueChanged<String?> onPicked;
 
   static const size = Size.square(RefreshTokens.minTarget);
 
@@ -646,7 +628,6 @@ class EmojiBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(RefreshTokens.controlRadius);
     final fill = RefreshColors.field(context);
     final emoji = this.emoji;
@@ -659,15 +640,13 @@ class EmojiBox extends StatelessWidget {
         builder:
             (anchor) => Material(
               color: fill,
-              shape: RoundedRectangleBorder(
-                borderRadius: radius,
-                side: error ? BorderSide(color: scheme.error, width: RefreshTokens.focusBorderWidth) : BorderSide.none,
-              ),
+              shape: RoundedRectangleBorder(borderRadius: radius),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () async {
-                  final picked = await showEmojiGrid(anchor, selected: emoji);
-                  if (picked != null) onPicked(picked);
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  final choice = await showEmojiPickerSheet(anchor, selected: emoji);
+                  if (choice != null) onPicked(choice.emoji);
                 },
                 child: SizedBox.fromSize(
                   size: size,
@@ -684,55 +663,6 @@ class EmojiBox extends StatelessWidget {
     );
   }
 }
-
-/// The fixed emoji grid under [anchor]: 6 by 5, in the menus' raised box;
-/// the picked emoji on a tonal cell. Null when closed without a pick.
-Future<String?> showEmojiGrid(BuildContext anchor, {String? selected}) {
-  return showCommunityDropdown<String>(
-    anchor,
-    builder: (menuContext) {
-      final background = CommunityMenuFrame.background(menuContext);
-      final cellRadius = BorderRadius.circular(RefreshTokens.controlRadius - 4);
-      return Material(
-        color: background,
-        surfaceTintColor: Colors.transparent,
-        elevation: 3,
-        shadowColor: Colors.black.withValues(alpha: 0.4),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(RefreshTokens.controlRadius),
-          side: BorderSide(color: RefreshColors.faintBorder(menuContext)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(8),
-          child: SizedBox(
-            width: _emojiCell * 6,
-            child: Wrap(
-              children: [
-                for (final emoji in pickableEmoji)
-                  Semantics(
-                    selected: emoji == selected,
-                    child: Material(
-                      color: emoji == selected ? RefreshColors.tonal(menuContext, on: background) : Colors.transparent,
-                      borderRadius: cellRadius,
-                      child: InkWell(
-                        borderRadius: cellRadius,
-                        onTap: () => closePopup(menuContext, emoji),
-                        child: SizedBox.square(dimension: _emojiCell, child: Center(child: EmojiText(emoji, size: 26))),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      );
-    },
-  );
-}
-
-/// One cell of the emoji grid: 44, so six fit across a 320 px phone.
-const _emojiCell = 44.0;
 
 /// An amount in [currency] with 💰, in [color] (red costs, green tips).
 class AmountField extends StatelessWidget {
