@@ -67,7 +67,7 @@ void main() {
     final c = await pumpIn(tester, locale: const Locale('de'));
 
     expect(screenPathLabels(c, ['Community', 'All Feedback'], const []), ['Community', 'Feedback']);
-    expect(screenPathLabels(c, ['Community', 'Community App'], const []), ['Community', 'Community-App']);
+    expect(screenPathLabels(c, ['Community', 'Community App'], const []), ['Community', 'Community App']);
   });
 
   testWidgets('a Problem card shows the path in the app language inside CommunityScreens', (tester) async {
