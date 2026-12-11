@@ -35,6 +35,8 @@ class CommentThread extends StatelessWidget {
     this.canEditAll = false,
     this.showsOriginal = _translated,
     this.onToggleOriginal,
+    this.highlightId,
+    this.highlightKey,
     this.now,
   });
 
@@ -73,8 +75,37 @@ class CommentThread extends StatelessWidget {
   /// Null shows no link.
   final ValueChanged<FeedbackComment>? onToggleOriginal;
 
+  /// The comment or reply opened from My History: a primary bar at its
+  /// left edge, and [highlightKey] on it, so the screen can scroll to it.
+  final int? highlightId;
+  final GlobalKey? highlightKey;
+
+  /// The highlight bar's width.
+  static const highlightWidth = 3.0;
+
   /// For tests. Defaults to the current time.
   final DateTime? now;
+
+  Widget _body(BuildContext context, FeedbackComment comment) {
+    final body = _CommentBody(
+      comment: comment,
+      onEdit: onEdit,
+      canEdit: canEditAll,
+      now: now,
+      showOriginal: showsOriginal(comment),
+      onToggleOriginal: onToggleOriginal,
+    );
+    if (comment.id != highlightId) return body;
+    return DecoratedBox(
+      key: highlightKey,
+      decoration: BoxDecoration(
+        border: Border(
+          left: BorderSide(color: Theme.of(context).colorScheme.primary, width: highlightWidth),
+        ),
+      ),
+      child: body,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,14 +129,7 @@ class CommentThread extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _CommentBody(
-            comment: thread,
-            onEdit: onEdit,
-            canEdit: canEditAll,
-            now: now,
-            showOriginal: showsOriginal(thread),
-            onToggleOriginal: onToggleOriginal,
-          ),
+          _body(context, thread),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             child: Align(
@@ -124,14 +148,7 @@ class CommentThread extends StatelessWidget {
                     children: [
                       for (final reply in thread.replies) ...[
                         divider,
-                        _CommentBody(
-                          comment: reply,
-                          onEdit: onEdit,
-                          canEdit: canEditAll,
-                          now: now,
-                          showOriginal: showsOriginal(reply),
-                          onToggleOriginal: onToggleOriginal,
-                        ),
+                        _body(context, reply),
                       ],
                       divider,
                       Padding(

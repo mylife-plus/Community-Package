@@ -297,3 +297,73 @@ describe('POST /v1/me/unlink', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('GET /v1/me/comments', () => {
+  type MyComment = { id: number; parentId: number | null; text: string; edited: boolean; createdAt: string; feedback: Item };
+  type Page = { items: MyComment[]; nextCursor: string | null };
+
+  async function comment(feedbackId: number, author: string | null, text: string, at: number, parentId: number | null = null) {
+    const row = await env.DB.prepare(
+      `INSERT INTO comments (feedback_id, parent_id, author_id, text, lang, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, 'en', ?5, ?5) RETURNING id`,
+    )
+      .bind(feedbackId, parentId, author, text, at)
+      .first<{ id: number }>();
+    return row!.id;
+  }
+
+  const mine = (query: string, anonId: string | null, app = 'inventory') =>
+    request('GET', `/me/comments${query}`, { anonId, app });
+
+  it('lists only the caller’s own comments and replies in this app, newest first, with their feedback', async () => {
+    const me = newId();
+    const a = await seed();
+    const b = await seed({ author: me });
+    const elsewhere = await seed({ app: 'spacetime' });
+    const first = await comment(a.id, me, 'Barcode scan works now', T0 + 1);
+    const thread = await comment(b.id, newId(), 'Someone else', T0 + 2);
+    const reply = await comment(b.id, me, 'My reply', T0 + 3, thread);
+    await comment(a.id, me, 'Deleted one', T0 + 4);
+    await env.DB.prepare('UPDATE comments SET deleted_at = ?1 WHERE text = ?2').bind(T0 + 5, 'Deleted one').run();
+    await comment(elsewhere.id, me, 'Elsewhere', T0 + 6);
+
+    const page = await json<Page>(await mine('', me));
+    expect(page.items.map((i) => i.id)).toEqual([reply, first]);
+    expect(page.items[0]).toMatchObject({ parentId: thread, text: 'My reply', edited: false });
+    expect(page.items[0]!.feedback).toMatchObject({ number: b.number, isMine: true });
+    expect(page.items[1]!.feedback.number).toBe(a.number);
+    expect(page.nextCursor).toBeNull();
+
+    const oldest = await json<Page>(await mine('?sort=oldest', me));
+    expect(oldest.items.map((i) => i.id)).toEqual([first, reply]);
+    const searched = await json<Page>(await mine('?q=barc', me));
+    expect(searched.items.map((i) => i.id)).toEqual([first]);
+
+    // Unlinked comments are not the caller's any more.
+    await request('POST', '/me/unlink', { anonId: me });
+    expect((await json<Page>(await mine('', me))).items).toEqual([]);
+    expect((await json<Page>(await mine('', me, 'spacetime'))).items.map((i) => i.text)).toEqual(['Elsewhere']);
+  });
+
+  it('pages like the lists, without gaps or repeats', async () => {
+    const me = newId();
+    const f = await seed();
+    const ids: number[] = [];
+    for (let i = 0; i < 25; i++) ids.push(await comment(f.id, me, `Comment ${i}`, T0 + 100 + (i % 3)));
+    const seen: number[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: Page = await json<Page>(await mine(cursor ? `?cursor=${cursor}` : '', me));
+      seen.push(...page.items.map((i) => i.id));
+      cursor = page.nextCursor;
+    } while (cursor);
+    expect(seen).toHaveLength(25);
+    expect(new Set(seen)).toEqual(new Set(ids));
+  });
+
+  it('is empty without an ID, and refuses a bad sort or cursor', async () => {
+    expect(await json<Page>(await mine('', null))).toEqual({ items: [], nextCursor: null });
+    expect((await mine('?sort=reactions', newId())).status).toBe(400);
+    expect((await mine('?cursor=nope', newId())).status).toBe(400);
+  });
+});

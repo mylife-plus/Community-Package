@@ -8,13 +8,19 @@ import '../../../core/state/loading_state.dart';
 import '../../../data/models/feedback_item.dart';
 import '../../../data/models/feedback_query.dart';
 import '../../../data/models/identity.dart';
+import '../../../data/models/my_comment.dart';
 import '../../../data/repositories/comment_repository.dart';
 import '../../../data/repositories/feedback_repository.dart';
 import '../../../data/repositories/identity_repository.dart';
 import '../../../data/repositories/me_repository.dart';
 
+/// My History's two lists.
+enum MyHistoryView { feedback, comments }
+
 /// State of a feedback list and its toolbar: All Feedback, or My History
 /// ([FeedbackScope.mine]). Data arrives through the repository streams.
+/// My History also lists the user's own comments ([MyHistoryView.comments]),
+/// asked from the server each time; the search applies to both lists.
 class FeedbackListController extends GetxController {
   FeedbackListController(
     this._repository, {
@@ -68,7 +74,39 @@ class FeedbackListController extends GetxController {
   String? anonId;
 
   /// My History's 🗑: the user has an ID and something to unlink.
-  bool get canUnlink => scope == FeedbackScope.mine && anonId != null && items.isNotEmpty;
+  bool get canUnlink =>
+      scope == FeedbackScope.mine && anonId != null && (items.isNotEmpty || myComments.isNotEmpty);
+
+  /// My History's switch: the user's feedback or their comments.
+  MyHistoryView view = MyHistoryView.feedback;
+
+  /// The user's own comments and replies (My History), every page loaded
+  /// so far. While another sort or search loads with the old list still on
+  /// screen, [commentsState] is [LoadingState.loading].
+  List<MyComment> myComments = const [];
+  LoadingState commentsState = LoadingState.idle;
+  AppError? commentsError;
+  AppError? commentsLoadMoreError;
+
+  /// The comments' order: only [FeedbackSort.newest] or [FeedbackSort.oldest].
+  FeedbackSort commentSort = FeedbackSort.newest;
+
+  /// The orders the comments offer.
+  static const commentSorts = [FeedbackSort.newest, FeedbackSort.oldest];
+
+  bool get commentsHaveMore => _commentsCursor != null;
+  bool get commentsSwitching => commentsState == LoadingState.loading && myComments.isNotEmpty;
+  bool get showsComments => scope == FeedbackScope.mine && view == MyHistoryView.comments;
+
+  String? _commentsCursor;
+
+  /// The sort and search [myComments] belong to.
+  ({FeedbackSort sort, String search})? _commentsShown;
+
+  /// Counts comment requests, so only the latest one's answer shows.
+  int _commentsRequest = 0;
+
+  ({FeedbackSort sort, String search}) get _commentsKey => (sort: commentSort, search: query.search);
 
   /// The query [items] belong to.
   FeedbackQuery? _shownQuery;
@@ -112,6 +150,7 @@ class FeedbackListController extends GetxController {
     }
     _refreshUnread();
     load();
+    if (_hasComments) loadComments();
   }
 
   @override
@@ -153,6 +192,7 @@ class FeedbackListController extends GetxController {
   /// list on screen stays as it was.
   Future<AppError?> refreshList() async {
     _refreshUnread();
+    if (showsComments) return _fetchComments(quiet: true);
     try {
       await _repository.getFeedbackList(query: query, forceRefresh: true);
       return null;
@@ -177,6 +217,103 @@ class FeedbackListController extends GetxController {
     if (_closed) return;
     if (state == LoadingState.loadingMore) state = LoadingState.success;
     update();
+  }
+
+  /// My History's switch.
+  void showView(MyHistoryView next) {
+    if (_closed || next == view) return;
+    view = next;
+    if (next == MyHistoryView.comments && (_commentsShown != _commentsKey || commentsState == LoadingState.error)) {
+      loadComments();
+    }
+    update();
+  }
+
+  /// First load of the user's comments, a change of sort or search, and
+  /// the retry after an error.
+  Future<void> loadComments() => _fetchComments(quiet: false);
+
+  /// Back from a feedback opened from My History: the user may have
+  /// written, changed or deleted comments there.
+  Future<void> reloadCommentsQuietly() async {
+    if (_hasComments) await _fetchComments(quiet: true);
+  }
+
+  /// Infinite scroll of the comments, and the retry after a failed page.
+  Future<void> loadMoreComments() async {
+    final me = _me;
+    final cursor = _commentsCursor;
+    if (me == null || cursor == null || commentsState != LoadingState.success) return;
+    final request = _commentsRequest;
+    final key = _commentsKey;
+    commentsState = LoadingState.loadingMore;
+    commentsLoadMoreError = null;
+    update();
+    try {
+      final page = await me.getMyComments(sort: _myCommentSort(key.sort), search: key.search, cursor: cursor);
+      if (_closed || request != _commentsRequest) return;
+      myComments = [...myComments, ...page.items];
+      _commentsCursor = page.nextCursor;
+    } on AppError catch (e) {
+      if (_closed || request != _commentsRequest) return;
+      commentsLoadMoreError = e;
+    }
+    commentsState = LoadingState.success;
+    update();
+  }
+
+  void setCommentSort(FeedbackSort sort) {
+    if (_closed || sort == commentSort) return;
+    commentSort = sort;
+    loadComments();
+  }
+
+  bool get _hasComments => scope == FeedbackScope.mine && _me != null;
+
+  static MyCommentSort _myCommentSort(FeedbackSort sort) =>
+      sort == FeedbackSort.oldest ? MyCommentSort.oldest : MyCommentSort.newest;
+
+  /// Loads the first page of the comments for the current sort and search.
+  /// [quiet] keeps what is on screen while it loads and after a failure,
+  /// and returns the error to tell the user about.
+  Future<AppError?> _fetchComments({required bool quiet}) async {
+    final me = _me;
+    if (me == null || scope != FeedbackScope.mine) return null;
+    final key = _commentsKey;
+    final request = ++_commentsRequest;
+    if (!quiet && (_commentsShown != key || myComments.isEmpty)) {
+      commentsState = LoadingState.loading;
+      commentsError = null;
+      commentsLoadMoreError = null;
+      update();
+    }
+    try {
+      final page = await me.getMyComments(sort: _myCommentSort(key.sort), search: key.search);
+      if (_closed || request != _commentsRequest) return null;
+      myComments = page.items;
+      _commentsCursor = page.nextCursor;
+      _commentsShown = key;
+      commentsError = null;
+      commentsLoadMoreError = null;
+      commentsState = myComments.isEmpty ? LoadingState.empty : LoadingState.success;
+      update();
+      return null;
+    } on AppError catch (e) {
+      if (_closed || request != _commentsRequest) return null;
+      // A quiet reload keeps what is on screen.
+      if (quiet && commentsState != LoadingState.loading) return e;
+      if (_commentsShown == key && myComments.isNotEmpty) {
+        commentsState = LoadingState.success;
+      } else {
+        myComments = const [];
+        _commentsShown = null;
+        _commentsCursor = null;
+        commentsError = e;
+        commentsState = LoadingState.error;
+      }
+      update();
+      return quiet ? e : null;
+    }
   }
 
   void setSort(FeedbackSort sort) => _show(query.copyWith(sort: sort));
@@ -257,6 +394,10 @@ class FeedbackListController extends GetxController {
     items = const [];
     _shownQuery = null;
     load();
+    myComments = const [];
+    _commentsShown = null;
+    _commentsCursor = null;
+    if (_hasComments) loadComments();
     return null;
   }
 
@@ -284,8 +425,10 @@ class FeedbackListController extends GetxController {
 
   void _show(FeedbackQuery next) {
     if (_closed || next == query) return;
+    final searchChanged = next.search != query.search;
     query = next;
     load();
+    if (searchChanged && _hasComments) loadComments();
   }
 
   void _onReachable(bool reachable) {
@@ -301,8 +444,10 @@ class FeedbackListController extends GetxController {
     _searchTimer?.cancel();
     searchController.clear();
     searchOpen = false;
+    final searchChanged = query.search.isNotEmpty;
     query = FeedbackQuery(scope: scope);
     load();
+    if (searchChanged && _hasComments) loadComments();
   }
 
   void _onList(FeedbackList list) {

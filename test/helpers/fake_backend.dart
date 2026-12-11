@@ -106,6 +106,11 @@ class FakeBackend {
       final numbers = unreadNumbers.toList();
       return http.Response(jsonEncode({'hasUnread': numbers.isNotEmpty, 'count': numbers.length, 'numbers': numbers}), 200);
     }
+    // My History asks for the user's own comments when it opens. Unless a
+    // test queues answers, there are none.
+    if (request.method == 'GET' && request.url.path == '/v1/me/comments') {
+      return http.Response(jsonEncode({'items': <Object>[], 'nextCursor': null}), 200);
+    }
     final seen = RegExp(r'^/v1/feedback/(\d+)/seen$').firstMatch(request.url.path);
     if (request.method == 'POST' && seen != null) {
       final number = int.parse(seen.group(1)!);

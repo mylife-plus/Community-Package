@@ -11,6 +11,7 @@ import '../../../core/widgets/community_app_bar.dart';
 import '../../../core/widgets/community_message.dart';
 import '../../../core/widgets/community_offline_banner.dart';
 import '../../../core/widgets/community_popups.dart';
+import '../../../core/widgets/community_segmented_switch.dart';
 import '../../../core/widgets/controller_scope.dart';
 import '../../../core/widgets/feedback_card.dart';
 import '../../../core/widgets/feedback_card_skeleton.dart';
@@ -22,11 +23,13 @@ import '../../../data/models/feedback_item.dart';
 import '../../../data/models/feedback_query.dart';
 import '../../privacy/presentation/post_gate.dart';
 import 'feedback_list_controller.dart';
+import 'my_comment_card.dart';
 
 /// All Feedback: every post of the host app, newest first, with sort,
 /// filter, search and hearts. With [FeedbackScope.mine] it is My History
 /// (Settings-16, -17): the user's own posts, with unread dots and the 🗑
-/// that unlinks their ID. With [FeedbackScope.progress] it is Follow the
+/// that unlinks their ID, and a Feedback / Comments switch that shows the
+/// user's own comments instead. With [FeedbackScope.progress] it is Follow the
 /// Progress (Settings-23): only feedback with a status.
 class FeedbackListScreen extends StatelessWidget {
   const FeedbackListScreen({super.key, this.scope = FeedbackScope.all, this.createController, this.postGate});
@@ -68,45 +71,62 @@ class FeedbackListScreen extends StatelessWidget {
               actionLabel: l.retry,
               onAction: () => _retry(context, controller),
             ),
+            if (scope == FeedbackScope.mine) ...[
+              const SizedBox(height: _toolbarTop),
+              Center(
+                child: CommunitySegmentedSwitch<MyHistoryView>(
+                  segments: [
+                    (value: MyHistoryView.feedback, emoji: '✍️', label: l.feedbackTitle),
+                    (value: MyHistoryView.comments, emoji: '💬', label: l.historyCommentsTab),
+                  ],
+                  selected: controller.view,
+                  onSelected: controller.showView,
+                ),
+              ),
+            ],
             const SizedBox(height: _toolbarTop),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: RefreshTokens.screenPadding),
-              child: CommunityListToolbar(
-                sortActive: controller.query.sort != FeedbackSort.newest,
-                filterActive: controller.query.hasFilter,
-                onSort: (anchor) => showFeedbackSortMenu(
-                  anchor,
-                  selected: controller.query.sort,
-                  onSelected: controller.setSort,
-                ),
-                onFilter: (anchor) => showFeedbackFilterMenu(
-                  anchor,
-                  types: controller.query.types,
-                  statuses: controller.query.statuses,
-                  onToggleType: controller.toggleType,
-                  onToggleStatus: controller.toggleStatus,
-                  onReset: controller.resetFilter,
-                ),
-                searchOpen: controller.searchOpen,
-                searchController: controller.searchController,
-                searchHint: l.searchHint,
-                maxSearchLength: FeedbackListController.maxSearchLength,
-                onOpenSearch: controller.openSearch,
-                onCloseSearch: controller.closeSearch,
-                onSearchChanged: controller.onSearchChanged,
-                onSearchSubmitted: controller.searchNow,
-                // My History has no + (Settings-16).
-                onAdd: scope == FeedbackScope.mine
-                    ? null
-                    : () => CommunityNavigator.openNewFeedback(
-                        context,
-                        thenAllFeedback: scope == FeedbackScope.progress,
+              child: controller.showsComments
+                  ? _commentsToolbar(context, controller)
+                  : CommunityListToolbar(
+                      sortActive: controller.query.sort != FeedbackSort.newest,
+                      filterActive: controller.query.hasFilter,
+                      onSort: (anchor) => showFeedbackSortMenu(
+                        anchor,
+                        selected: controller.query.sort,
+                        onSelected: controller.setSort,
                       ),
-                addTooltip: l.newFeedbackTitle,
-              ),
+                      onFilter: (anchor) => showFeedbackFilterMenu(
+                        anchor,
+                        types: controller.query.types,
+                        statuses: controller.query.statuses,
+                        onToggleType: controller.toggleType,
+                        onToggleStatus: controller.toggleStatus,
+                        onReset: controller.resetFilter,
+                      ),
+                      searchOpen: controller.searchOpen,
+                      searchController: controller.searchController,
+                      searchHint: l.searchHint,
+                      maxSearchLength: FeedbackListController.maxSearchLength,
+                      onOpenSearch: controller.openSearch,
+                      onCloseSearch: controller.closeSearch,
+                      onSearchChanged: controller.onSearchChanged,
+                      onSearchSubmitted: controller.searchNow,
+                      // My History has no + (Settings-16).
+                      onAdd: scope == FeedbackScope.mine
+                          ? null
+                          : () => CommunityNavigator.openNewFeedback(
+                              context,
+                              thenAllFeedback: scope == FeedbackScope.progress,
+                            ),
+                      addTooltip: l.newFeedbackTitle,
+                    ),
             ),
             Expanded(
-              child: _Body(controller: controller, onReact: (item) => _react(context, controller, item)),
+              child: controller.showsComments
+                  ? _CommentsBody(controller: controller)
+                  : _Body(controller: controller, onReact: (item) => _react(context, controller, item)),
             ),
           ],
         ),
@@ -115,6 +135,29 @@ class FeedbackListScreen extends StatelessWidget {
   }
 
   static const _toolbarTop = 8.0;
+
+  /// My History's comments: newest or oldest first, and search. No filter.
+  Widget _commentsToolbar(BuildContext context, FeedbackListController controller) {
+    final l = CommunityLocalizations.of(context);
+    return CommunityListToolbar(
+      sortActive: controller.commentSort != FeedbackSort.newest,
+      filterActive: false,
+      onSort: (anchor) => showFeedbackSortMenu(
+        anchor,
+        selected: controller.commentSort,
+        sorts: FeedbackListController.commentSorts,
+        onSelected: controller.setCommentSort,
+      ),
+      searchOpen: controller.searchOpen,
+      searchController: controller.searchController,
+      searchHint: l.searchCommentsHint,
+      maxSearchLength: FeedbackListController.maxSearchLength,
+      onOpenSearch: controller.openSearch,
+      onCloseSearch: controller.closeSearch,
+      onSearchChanged: controller.onSearchChanged,
+      onSearchSubmitted: controller.searchNow,
+    );
+  }
 
   /// Settings-15: All Feedback has the My History icon on the right, with a
   /// dot while some own feedback has news. Settings-16/17: My History has a
@@ -340,7 +383,7 @@ class _List extends StatelessWidget {
                 onReact: () => onReact(item),
               );
             }
-            if (controller.loadMoreError != null) return _LoadMoreError(controller: controller);
+            if (controller.loadMoreError != null) return _LoadMoreError(onRetry: controller.loadMore);
             return const FeedbackCardSkeleton();
           },
         ),
@@ -350,9 +393,9 @@ class _List extends StatelessWidget {
 }
 
 class _LoadMoreError extends StatelessWidget {
-  const _LoadMoreError({required this.controller});
+  const _LoadMoreError({required this.onRetry});
 
-  final FeedbackListController controller;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -368,9 +411,128 @@ class _LoadMoreError extends StatelessWidget {
             style: RefreshTokens.meta(context, on: Theme.of(context).scaffoldBackgroundColor),
           ),
           const SizedBox(height: 8),
-          RefreshButton(label: l.retry, onPressed: controller.loadMore, kind: RefreshButtonKind.secondary),
+          RefreshButton(label: l.retry, onPressed: onRetry, kind: RefreshButtonKind.secondary),
         ],
       ),
     );
+  }
+}
+
+/// My History's comments: skeletons, the error, the empty states, or the
+/// cards, with pull-to-refresh and infinite scroll.
+class _CommentsBody extends StatelessWidget {
+  const _CommentsBody({required this.controller});
+
+  final FeedbackListController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = CommunityLocalizations.of(context);
+    switch (controller.commentsState) {
+      case LoadingState.idle:
+      case LoadingState.loading:
+        if (controller.commentsSwitching) {
+          return AnimatedOpacity(
+            opacity: FeedbackListScreen.switchingOpacity,
+            duration: const Duration(milliseconds: 150),
+            child: IgnorePointer(child: _list(context)),
+          );
+        }
+        return ListView.separated(
+          padding: _listPadding,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: 4,
+          separatorBuilder: (_, _) => const SizedBox(height: RefreshTokens.cardGap),
+          itemBuilder: (_, _) => const FeedbackCardSkeleton(),
+        );
+      case LoadingState.error:
+        return CommunityMessage(
+          emoji: '📡',
+          title: errorMessage(l, controller.commentsError!),
+          actionLabel: l.retry,
+          onAction: controller.loadComments,
+        );
+      case LoadingState.empty:
+        final searched = controller.query.search.isNotEmpty;
+        return RefreshIndicator(
+          onRefresh: () => _refresh(context),
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: SizedBox(
+                height: constraints.maxHeight,
+                child: searched
+                    ? CommunityMessage(
+                        emoji: '🔍',
+                        title: l.noMatchesTitle,
+                        body: l.noMatchesBody,
+                        actionLabel: l.clearSearchAndFilter,
+                        onAction: controller.closeSearch,
+                      )
+                    : CommunityMessage(
+                        emoji: '💬',
+                        title: l.emptyMyCommentsTitle,
+                        body: l.emptyMyCommentsBody,
+                      ),
+              ),
+            ),
+          ),
+        );
+      case LoadingState.success:
+      case LoadingState.loadingMore:
+        return _list(context);
+    }
+  }
+
+  Widget _list(BuildContext context) {
+    final comments = controller.myComments;
+    final showFooter =
+        controller.commentsState == LoadingState.loadingMore || controller.commentsLoadMoreError != null;
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification.metrics.extentAfter < FeedbackListScreen.loadMoreThreshold &&
+            controller.commentsLoadMoreError == null) {
+          controller.loadMoreComments();
+        }
+        return false;
+      },
+      child: RefreshIndicator(
+        onRefresh: () => _refresh(context),
+        child: ListView.separated(
+          padding: _listPadding,
+          physics: const AlwaysScrollableScrollPhysics(),
+          itemCount: comments.length + (showFooter ? 1 : 0),
+          separatorBuilder: (_, _) => const SizedBox(height: RefreshTokens.cardGap),
+          itemBuilder: (context, index) {
+            if (index < comments.length) {
+              final comment = comments[index];
+              return MyCommentCard(
+                key: ValueKey(comment.id),
+                comment: comment,
+                onTap: () => _open(context, comment.feedback.number, comment.id),
+              );
+            }
+            if (controller.commentsLoadMoreError != null) {
+              return _LoadMoreError(onRetry: controller.loadMoreComments);
+            }
+            return const FeedbackCardSkeleton();
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Opens the feedback with the comment in view. Back here, the comments
+  /// load again: the user may have changed some there.
+  Future<void> _open(BuildContext context, int number, int commentId) async {
+    await CommunityNavigator.openFeedbackDetail(context, number, commentId: commentId);
+    await controller.reloadCommentsQuietly();
+  }
+
+  Future<void> _refresh(BuildContext context) async {
+    final error = await controller.refreshList();
+    if (error != null && context.mounted) {
+      showCommunitySnackBar(context, errorMessage(CommunityLocalizations.of(context), error));
+    }
   }
 }

@@ -13,6 +13,7 @@ import '../../../core/widgets/community_app_bar.dart';
 import '../../../core/widgets/community_message.dart';
 import '../../../core/widgets/community_offline_banner.dart';
 import '../../../core/widgets/community_popups.dart';
+import '../../../core/widgets/community_segmented_switch.dart';
 import '../../../core/widgets/controller_scope.dart';
 import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/feedback_card.dart';
@@ -222,91 +223,28 @@ class TipButton extends StatelessWidget {
       RefreshIconButton(tooltip: tooltip, onPressed: onPressed, tonal: true, icon: const Icon(icon));
 }
 
-/// The Costs / Tips switch (Settings-19, refreshed look): a 48 high track
-/// in the field colour, radius 12; the selected half has a tonal primary
-/// fill. Labels 15 SemiBold, emoji 20.
+/// The Costs / Tips switch (Settings-19, refreshed look).
 class CostsTipsSwitch extends StatelessWidget {
   const CostsTipsSwitch({super.key, required this.selected, required this.onSelected});
 
   final CostsTipsTab selected;
   final ValueChanged<CostsTipsTab> onSelected;
 
-  /// Figma's 252 wide, 48 high for the touch target.
-  static const size = Size(252, RefreshTokens.minTarget);
-  static const _inset = 4.0;
-  static const _emojiSize = 20.0;
-  static const _emojiGap = 8.0;
+  static const size = CommunitySegmentedSwitch.size;
 
   /// The selected half's fill: primary at 14% over the track.
-  static Color selectedFill(BuildContext context) => RefreshColors.tonal(context, on: RefreshColors.field(context));
+  static Color selectedFill(BuildContext context) => CommunitySegmentedSwitch.selectedFill(context);
 
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    return Container(
-      width: size.width,
-      height: size.height,
-      padding: const EdgeInsets.all(_inset),
-      decoration: BoxDecoration(
-        color: RefreshColors.field(context),
-        borderRadius: BorderRadius.circular(RefreshTokens.controlRadius),
-      ),
-      child: Row(
-        children: [
-          for (final tab in CostsTipsTab.values)
-            Expanded(
-              child: _half(
-                context,
-                tab,
-                emoji: tab == CostsTipsTab.costs ? '💰' : '🧧',
-                label: tab == CostsTipsTab.costs ? l.costsTab : l.tipsTab,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _half(BuildContext context, CostsTipsTab tab, {required String emoji, required String label}) {
-    final isSelected = tab == selected;
-    final track = RefreshColors.field(context);
-    final radius = BorderRadius.circular(RefreshTokens.controlRadius - _inset);
-    return Semantics(
-      selected: isSelected,
-      button: true,
-      child: Material(
-        color: isSelected ? selectedFill(context) : Colors.transparent,
-        borderRadius: radius,
-        child: InkWell(
-          onTap: () => onSelected(tab),
-          borderRadius: radius,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Center(
-              // Long translations shrink instead of wrapping.
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    EmojiText(emoji, size: _emojiSize),
-                    const SizedBox(width: _emojiGap),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      style: RefreshTokens.body(
-                        context,
-                        weight: FontWeight.w600,
-                        color: isSelected ? null : RefreshColors.meta(context, on: track),
-                      )?.copyWith(height: 1.2),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return CommunitySegmentedSwitch<CostsTipsTab>(
+      segments: [
+        (value: CostsTipsTab.costs, emoji: '💰', label: l.costsTab),
+        (value: CostsTipsTab.tips, emoji: '🧧', label: l.tipsTab),
+      ],
+      selected: selected,
+      onSelected: onSelected,
     );
   }
 }

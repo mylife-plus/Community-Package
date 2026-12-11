@@ -25,7 +25,8 @@ abstract final class CommunityRoutes {
   static const progress = '/feedback/progress';
   static const costsTips = '/costs-tips';
 
-  /// Takes the feedback's number as the route's arguments.
+  /// Takes the feedback's number as the route's arguments, or a record
+  /// `(number:, commentId:)` to show one of its comments.
   static const feedbackDetail = '/feedback/detail';
 }
 
@@ -73,9 +74,13 @@ class CommunityNavigator extends StatefulWidget {
       );
 
   /// The detail of feedback [number], on top of the current package screen.
-  /// Only the number travels; the screen loads the rest.
-  static Future<void> openFeedbackDetail(BuildContext context, int number) =>
-      Navigator.of(context).pushNamed(CommunityRoutes.feedbackDetail, arguments: number);
+  /// Only the number travels; the screen loads the rest. With [commentId]
+  /// (from My History) the screen scrolls that comment or reply into view.
+  static Future<void> openFeedbackDetail(BuildContext context, int number, {int? commentId}) =>
+      Navigator.of(context).pushNamed(
+        CommunityRoutes.feedbackDetail,
+        arguments: commentId == null ? number : (number: number, commentId: commentId),
+      );
 
   /// After a post from New Feedback: back to the list it was opened from,
   /// or, when the flow started on New Feedback or came from Follow the
@@ -187,11 +192,16 @@ class _CommunityNavigatorState extends State<CommunityNavigator> {
           builder: (_) => const NewFeedbackScreen(),
         );
       case CommunityRoutes.feedbackDetail:
-        final number = settings.arguments;
-        if (number is int) {
+        final arguments = settings.arguments;
+        final (number, commentId) = switch (arguments) {
+          final int number => (number, null),
+          (number: final int number, commentId: final int commentId) => (number, commentId),
+          _ => (null, null),
+        };
+        if (number != null) {
           return CupertinoPageRoute<void>(
             settings: settings,
-            builder: (_) => FeedbackDetailScreen(number: number),
+            builder: (_) => FeedbackDetailScreen(number: number, focusCommentId: commentId),
           );
         }
         // Opened without a number: All Feedback instead of a broken screen.

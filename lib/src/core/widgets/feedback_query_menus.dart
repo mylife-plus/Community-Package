@@ -14,16 +14,19 @@ import 'feedback_card.dart';
 /// The sort options, the current one ticked. Choosing one closes the menu
 /// with it.
 class FeedbackSortMenu extends StatelessWidget {
-  const FeedbackSortMenu({super.key, required this.selected});
+  const FeedbackSortMenu({super.key, required this.selected, this.sorts = FeedbackSort.values});
 
   final FeedbackSort selected;
+
+  /// The orders to offer. My History's comments have only newest and oldest.
+  final List<FeedbackSort> sorts;
 
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
     return CommunityMenuFrame(
       children: [
-        for (final sort in FeedbackSort.values)
+        for (final sort in sorts)
           CommunityMenuRow(
             label: Text(feedbackSortLabel(l, sort)),
             selected: sort == selected,
@@ -119,10 +122,11 @@ Future<void> showFeedbackSortMenu(
   BuildContext anchor, {
   required FeedbackSort selected,
   required ValueChanged<FeedbackSort> onSelected,
+  List<FeedbackSort> sorts = FeedbackSort.values,
 }) async {
   final sort = await showCommunityDropdown<FeedbackSort>(
     anchor,
-    builder: (_) => FeedbackSortMenu(selected: selected),
+    builder: (_) => FeedbackSortMenu(selected: selected, sorts: sorts),
   );
   if (sort != null) onSelected(sort);
 }

@@ -201,6 +201,9 @@ class CommunityLocalizations {
     required this.unlinked,
     required this.emptyHistoryTitle,
     required this.emptyHistoryBody,
+    required this.historyCommentsTab,
+    required this.emptyMyCommentsTitle,
+    required this.emptyMyCommentsBody,
     required this.followProgress,
     required this.screenProgress,
     required this.emptyProgressTitle,
@@ -452,6 +455,9 @@ class CommunityLocalizations {
     String? unlinked,
     String? emptyHistoryTitle,
     String? emptyHistoryBody,
+    String? historyCommentsTab,
+    String? emptyMyCommentsTitle,
+    String? emptyMyCommentsBody,
     String? followProgress,
     String? screenProgress,
     String? emptyProgressTitle,
@@ -678,6 +684,9 @@ class CommunityLocalizations {
     unlinked: unlinked ?? this.unlinked,
     emptyHistoryTitle: emptyHistoryTitle ?? this.emptyHistoryTitle,
     emptyHistoryBody: emptyHistoryBody ?? this.emptyHistoryBody,
+    historyCommentsTab: historyCommentsTab ?? this.historyCommentsTab,
+    emptyMyCommentsTitle: emptyMyCommentsTitle ?? this.emptyMyCommentsTitle,
+    emptyMyCommentsBody: emptyMyCommentsBody ?? this.emptyMyCommentsBody,
     followProgress: followProgress ?? this.followProgress,
     screenProgress: screenProgress ?? this.screenProgress,
     emptyProgressTitle: emptyProgressTitle ?? this.emptyProgressTitle,
@@ -1059,6 +1068,11 @@ class CommunityLocalizations {
   final String unlinked;
   final String emptyHistoryTitle;
   final String emptyHistoryBody;
+
+  /// My History's switch: the user's own comments and replies.
+  final String historyCommentsTab;
+  final String emptyMyCommentsTitle;
+  final String emptyMyCommentsBody;
 
   /// Follow the Progress (Settings-23): the Community App row, the picker
   /// entry and the empty list. The screen title is [progress].
