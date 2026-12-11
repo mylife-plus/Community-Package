@@ -95,6 +95,7 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         similarFeedback: 'similar Feedback',
         similarSearching: 'Looking for similar feedback…',
         noSimilarFeedback: 'No similar feedback found',
+        similarFound: _similarFound,
         deviceOs: 'OS',
         deviceApp: 'App',
         devicePhone: 'Phone',
@@ -260,4 +261,5 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
   static String _unreadCount(int n) => n == 1 ? '1 with updates' : '$n with updates';
   static String _unlinkConfirm(String id) =>
       'This will unlink your account ($id) from all past feedback and comments. Once deleted, this cannot be reversed.';
+  static String _similarFound(int n) => n == 1 ? '1 similar feedback' : '$n similar feedback';
 }

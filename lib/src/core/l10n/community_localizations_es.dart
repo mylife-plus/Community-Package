@@ -97,6 +97,7 @@ class CommunityLocalizationsEs extends CommunityLocalizations {
         similarFeedback: 'Sugerencias similares',
         similarSearching: 'Buscando sugerencias similares…',
         noSimilarFeedback: 'No se encontraron sugerencias similares',
+        similarFound: _similarFound,
         deviceOs: 'SO',
         deviceApp: 'App',
         devicePhone: 'Teléfono',
@@ -262,4 +263,5 @@ class CommunityLocalizationsEs extends CommunityLocalizations {
   static String _unreadCount(int n) => '$n con novedades';
   static String _unlinkConfirm(String id) =>
       'Esto desvinculará tu cuenta ($id) de todas tus sugerencias y comentarios anteriores. Una vez eliminado, no se puede deshacer.';
+  static String _similarFound(int n) => n == 1 ? '1 sugerencia similar' : '$n sugerencias similares';
 }

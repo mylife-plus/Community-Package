@@ -450,6 +450,47 @@ void main() {
       expect(find.byType(SnackBar), findsOneWidget);
     });
 
+    // Johannes, M2 test: no similar feedback while typing. It was found,
+    // but the list sat below the Problem fields and the keyboard.
+    testWidgets('a list out of view shows "2 similar feedback" over Submit, which scrolls to it', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await open(tester, agreed: true);
+      backend.answerAt('POST', '/v1/similar', _similarJson([feedbackJson(22), feedbackJson(3)]));
+
+      await tester.tap(find.text('Problem'));
+      await tester.pumpAndSettle();
+      final jump = find.text('2 similar feedback');
+      expect(jump, findsNothing);
+      await tester.enterText(find.byType(TextField).first, _text);
+      await tester.pump(NewFeedbackController.similarDelay);
+      await tester.pumpAndSettle();
+
+      expect(jump, findsOneWidget);
+      final submit = tester.getRect(find.text('Submit'));
+      expect(tester.getRect(jump).bottom, lessThan(submit.top));
+      expect(tester.getSize(find.byType(SimilarFeedbackJump)).height, greaterThanOrEqualTo(48));
+
+      await tester.tap(jump);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(heading).bottom, lessThan(submit.top));
+      expect(jump, findsNothing);
+
+      // Scrolling back up shows it again.
+      await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 2000));
+      await tester.pumpAndSettle();
+      expect(jump, findsOneWidget);
+    });
+
+    testWidgets('no jump button while the list is in view', (tester) async {
+      await open(tester, agreed: true);
+      backend.answerAt('POST', '/v1/similar', _similarJson([feedbackJson(22)]));
+      await type(tester, 'Improvement', _text);
+      expect(heading, findsOneWidget);
+      expect(find.text('1 similar feedback'), findsNothing);
+    });
+
     for (final (name, theme) in [('light', ThemeData.light()), ('dark', ThemeData.dark())]) {
       testWidgets('lays out on a small phone in $name mode, with a Problem match', (tester) async {
         tester.view.physicalSize = const Size(320, 568);

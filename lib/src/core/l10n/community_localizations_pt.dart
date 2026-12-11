@@ -97,6 +97,7 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
         similarFeedback: 'Feedback semelhante',
         similarSearching: 'A procurar feedback semelhante…',
         noSimilarFeedback: 'Nenhum feedback semelhante encontrado',
+        similarFound: _similarFound,
         deviceOs: 'SO',
         deviceApp: 'App',
         devicePhone: 'Telefone',
@@ -262,4 +263,5 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
   static String _unreadCount(int n) => '$n com novidades';
   static String _unlinkConfirm(String id) =>
       'Isto vai desassociar a sua conta ($id) de todo o feedback e comentários anteriores. Depois de eliminado, não pode ser revertido.';
+  static String _similarFound(int n) => n == 1 ? '1 feedback semelhante' : '$n feedbacks semelhantes';
 }

@@ -97,6 +97,7 @@ class CommunityLocalizationsDe extends CommunityLocalizations {
         similarFeedback: 'ähnliches Feedback',
         similarSearching: 'Suche nach ähnlichem Feedback…',
         noSimilarFeedback: 'Kein ähnliches Feedback gefunden',
+        similarFound: _similarFound,
         deviceOs: 'OS',
         deviceApp: 'App',
         devicePhone: 'Telefon',
@@ -262,4 +263,5 @@ class CommunityLocalizationsDe extends CommunityLocalizations {
   static String _unreadCount(int n) => '$n mit Neuigkeiten';
   static String _unlinkConfirm(String id) =>
       'Dadurch wird dein Konto ($id) von allem bisherigen Feedback und allen Kommentaren getrennt. Einmal gelöscht, lässt sich das nicht rückgängig machen.';
+  static String _similarFound(int n) => n == 1 ? '1 ähnliches Feedback' : '$n ähnliche Feedbacks';
 }

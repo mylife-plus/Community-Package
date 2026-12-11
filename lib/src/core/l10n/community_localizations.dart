@@ -89,6 +89,7 @@ class CommunityLocalizations {
     required this.similarFeedback,
     required this.similarSearching,
     required this.noSimilarFeedback,
+    required this.similarFound,
     required this.deviceOs,
     required this.deviceApp,
     required this.devicePhone,
@@ -335,6 +336,7 @@ class CommunityLocalizations {
     String? similarFeedback,
     String? similarSearching,
     String? noSimilarFeedback,
+    String Function(int count)? similarFound,
     String? deviceOs,
     String? deviceApp,
     String? devicePhone,
@@ -556,6 +558,7 @@ class CommunityLocalizations {
     similarFeedback: similarFeedback ?? this.similarFeedback,
     similarSearching: similarSearching ?? this.similarSearching,
     noSimilarFeedback: noSimilarFeedback ?? this.noSimilarFeedback,
+    similarFound: similarFound ?? this.similarFound,
     deviceOs: deviceOs ?? this.deviceOs,
     deviceApp: deviceApp ?? this.deviceApp,
     devicePhone: devicePhone ?? this.devicePhone,
@@ -826,6 +829,10 @@ class CommunityLocalizations {
 
   /// Under the New Feedback fields when the search found nothing.
   final String noSimilarFeedback;
+
+  /// Over Cancel and Submit while the similar feedback list is out of
+  /// view; tapping it scrolls to the list.
+  final String Function(int count) similarFound;
 
   /// Labels of the read-only device boxes.
   final String deviceOs;
