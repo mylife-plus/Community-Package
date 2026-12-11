@@ -34,9 +34,10 @@ abstract final class RefreshTokens {
   /// header's, so they read at a glance; still inside 48 targets.
   static const toolbarIconSize = 26.0;
 
-  /// 💬 and ❤️ on the card, and the counts beside them.
-  static const countEmojiSize = 20.0;
-  static const countTextSize = 16.0;
+  /// 💪, 💰, 💬 and ❤️ on the card, and the texts beside them: small, so
+  /// "in progress", a cost and the counts share one line on a 320 wide phone.
+  static const countEmojiSize = 16.0;
+  static const countTextSize = 12.0;
 
   static const expandDuration = Duration(milliseconds: 220);
   static const expandCurve = Curves.easeInOutCubic;

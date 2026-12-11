@@ -50,11 +50,14 @@ class FeedbackCard extends StatelessWidget {
   /// unread card has no age there (Settings-17), so the dot follows it.
   static const _unreadDotGap = 6.0;
 
-  /// Between the status and the cost, and after the cost.
-  static const _costGap = 12.0;
+  /// Between the status and the cost.
+  static const _costGap = 8.0;
+
+  /// At least this much between the cost (or status) and the counts.
+  static const _countsGap = 8.0;
 
   /// Between the comment count and the heart.
-  static const _heartGap = 8.0;
+  static const _heartGap = 4.0;
 
   final FeedbackItem item;
 
@@ -159,53 +162,15 @@ class FeedbackCard extends StatelessWidget {
 
   Widget _bottomRow(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final card = RefreshColors.card(context);
-    final scheme = Theme.of(context).colorScheme;
     final costCents = item.costCents;
     final status = item.status;
-    // Every part (status, cost, 💬 count, ❤️ pill) sits on one text
-    // baseline; centring them one by one left the heart's number lower.
-    return Row(
+    final cost = costCents == null ? null : formatAmount(l, costCents, item.currency);
+    final statusDot = item.unreadStatus && status != null;
+    final counts = Row(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
-        // Status and cost together on the left (Johannes, 22 Nov); the
-        // counts stay at the right edge. Both shrink with "…" when the row
-        // is short, so the counts always fit.
-        Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              if (status != null) Flexible(child: _Status(status: status)),
-              if (item.unreadStatus && status != null) ...[
-                const SizedBox(width: _statusDotGap),
-                UnreadDot(semanticsLabel: l.newStatus),
-              ],
-              if (costCents != null) ...[
-                if (status != null) const SizedBox(width: _costGap),
-                Flexible(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(text: '💰', style: emojiStyle(RefreshTokens.countEmojiSize)),
-                        TextSpan(text: ' ${formatAmount(l, costCents, item.currency)}'),
-                      ],
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: RefreshTokens.meta(
-                      context,
-                      color: RefreshColors.readable(CommunityColors.of(context).cost, scheme.onSurface, card, 4.5),
-                      weight: FontWeight.w600,
-                    )?.copyWith(fontSize: RefreshTokens.countTextSize),
-                  ),
-                ),
-              ],
-              const SizedBox(width: _costGap),
-            ],
-          ),
-        ),
         _Count(
           emoji: '💬',
           count: item.commentCount,
@@ -218,7 +183,141 @@ class FeedbackCard extends StatelessWidget {
         _ReactionButton(item: item, onTap: onReact),
       ],
     );
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Status and cost together on the left (Johannes, 22 Nov), the
+        // counts at the right edge, all on one text baseline (centring them
+        // one by one left the heart's number lower).
+        // One pixel spare for rounding between the measure and the layout.
+        if (_oneLineWidth(context, cost, statusDot) + 1 <= box.maxWidth) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    // Measured to fit, so only the cost may give way: two
+                    // Flexibles would each get half and cut a long status.
+                    if (status != null) _Status(status: status),
+                    if (statusDot) ...[
+                      const SizedBox(width: _statusDotGap),
+                      UnreadDot(semanticsLabel: l.newStatus),
+                    ],
+                    if (cost != null) ...[
+                      if (status != null) const SizedBox(width: _costGap),
+                      Flexible(child: _Cost(amount: cost)),
+                    ],
+                    const SizedBox(width: _countsGap),
+                  ],
+                ),
+              ),
+              counts,
+            ],
+          );
+        }
+        // Too long for one line (a long cost, very large text): status and
+        // cost get a line of their own and the counts go below them, so no
+        // text is cut off.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: _costGap,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (status != null) _Status(status: status, wrap: true),
+                if (statusDot) UnreadDot(semanticsLabel: l.newStatus),
+                if (cost != null) _Cost(amount: cost, wrap: true),
+              ],
+            ),
+            Align(alignment: AlignmentDirectional.centerEnd, child: counts),
+          ],
+        );
+      },
+    );
   }
+
+  /// The bottom row's width on one line, measured with the styles its
+  /// parts use.
+  double _oneLineWidth(BuildContext context, String? cost, bool statusDot) {
+    final status = item.status;
+    var width = 0.0;
+    if (status != null) {
+      width += _Status.width(context, status);
+      if (statusDot) width += _statusDotGap + UnreadDot.size;
+    }
+    if (cost != null) {
+      if (status != null) width += _costGap;
+      width += _textWidth(context, _Cost.span(context, cost));
+    }
+    return width +
+        _countsGap +
+        _textWidth(context, _Count.span(context, '💬', item.commentCount)) +
+        _Count.gap +
+        _heartGap +
+        _ReactionButton.pillPadding * 2 +
+        _textWidth(context, _ReactionButton.span(context, item.reactionCount));
+  }
+}
+
+/// [span]'s width on one line, at the app's text size.
+double _textWidth(BuildContext context, InlineSpan span) {
+  final painter = TextPainter(
+    text: span,
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width;
+}
+
+/// The counts, the status and the cost on a card: small and semibold, in
+/// [color] (the main text colour by default).
+TextStyle? _countStyle(BuildContext context, {Color? color}) => RefreshTokens.meta(
+  context,
+  color: color ?? Theme.of(context).colorScheme.onSurface,
+  weight: FontWeight.w600,
+)?.copyWith(fontSize: RefreshTokens.countTextSize);
+
+/// "💰 50 €" in the cost colour.
+class _Cost extends StatelessWidget {
+  const _Cost({required this.amount, this.wrap = false});
+
+  /// Already formatted, with its currency.
+  final String amount;
+
+  /// May take more than one line instead of ending in "…".
+  final bool wrap;
+
+  static InlineSpan span(BuildContext context, String amount) {
+    final color = RefreshColors.readable(
+      CommunityColors.of(context).cost,
+      Theme.of(context).colorScheme.onSurface,
+      RefreshColors.card(context),
+      4.5,
+    );
+    return TextSpan(
+      style: _countStyle(context, color: color),
+      children: [
+        TextSpan(text: '💰', style: emojiStyle(RefreshTokens.countEmojiSize)),
+        TextSpan(text: ' $amount'),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    span(context, amount),
+    maxLines: wrap ? null : 1,
+    overflow: wrap ? null : TextOverflow.ellipsis,
+  );
 }
 
 /// Problems posted with the Problem form have steps. Anything else shows
@@ -342,28 +441,39 @@ class _ScreenPath extends StatelessWidget {
   }
 }
 
+/// "💪 in progress" in the status colour.
 class _Status extends StatelessWidget {
-  const _Status({required this.status});
+  const _Status({required this.status, this.wrap = false});
 
   final FeedbackStatus status;
 
-  @override
-  Widget build(BuildContext context) {
-    final label = feedbackStatusLabel(CommunityLocalizations.of(context), status);
-    final color = CommunityColors.of(context).status(status);
-    // On a narrow card with a long cost, many comments and the new-status
-    // dot, not even 💪 fits: the status gives way instead of overflowing.
-    return LayoutBuilder(
-      builder: (context, box) => box.maxWidth < RefreshTokens.countEmojiSize + _gap
-          ? const SizedBox.shrink()
-          : _row(context, label, color),
-    );
-  }
+  /// May take more than one line instead of ending in "…".
+  final bool wrap;
 
   /// Between 💪 and the label.
-  static const _gap = 6.0;
+  static const _gap = 4.0;
 
-  Widget _row(BuildContext context, String label, Color color) {
+  static TextStyle? _style(BuildContext context, FeedbackStatus status) => _countStyle(
+    context,
+    color: RefreshColors.readable(
+      CommunityColors.of(context).status(status),
+      Theme.of(context).colorScheme.onSurface,
+      RefreshColors.card(context),
+      4.5,
+    ),
+  );
+
+  /// Its width on one line.
+  static double width(BuildContext context, FeedbackStatus status) =>
+      _textWidth(context, TextSpan(text: '💪', style: emojiStyle(RefreshTokens.countEmojiSize))) +
+      _gap +
+      _textWidth(
+        context,
+        TextSpan(text: feedbackStatusLabel(CommunityLocalizations.of(context), status), style: _style(context, status)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -371,22 +481,12 @@ class _Status extends StatelessWidget {
       children: [
         const EmojiText('💪', size: RefreshTokens.countEmojiSize),
         const SizedBox(width: _gap),
-        // Shrinks on narrow phones instead of pushing into the counts.
         Flexible(
           child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: RefreshTokens.meta(
-              context,
-              color: RefreshColors.readable(
-                color,
-                Theme.of(context).colorScheme.onSurface,
-                RefreshColors.card(context),
-                4.5,
-              ),
-              weight: FontWeight.w600,
-            )?.copyWith(fontSize: RefreshTokens.countTextSize),
+            feedbackStatusLabel(CommunityLocalizations.of(context), status),
+            maxLines: wrap ? null : 1,
+            overflow: wrap ? null : TextOverflow.ellipsis,
+            style: _style(context, status),
           ),
         ),
       ],
@@ -398,7 +498,7 @@ class _Count extends StatelessWidget {
   const _Count({required this.emoji, required this.count, required this.semanticsLabel, this.unread = false});
 
   /// Between the emoji and the number.
-  static const _gap = 6.0;
+  static const gap = 4.0;
 
   final String emoji;
   final int count;
@@ -407,9 +507,18 @@ class _Count extends StatelessWidget {
   /// A dot on the emoji's top-right corner (Settings-17).
   final bool unread;
 
+  /// The emoji and the number without the gap between them, for
+  /// measuring.
+  static InlineSpan span(BuildContext context, String emoji, int count) => TextSpan(
+    style: _countStyle(context),
+    children: [
+      TextSpan(text: emoji, style: emojiStyle(RefreshTokens.countEmojiSize)),
+      TextSpan(text: '$count'),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Semantics(
       label: semanticsLabel,
       excludeSemantics: true,
@@ -419,37 +528,39 @@ class _Count extends StatelessWidget {
         textBaseline: TextBaseline.alphabetic,
         children: [
           UnreadBadge(visible: unread, child: EmojiText(emoji, size: RefreshTokens.countEmojiSize)),
-          const SizedBox(width: _gap),
-          Text(
-            '$count',
-            style: RefreshTokens.meta(
-              context,
-              color: theme.colorScheme.onSurface,
-              weight: FontWeight.w600,
-            )?.copyWith(fontSize: RefreshTokens.countTextSize),
-          ),
+          const SizedBox(width: gap),
+          Text('$count', style: _countStyle(context)),
         ],
       ),
     );
   }
 }
 
-/// The heart count: a 40 high tonal pill with a 48 tap area; when the user
+/// The heart count: a 32 high tonal pill with a 48 tap area; when the user
 /// has hearted it, a border in the heart colour fades in.
 class _ReactionButton extends StatelessWidget {
   const _ReactionButton({required this.item, required this.onTap});
 
   static const _borderAnimation = Duration(milliseconds: 150);
-  static const _pillPadding = 14.0;
+  static const pillPadding = 8.0;
+  static const _pillHeight = 32.0;
   static const _borderWidth = 1.5;
 
   final FeedbackItem item;
   final VoidCallback? onTap;
 
+  /// "❤️ 5".
+  static InlineSpan span(BuildContext context, int count) => TextSpan(
+    style: _countStyle(context),
+    children: [
+      TextSpan(text: '❤️', style: emojiStyle(RefreshTokens.countEmojiSize)),
+      TextSpan(text: ' $count'),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final reacted = CommunityColors.of(context).reacted;
     // Transparent rather than none, so the border fades in and out.
     final border = item.reacted ? reacted : reacted.withValues(alpha: 0);
@@ -465,10 +576,11 @@ class _ReactionButton extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          // The pill is 32 high, its tap area 48.
+          padding: const EdgeInsets.symmetric(vertical: (RefreshTokens.minTarget - _pillHeight) / 2),
           child: AnimatedContainer(
             duration: _borderAnimation,
-            height: 40,
+            height: _pillHeight,
             decoration: ShapeDecoration(
               color: RefreshColors.tonal(context),
               shape: StadiumBorder(side: BorderSide(color: border, width: _borderWidth)),
@@ -480,20 +592,8 @@ class _ReactionButton extends StatelessWidget {
               child: InkWell(
                 onTap: onTap,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: _pillPadding),
-                  child: Center(
-                    widthFactor: 1,
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(text: '❤️', style: emojiStyle(RefreshTokens.countEmojiSize)),
-                          TextSpan(text: ' ${item.reactionCount}'),
-                        ],
-                      ),
-                      style: RefreshTokens.meta(context, color: scheme.onSurface, weight: FontWeight.w600)
-                          ?.copyWith(fontSize: RefreshTokens.countTextSize),
-                    ),
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: pillPadding),
+                  child: Center(widthFactor: 1, child: Text.rich(span(context, item.reactionCount))),
                 ),
               ),
             ),

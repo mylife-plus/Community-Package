@@ -205,7 +205,7 @@ void main() {
         final comments = tester.getRect(find.descendant(of: card, matching: find.text('💬')));
         if (status != null) {
           final statusRight = tester.getRect(find.descendant(of: card, matching: find.text('planned'))).right;
-          expect(cost.left - statusRight, closeTo(12, 0.5));
+          expect(cost.left - statusRight, closeTo(8, 0.5));
         } else {
           expect(cost.left - cardRect.left, lessThan(30));
         }
@@ -214,16 +214,16 @@ void main() {
       });
     }
 
-    testWidgets('card: 💬, ❤️, 💰 and 💪 are 20 with 16 counts', (tester) async {
+    testWidgets('card: 💬, ❤️, 💰 and 💪 are 16 with 12 counts', (tester) async {
       await open(tester, item: feedbackJson(3, status: 'in_progress', commentCount: 4, costCents: 5000));
 
       final card = find.byType(FeedbackCard);
       for (final emoji in ['💬', '💪']) {
         final text = tester.widget<Text>(find.descendant(of: card, matching: find.text(emoji)));
-        expect(text.style?.fontSize, 20, reason: emoji);
+        expect(text.style?.fontSize, 16, reason: emoji);
       }
-      expect(tester.widget<Text>(find.descendant(of: card, matching: find.text('4'))).style?.fontSize, 16);
-      expect(tester.widget<Text>(find.descendant(of: card, matching: find.text('in progress'))).style?.fontSize, 16);
+      expect(tester.widget<Text>(find.descendant(of: card, matching: find.text('4'))).style?.fontSize, 12);
+      expect(tester.widget<Text>(find.descendant(of: card, matching: find.text('in progress'))).style?.fontSize, 12);
       final heart = tester.widget<RichText>(
         find.descendant(of: card, matching: find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().startsWith('❤️'))),
       );
@@ -239,8 +239,9 @@ void main() {
         });
         return size;
       }
-      expect(heart.text.style?.fontSize, 16);
-      expect(sizeOf('❤️'), 20);
+      final counts = (heart.text as TextSpan).children!.single as TextSpan;
+      expect(counts.style?.fontSize, 12);
+      expect(sizeOf('❤️'), 16);
     });
 
     testWidgets('Timeline and GitHub are 48 px rounded icon buttons', (tester) async {
