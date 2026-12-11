@@ -20,7 +20,7 @@ flutter analyze lib test
 flutter test
 ```
 
-Requires Dart `>=3.7.0`.
+Requires Flutter 3.41.8 (Dart 3.11.5) or newer: `emoji_picker_flutter`, used for the cost and tip emoji, needs it.
 
 ### Adding it to an app
 
@@ -31,7 +31,7 @@ await CommunityPackage.init(CommunityConfig(
   appId: 'inventory',
   privacyPolicyUrl: 'https://example.com/privacy', // optional
   paymentLinkUrl: 'https://buy.stripe.com/...',     // optional: tips (see "Tips")
-  screens: [ // optional: the Problem form's screen picker
+  screens: [ // optional: the screen picker of Problems and Improvements
     ScreenNode('Inventory', children: [
       ScreenNode('Sell Items', children: [ScreenNode('Add Items')]),
     ]),
@@ -66,7 +66,9 @@ ValueListenableBuilder<int>(
 - `labelOverrides` changes some of these labels. It gets the labels the package would show and the app's locale, and returns the labels to show, usually `labels.copyWith(...)` with the labels to change; return `labels` unchanged for languages you don't override. Every label is a field of `CommunityLocalizations`. It applies with or without the delegate (without it, `labels` is English). The function runs once per language, not on every build.
 - `paymentLinkUrl` is the app's Stripe Payment Link. "give a Tip" on the Community App screen and the 🧧 button on Costs & Tips open it in the browser; without it both are left out. The Costs & Tips screen is always there.
 - Without `privacyPolicyUrl` the privacy notice leaves out the "Read our full Privacy Policy" sentence.
-- `screens` lists the app's screens, top level first, in the order they should appear. Write the names in English: they are saved with each Problem as a path (`Inventory > Sell Items > Add Items`), so everyone reads the same names in every language. Give each screen a `label` (`label: (context) => ...`) to show its title in the app's language in the picker and on Problem cards; the saved path stays in English, and screens without a label show their name. The picker adds the package's own screens under "Community", with their own labels. Without `screens` the Problem form asks no screen.
+- `screens` lists the app's screens, top level first, in the order they should appear. Write the names in English: they are saved with each Problem, and each Improvement that names one, as a path (`Inventory > Sell Items > Add Items`), so everyone reads the same names in every language. Give each screen a `label` (`label: (context) => ...`) to show its title in the app's language in the picker and on Problem cards; the saved path stays in English, and screens without a label show their name. The picker adds the package's own screens under "Community", with their own labels. A Problem needs a screen; for an Improvement it is optional. Without `screens` neither form asks one.
+- Authors edit their own feedback with the ✏️ on its card (the admin, any feedback). An Idea or an Improvement: its type, its text and, for an Improvement, its screen. A Problem: what went wrong, the steps and the screen; it stays a Problem. The device details can't be edited.
+- My History lists the user's own feedback, and with its Feedback / Comments switch their own comments and replies, each with the feedback it is on, newest or oldest first and searchable. Tapping a comment opens its feedback with the comment marked and in view. Unlinked content no longer shows there.
 - Problems carry the OS version, the app version and the phone model, read with `device_info_plus` and `package_info_plus`. Both are kept below the versions that need Android Gradle Plugin 8.12.1.
 - The anonymous ID is created only after the user agrees to the privacy notice. iOS keeps it in the Keychain; Android derives it from a SHA-256 hash of ANDROID_ID. Neither needs extra setup.
 - `flutter_secure_storage` 11 (picked on Dart 3.8+) and `android_id` 0.6 (picked on Flutter 3.47+) need Android `minSdk` 24.
@@ -158,7 +160,7 @@ What users write is shown in the reader's app language. Feedback, a Problem's de
 
 ### Admin
 
-There is one admin account, the same for every app on the backend. In an app, a long-press on the Community App title opens the admin login. Once signed in, the admin can set the progress status, the cost and the GitHub issue link of any feedback, delete any feedback, and edit or delete any comment. Comments the admin writes show an "Admin" label.
+There is one admin account, the same for every app on the backend. In an app, a long-press on the Community App title opens the admin login. Once signed in, the admin can set the progress status, the cost and the GitHub issue link of any feedback, delete any feedback, and edit or delete any comment. On Costs & Tips the admin adds costs and tips that belong to no feedback (+), and taps one to change or delete it. Their emoji is optional and picked from every emoji. Comments the admin writes show an "Admin" label.
 
 The admin can also block the author of a feedback or comment (🚫 in the edit sheets): pick the broken rule and a number of days (1 to 365). The feedback or comment is deleted, and its author can't post, comment, reply or edit anything in that app until the block ends. Blocks apply only in the app where they were set. A blocked user who tries to post sees the rule, the end date and the blocked text. The author's anonymous ID is stored with the block on the server and is never sent to any app. Content without an author (unlinked, or written by the admin) can't be blocked.
 
@@ -198,13 +200,14 @@ Feedback routes need `X-App-Id`; writes also need `X-Anon-Id`. Admin requests se
 |---|---|---|
 | GET | `/v1/health` | `{"status":"ok","db":"ok"}` when the Worker can reach D1 |
 | GET | `/v1/feedback` | 20 items and a `nextCursor`. Optional: `sort` (`newest`, `oldest`, `reactions`, `comments`), `type` and `status` (comma lists), `q` (words in the text, or a number such as `21` or `#21`), `mine=1` (only the caller's own, My History), `progress=1` (only feedback with a status), `cursor`. Items carry `unread`, `unreadComments` and `unreadStatus`, true only on the caller's own feedback |
-| POST | `/v1/feedback` | Creates feedback, returns the item. Text and a Problem's description (required): up to 100 characters; steps: up to 500 each |
-| PATCH | `/v1/feedback/:number` | Edit your own feedback; the admin, any. Improvement and Idea: `type` (`improvement` or `idea`) and `text`. Problem: only `description` (required, not blank); the type stays. Up to 100 characters. Adds `edited` to the timeline |
+| POST | `/v1/feedback` | Creates feedback, returns the item. Text and a Problem's description (required): up to 100 characters; steps: up to 500 each. A Problem's `screenPath`, and an Improvement's (optional) |
+| PATCH | `/v1/feedback/:number` | Edit your own feedback; the admin, any. Fields left out stay. Improvement and Idea: `type` (`improvement` or `idea`), `text` (up to 100 characters) and, for an Improvement, `screenPath` (`null` clears it; an Idea has none). Problem: `description` (required, not blank, up to 100 characters), `steps` and `screenPath`, checked as on create; the type stays. Adds `edited` to the timeline |
 | DELETE | `/v1/feedback/:number` | Deletes the feedback with its comments, hearts and timeline: your own while it has no status (`403` with `details.field` `status` after), the admin any |
 | PUT / DELETE | `/v1/feedback/:number/reaction` | Heart on / off, returns the item |
 | GET | `/v1/feedback/:number/timeline` | `{"items": [{"kind", "at"}]}`, oldest first. Kinds: `created`, `edited`, `planned`, `in_progress`, `done` |
 | POST | `/v1/feedback/:number/seen` | The author opened their feedback: its comments and status so far are read. Changes nothing for anyone else. Returns `{"number"}` |
 | GET | `/v1/me/unread` | `{"hasUnread", "count", "numbers"}`: the caller's own feedback with comments from someone else or a status set since they last opened it (`seen`), newest number first. Empty without `X-Anon-Id` |
+| GET | `/v1/me/comments` | The caller's own comments and replies in this app, 20 per page with a `nextCursor`, each `{"id", "parentId", "text", "edited", "createdAt", "feedback"}` with its feedback item. Optional: `sort` (`newest`, `oldest`), `q` (words in the comment), `cursor`. Deleted and unlinked comments are left out. Empty without `X-Anon-Id` |
 | POST | `/v1/me/unlink` | Removes the caller's ID from all their feedback, comments and hearts in this app. The content and the heart counts stay; read marks go; block rows stay until they end. The ID itself keeps working for new posts. Returns `{"feedback", "comments", "reactions"}` (rows changed) |
 | GET / POST | `/v1/feedback/:number/comments` | Comments with their replies / a new comment or reply (`parentId`), up to 100 characters |
 | PATCH / DELETE | `/v1/comments/:id` | Edit / delete your own comment; the admin, any comment |
@@ -214,10 +217,12 @@ Feedback routes need `X-App-Id`; writes also need `X-Anon-Id`. Admin requests se
 | GET | `/v1/costs` | `{"totalCents", "items", "manual"}`: the feedback the admin set a cost on and the costs the admin added (`manual`: `{"id", "date", "description", "amountCents", "category": {"id", "emoji", "name"}}`), each newest first, and the sum of all of them |
 | GET | `/v1/tips` | `{"totalCents", "items": [{"name", "amountCents", "createdAt"}]}`: the app's tips, newest first, including the ones the admin added (these also have `"manual": true`, `id`, `emoji`, `title` and `date`). Reads Stripe first when the last read is older than 15 minutes |
 | GET | `/v1/admin/cost-categories` | Admin: `{"items": [{"id", "emoji", "name"}]}`, oldest first. Every app starts with 🔄 Maintenance |
-| POST | `/v1/admin/cost-categories` | Admin: `{"emoji", "name"}` (one emoji; name up to 25 characters). A name the app already has returns that category |
+| POST | `/v1/admin/cost-categories` | Admin: `{"emoji", "name"}` (one emoji, or `null` for none; name up to 25 characters). A name the app already has returns that category |
 | POST | `/v1/admin/costs` | Admin: `{"date": "YYYY-MM-DD", "categoryId", "description", "amountCents"}` (description up to 100 characters, 1 to 100000000 cents): a cost that belongs to no feedback |
+| PUT | `/v1/admin/costs/:id` | Admin: changes such a cost; the same fields and checks as when adding it |
 | DELETE | `/v1/admin/costs/:id` | Admin: deletes such a cost |
-| POST | `/v1/admin/tips` | Admin: `{"date": "YYYY-MM-DD", "emoji", "title", "amountCents"}` (title up to 25 characters): a tip given outside Stripe |
+| POST | `/v1/admin/tips` | Admin: `{"date": "YYYY-MM-DD", "emoji", "title", "amountCents"}` (emoji optional, `null` for none; title up to 25 characters): a tip given outside Stripe |
+| PUT | `/v1/admin/tips/:id` | Admin: changes such a tip; the same fields and checks as when adding it |
 | DELETE | `/v1/admin/tips/:id` | Admin: deletes such a tip |
 | POST | `/v1/similar` | `{"text": "..."}` (15 to 2000 characters) → `{"items": [...]}`: up to 5 feedback items of the same app with a similar meaning, in any language, best first. The text is never stored or logged |
 
