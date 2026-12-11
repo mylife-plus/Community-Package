@@ -11,19 +11,8 @@ import '../../../data/models/feedback_item.dart';
 import '../../../data/models/identity.dart';
 import '../../../data/repositories/feedback_repository.dart';
 import '../../../data/repositories/identity_repository.dart';
+import '../domain/problem_steps.dart';
 import '../domain/screen_tree.dart';
-
-/// One step field of the Problem form. [id] stays the same while steps
-/// before it are removed, so its field keeps its state.
-@immutable
-class ProblemStep {
-  const ProblemStep(this.id, this.text);
-
-  final int id;
-  final String text;
-
-  bool get isFilled => text.trim().isNotEmpty;
-}
 
 /// State of the New Feedback form: topic, text or the Problem fields, and
 /// submitting.
@@ -93,9 +82,8 @@ class NewFeedbackController extends GetxController {
 
   /// The step fields: the filled ones, then one empty field for the next
   /// step while there are fewer than [maxSteps].
-  List<ProblemStep> get steps => List.unmodifiable(_steps);
-  final _steps = <ProblemStep>[];
-  int _nextStepId = 0;
+  List<ProblemStep> get steps => _steps.all;
+  final _steps = ProblemSteps(max: maxSteps);
 
   /// Null while they are read.
   DeviceDetails? deviceDetails;
@@ -117,16 +105,13 @@ class NewFeedbackController extends GetxController {
 
   bool get hasText => textController.text.trim().isNotEmpty;
 
-  List<String> get filledSteps => [
-    for (final step in _steps)
-      if (step.isFilled) step.text.trim(),
-  ];
+  List<String> get filledSteps => _steps.filled;
 
   /// Anything typed or chosen, in any topic: leaving then asks first.
   bool get hasInput =>
       hasText ||
       screen != null ||
-      _steps.any((step) => step.isFilled) ||
+      _steps.anyFilled ||
       hasDescription;
 
   bool get hasDescription => descriptionController.text.trim().isNotEmpty;
@@ -144,7 +129,6 @@ class NewFeedbackController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _addStep();
     textController.addListener(_onTextChanged);
     descriptionController.addListener(_onTextChanged);
     _identitySubscription = _identity.identityStream.listen(_onIdentity);
@@ -196,12 +180,7 @@ class NewFeedbackController extends GetxController {
   /// The step [id] now reads [text]. Filling the last field adds an empty
   /// one below it.
   void editStep(int id, String text) {
-    final index = _steps.indexWhere((step) => step.id == id);
-    if (index < 0) return;
-    _steps[index] = ProblemStep(id, text);
-    if (index == _steps.length - 1 && _steps[index].isFilled && _steps.length < maxSteps) {
-      _addStep();
-    }
+    _steps.edit(id, text);
     _refresh();
     _scheduleSimilar();
   }
@@ -209,12 +188,7 @@ class NewFeedbackController extends GetxController {
   /// The user left the step [id]. An emptied step is removed, unless it is
   /// the empty field at the end.
   void leaveStep(int id) {
-    final index = _steps.indexWhere((step) => step.id == id);
-    if (index < 0 || index == _steps.length - 1 || _steps[index].isFilled) return;
-    _steps.removeAt(index);
-    // Removing a step from a full list leaves no empty field at the end.
-    if (_steps.last.isFilled) _addStep();
-    _refresh(force: true);
+    if (_steps.leave(id)) _refresh(force: true);
   }
 
   /// First step of a submit, before the privacy notice and the rules are
@@ -355,8 +329,6 @@ class NewFeedbackController extends GetxController {
     similar = List.unmodifiable([for (final i in similar) i.number == item.number ? item : i]);
     _refresh(force: true);
   }
-
-  void _addStep() => _steps.add(ProblemStep(_nextStepId++, ''));
 
   // What the screen last showed. Typing rebuilds only when it changes, not
   // on every key; every other change rebuilds with [force].

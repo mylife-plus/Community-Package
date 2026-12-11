@@ -393,10 +393,22 @@ class FeedbackDetailController extends GetxController {
   Future<void> deleteFeedback() => _feedback.deleteFeedback(number);
 
   /// The author or the admin: saves a new type and text, or a Problem's
-  /// description. The new copy reaches the screen through the item stream.
-  /// Throws [AppError].
-  Future<void> editFeedback({FeedbackType? type, String? text, String? description}) =>
-      _feedback.editFeedback(number, type: type, text: text, description: description);
+  /// description, steps and screen. The new copy reaches the screen through
+  /// the item stream. Throws [AppError].
+  Future<void> editFeedback({
+    FeedbackType? type,
+    String? text,
+    String? description,
+    List<String>? steps,
+    String? screenPath,
+  }) => _feedback.editFeedback(
+    number,
+    type: type,
+    text: text,
+    description: description,
+    steps: steps,
+    screenPath: screenPath,
+  );
 
   /// Admin: blocks the author of this feedback from posting in this app and
   /// deletes the feedback.

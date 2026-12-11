@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
+import '../../../core/identity/device_details.dart';
 import '../../../core/l10n/community_localizations.dart';
+import '../../../core/navigation/community_screens.dart';
 import '../../../core/theme/refresh_style.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/community_form_actions.dart';
@@ -11,6 +14,11 @@ import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/feedback_card.dart';
 import '../../../core/widgets/refresh_buttons.dart';
 import '../../../data/models/feedback_item.dart';
+import '../../new_feedback/domain/problem_steps.dart';
+import '../../new_feedback/domain/screen_tree.dart';
+import '../../new_feedback/presentation/new_feedback_controller.dart';
+import '../../new_feedback/presentation/problem_fields.dart';
+import '../../new_feedback/presentation/screen_picker_sheet.dart';
 
 /// What the user chose in [EditFeedbackSheet]. Closing it any other way
 /// gives null.
@@ -19,14 +27,18 @@ sealed class EditFeedbackResult {
 }
 
 /// Save the changed values: [type] and [text] for an Improvement or an
-/// Idea, [description] for a Problem (never blank). Null leaves one as it
-/// is.
+/// Idea; [description] (never blank), [steps] and [screenPath] for a
+/// Problem. Null leaves one as it is.
 class SaveFeedbackEdit extends EditFeedbackResult {
-  const SaveFeedbackEdit({this.type, this.text, this.description});
+  const SaveFeedbackEdit({this.type, this.text, this.description, this.steps, this.screenPath});
 
   final FeedbackType? type;
   final String? text;
   final String? description;
+  final List<String>? steps;
+
+  /// As saved, for example `Inventory > Sell Item`.
+  final String? screenPath;
 }
 
 /// Delete the feedback; the user already confirmed.
@@ -41,13 +53,18 @@ abstract final class EditFeedbackMetrics {
   static const refreshedTypeBoxSize = Size(185, 56);
   static const refreshedTypeBoxPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 8);
   static const refreshedTypeToCard = 16.0;
+
+  /// Between a Problem's fields, as in New Feedback.
+  static const problemFieldGap = 12.0;
 }
 
-/// "edit Feedback" (Settings-11, refreshed look): the type, then the text
-/// in the card, then Cancel and Save, with Delete on its own row. An
-/// Improvement and an Idea can switch to each other; a Problem keeps its
-/// type and edits only "What went wrong?". Delete shows only with
-/// [canDelete] and asks first.
+/// "edit Idea", "edit Problem", ... (Settings-11, refreshed look): the
+/// type, then the text in the card, then Cancel and Save, with Delete on its
+/// own row. An Improvement and an Idea can switch to each other. A Problem
+/// keeps its type and edits the fields of New Feedback instead of the card:
+/// "What went wrong?" (required), the screen and the steps; its device
+/// details show read-only. Delete shows only with [canDelete] and asks
+/// first.
 class EditFeedbackSheet extends StatefulWidget {
   const EditFeedbackSheet({super.key, required this.item, required this.maxLength, required this.canDelete});
 
@@ -63,7 +80,43 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
   late FeedbackType _type = widget.item.type;
   late final _text = TextEditingController(text: _isProblem ? widget.item.description ?? '' : widget.item.text);
 
+  // A Problem's steps and screen, as in New Feedback.
+  late final _steps = ProblemSteps(max: NewFeedbackController.maxSteps, initial: widget.item.steps ?? const []);
+  List<ScreenChoice> _screens = const [];
+  ScreenChoice? _screen;
+  bool _screenRead = false;
+
   bool get _isProblem => widget.item.type == FeedbackType.problem;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_screenRead) return;
+    _screenRead = true;
+    _screens = pickerScreens(CommunityScreens.of(context));
+    final saved = widget.item.screenPath;
+    if (saved != null) {
+      // A screen renamed or removed since keeps its saved names.
+      _screen = _screens.firstWhere(
+        (choice) => choice.savedPath == saved,
+        orElse: () => ScreenChoice(path: saved.split(screenPathSeparator)),
+      );
+    }
+  }
+
+  /// Like New Feedback's Submit: "What went wrong?", a step, and the
+  /// screen when the app has a list of them.
+  bool _canSaveProblem(String description) =>
+      description.trim().isNotEmpty && _steps.filled.isNotEmpty && (_screens.isEmpty || _screen != null);
+
+  Future<void> _pickScreen() async {
+    FocusScope.of(context).unfocus();
+    final choice = await showCommunitySheet<ScreenChoice>(
+      context,
+      builder: (_) => ScreenPickerSheet(screens: _screens, selected: _screen),
+    );
+    if (choice != null && mounted) setState(() => _screen = choice);
+  }
 
   @override
   void dispose() {
@@ -106,8 +159,22 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
     final item = widget.item;
     final text = _text.text.trim();
     if (_isProblem) {
-      // Saving the same text is the same as closing.
-      closePopup(context, text == (item.description ?? '') ? null : SaveFeedbackEdit(description: text));
+      final steps = _steps.filled;
+      final stepsChanged = !listEquals(steps, item.steps ?? const <String>[]);
+      final screenPath = _screen?.savedPath;
+      final screenChanged = screenPath != null && screenPath != item.screenPath;
+      final descriptionChanged = text != (item.description ?? '');
+      // Saving the same values is the same as closing.
+      closePopup(
+        context,
+        descriptionChanged || stepsChanged || screenChanged
+            ? SaveFeedbackEdit(
+                description: descriptionChanged ? text : null,
+                steps: stepsChanged ? steps : null,
+                screenPath: screenChanged ? screenPath : null,
+              )
+            : null,
+      );
       return;
     }
     final typeChanged = _type != item.type;
@@ -118,6 +185,44 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
           ? SaveFeedbackEdit(type: typeChanged ? _type : null, text: textChanged ? text : null)
           : null,
     );
+  }
+
+  /// The Problem's fields, in New Feedback's order: "What went wrong?",
+  /// the screen, the steps and the device details (read-only, as posted).
+  List<Widget> _problemFields(BuildContext context, CommunityLocalizations l) {
+    const gap = SizedBox(height: EditFeedbackMetrics.problemFieldGap);
+    final steps = _steps.all;
+    final item = widget.item;
+    return [
+      CommunityTextField(
+        controller: _text,
+        hint: l.problemDescriptionHint,
+        maxLength: widget.maxLength,
+        leading: const EmojiText('⚠️', size: 20),
+      ),
+      gap,
+      if (_screens.isNotEmpty) ...[
+        ScreenPickerField(screen: _screen, onTap: _pickScreen),
+        gap,
+      ],
+      for (var i = 0; i < steps.length; i++) ...[
+        if (i > 0) gap,
+        ProblemStepField(
+          key: ValueKey(steps[i].id),
+          number: i + 1,
+          initialText: steps[i].text,
+          enabled: true,
+          onChanged: (text) => setState(() => _steps.edit(steps[i].id, text)),
+          onLeave: () {
+            if (_steps.leave(steps[i].id)) setState(() {});
+          },
+        ),
+      ],
+      gap,
+      DeviceDetailsRow(
+        details: DeviceDetails(osVersion: item.osVersion, appVersion: item.appVersion, deviceModel: item.deviceModel),
+      ),
+    ];
   }
 
   @override
@@ -156,13 +261,16 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
                       ),
                     ),
                     const SizedBox(height: EditFeedbackMetrics.refreshedTypeToCard),
-                    _TextCard(
-                      type: _type,
-                      number: widget.item.number,
-                      controller: _text,
-                      hint: _isProblem ? l.problemDescriptionHint : l.topicHint,
-                      maxLength: widget.maxLength,
-                    ),
+                    if (_isProblem)
+                      ..._problemFields(context, l)
+                    else
+                      _TextCard(
+                        type: _type,
+                        number: widget.item.number,
+                        controller: _text,
+                        hint: l.topicHint,
+                        maxLength: widget.maxLength,
+                      ),
                     const SizedBox(height: RefreshTokens.sheetPadding),
                     CommunityFormActions(
                       cancelLabel: l.cancel,
@@ -171,7 +279,7 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
                       onCancel: () => closePopup(context),
                       onDelete: widget.canDelete ? _delete : null,
                       // Every type needs text: the Problem's "What went wrong?" too.
-                      onSubmit: value.text.trim().isEmpty ? null : _save,
+                      onSubmit: (_isProblem ? _canSaveProblem(value.text) : value.text.trim().isNotEmpty) ? _save : null,
                     ),
                   ],
                 ),

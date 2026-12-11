@@ -212,8 +212,8 @@ class FeedbackDetailScreen extends StatelessWidget {
     }
   }
 
-  /// Edit Feedback: the type and the text (or a Problem's description), and
-  /// 🗑 while there is no status. The ✏️ on the user's own feedback; the
+  /// The edit sheet: the type and the text (or a Problem's description,
+  /// screen and steps), and 🗑 while there is no status. The ✏️ on the user's own feedback; the
   /// admin gets here by tapping the card in their sheet, and may delete any.
   Future<void> _editContent(BuildContext context, FeedbackDetailController controller) async {
     final item = controller.item;
@@ -231,10 +231,16 @@ class FeedbackDetailScreen extends StatelessWidget {
     final l = CommunityLocalizations.of(context);
     try {
       switch (result) {
-        case SaveFeedbackEdit(:final type, :final text, :final description):
+        case SaveFeedbackEdit(:final type, :final text, :final description, :final steps, :final screenPath):
           await runWithLoading(
             context,
-            () => controller.editFeedback(type: type, text: text, description: description),
+            () => controller.editFeedback(
+              type: type,
+              text: text,
+              description: description,
+              steps: steps,
+              screenPath: screenPath,
+            ),
           );
         case DeleteFeedbackFromEdit():
           await runWithLoading(context, controller.deleteFeedback);

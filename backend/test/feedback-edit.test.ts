@@ -166,6 +166,89 @@ describe('PATCH /v1/feedback/:number', () => {
     expect(await kinds(f.number)).toEqual(['created', 'edited']);
   });
 
+  it('lets the author change a Problem\'s steps and screen, re-indexing the rebuilt text', async () => {
+    const f = await seed({
+      type: 'problem',
+      text: 'It crashes\n\n1. Tap plus',
+      description: 'It crashes',
+      steps: ['Tap plus'],
+    });
+    await env.DB.prepare(
+      "UPDATE feedback SET screen_path = 'Inventory > Sell Items', os_version = 'iOS 18.1', device_model = 'iPhone 15' WHERE id = ?1",
+    )
+      .bind(f.id)
+      .run();
+    const res = await request(
+      'PATCH',
+      `/feedback/${f.number}`,
+      { anonId: f.author },
+      {
+        description: 'It freezes',
+        steps: [' Open an item ', 'Tap save'],
+        screenPath: ' Inventory > Edit Item ',
+        osVersion: 'Android 15',
+        deviceModel: 'Pixel 9',
+      },
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      type: 'problem',
+      description: 'It freezes',
+      steps: ['Open an item', 'Tap save'],
+      screenPath: 'Inventory > Edit Item',
+      text: 'It freezes\n\n1. Open an item\n2. Tap save',
+      // The device details stay as posted.
+      osVersion: 'iOS 18.1',
+      deviceModel: 'iPhone 15',
+    });
+    expect(await kinds(f.number)).toEqual(['created', 'edited']);
+    await vi.waitFor(async () => {
+      if (!(await fakeVectorize.stored('inventory')).some((v) => v.id === String(f.id))) throw new Error('not indexed');
+    });
+    const search = await request('GET', '/feedback?q=freezes');
+    expect(((await search.json()) as { items: Item[] }).items.map((i) => i.number)).toContain(f.number);
+
+    // A blank screen clears it; leaving the steps out keeps them.
+    const cleared = await request('PATCH', `/feedback/${f.number}`, { anonId: f.author }, { screenPath: '  ' });
+    expect(await cleared.json()).toMatchObject({ screenPath: null, steps: ['Open an item', 'Tap save'] });
+  });
+
+  it('checks a Problem\'s steps and screen like on create', async () => {
+    const f = await seed({
+      type: 'problem',
+      text: 'It crashes\n\n1. Tap plus',
+      description: 'It crashes',
+      steps: ['Tap plus'],
+    });
+    for (const [body, details] of [
+      [{ steps: [] }, { field: 'steps' }],
+      [{ steps: 'Tap plus' }, { field: 'steps' }],
+      [{ steps: Array(11).fill('Step') }, { field: 'steps' }],
+      [{ steps: ['Tap plus', '  '] }, { field: 'steps', index: 1 }],
+      [{ steps: ['x'.repeat(501)] }, { field: 'steps', index: 0, maxLength: 500 }],
+      [{ screenPath: 'x'.repeat(301) }, { field: 'screenPath', maxLength: 300 }],
+      [{ screenPath: 5 }, { field: 'screenPath' }],
+    ] as const) {
+      const res = await request('PATCH', `/feedback/${f.number}`, { anonId: f.author }, body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect(((await res.json()) as ErrorBody).error.details, JSON.stringify(body)).toEqual(details);
+    }
+    expect(await dbRow(f.id)).toMatchObject({ description: 'It crashes', text: 'It crashes\n\n1. Tap plus' });
+    expect(await kinds(f.number)).toEqual(['created']);
+    // 10 steps of 500 characters are fine.
+    const full = await request('PATCH', `/feedback/${f.number}`, { anonId: f.author }, { steps: Array(10).fill('y'.repeat(500)) });
+    expect(full.status).toBe(200);
+  });
+
+  it('needs "What went wrong?" before an older Problem without one changes', async () => {
+    const f = await seed({ type: 'problem', text: '1. Tap plus', steps: ['Tap plus'] });
+    const res = await request('PATCH', `/feedback/${f.number}`, { anonId: f.author }, { steps: ['Tap minus'] });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as ErrorBody).error.details).toEqual({ field: 'description' });
+    const ok = await request('PATCH', `/feedback/${f.number}`, { anonId: f.author }, { description: 'Wrong count', steps: ['Tap minus'] });
+    expect(await ok.json()).toMatchObject({ text: 'Wrong count\n\n1. Tap minus' });
+  });
+
   it('refuses to clear a Problem description with 400', async () => {
     const f = await seed({
       type: 'problem',
