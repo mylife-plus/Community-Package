@@ -18,7 +18,8 @@ mixin _$FeedbackItem {
 
 /// Per-app number, shown as #21.
  int get number; FeedbackType get type; String get text;/// The author's app language.
- String get lang;@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) FeedbackStatus? get status; int? get costCents; String? get githubUrl;/// Problems only, for example `Inventory > Sell Item > Add Item`.
+ String get lang;@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) FeedbackStatus? get status; int? get costCents;/// The currency of [costCents], the backend's one currency.
+ String get currency; String? get githubUrl;/// Problems only, for example `Inventory > Sell Item > Add Item`.
  String? get screenPath;/// Problems only: steps to reproduce.
  List<String>? get steps;/// Problems only: what went wrong, if the author said. [text] then
 /// starts with it, followed by the steps.
@@ -45,20 +46,20 @@ $FeedbackItemCopyWith<FeedbackItem> get copyWith => _$FeedbackItemCopyWithImpl<F
 @override
 bool operator ==(Object other) {
   final _this = this as FeedbackItem;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FeedbackItem&&(identical(other.number, _this.number) || other.number == _this.number)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.lang, _this.lang) || other.lang == _this.lang)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.costCents, _this.costCents) || other.costCents == _this.costCents)&&(identical(other.githubUrl, _this.githubUrl) || other.githubUrl == _this.githubUrl)&&(identical(other.screenPath, _this.screenPath) || other.screenPath == _this.screenPath)&&const DeepCollectionEquality().equals(other.steps, _this.steps)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.osVersion, _this.osVersion) || other.osVersion == _this.osVersion)&&(identical(other.appVersion, _this.appVersion) || other.appVersion == _this.appVersion)&&(identical(other.deviceModel, _this.deviceModel) || other.deviceModel == _this.deviceModel)&&(identical(other.reactionCount, _this.reactionCount) || other.reactionCount == _this.reactionCount)&&(identical(other.commentCount, _this.commentCount) || other.commentCount == _this.commentCount)&&(identical(other.reacted, _this.reacted) || other.reacted == _this.reacted)&&(identical(other.isMine, _this.isMine) || other.isMine == _this.isMine)&&(identical(other.isAdmin, _this.isAdmin) || other.isAdmin == _this.isAdmin)&&(identical(other.unread, _this.unread) || other.unread == _this.unread)&&(identical(other.unreadComments, _this.unreadComments) || other.unreadComments == _this.unreadComments)&&(identical(other.unreadStatus, _this.unreadStatus) || other.unreadStatus == _this.unreadStatus)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.translation, _this.translation) || other.translation == _this.translation)&&(identical(other.translationPending, _this.translationPending) || other.translationPending == _this.translationPending));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FeedbackItem&&(identical(other.number, _this.number) || other.number == _this.number)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.lang, _this.lang) || other.lang == _this.lang)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.costCents, _this.costCents) || other.costCents == _this.costCents)&&(identical(other.currency, _this.currency) || other.currency == _this.currency)&&(identical(other.githubUrl, _this.githubUrl) || other.githubUrl == _this.githubUrl)&&(identical(other.screenPath, _this.screenPath) || other.screenPath == _this.screenPath)&&const DeepCollectionEquality().equals(other.steps, _this.steps)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.osVersion, _this.osVersion) || other.osVersion == _this.osVersion)&&(identical(other.appVersion, _this.appVersion) || other.appVersion == _this.appVersion)&&(identical(other.deviceModel, _this.deviceModel) || other.deviceModel == _this.deviceModel)&&(identical(other.reactionCount, _this.reactionCount) || other.reactionCount == _this.reactionCount)&&(identical(other.commentCount, _this.commentCount) || other.commentCount == _this.commentCount)&&(identical(other.reacted, _this.reacted) || other.reacted == _this.reacted)&&(identical(other.isMine, _this.isMine) || other.isMine == _this.isMine)&&(identical(other.isAdmin, _this.isAdmin) || other.isAdmin == _this.isAdmin)&&(identical(other.unread, _this.unread) || other.unread == _this.unread)&&(identical(other.unreadComments, _this.unreadComments) || other.unreadComments == _this.unreadComments)&&(identical(other.unreadStatus, _this.unreadStatus) || other.unreadStatus == _this.unreadStatus)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.translation, _this.translation) || other.translation == _this.translation)&&(identical(other.translationPending, _this.translationPending) || other.translationPending == _this.translationPending));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as FeedbackItem;
-  return Object.hashAll([runtimeType,_this.number,_this.type,_this.text,_this.lang,_this.status,_this.costCents,_this.githubUrl,_this.screenPath,const DeepCollectionEquality().hash(_this.steps),_this.description,_this.osVersion,_this.appVersion,_this.deviceModel,_this.reactionCount,_this.commentCount,_this.reacted,_this.isMine,_this.isAdmin,_this.unread,_this.unreadComments,_this.unreadStatus,_this.createdAt,_this.updatedAt,_this.translation,_this.translationPending]);
+  return Object.hashAll([runtimeType,_this.number,_this.type,_this.text,_this.lang,_this.status,_this.costCents,_this.currency,_this.githubUrl,_this.screenPath,const DeepCollectionEquality().hash(_this.steps),_this.description,_this.osVersion,_this.appVersion,_this.deviceModel,_this.reactionCount,_this.commentCount,_this.reacted,_this.isMine,_this.isAdmin,_this.unread,_this.unreadComments,_this.unreadStatus,_this.createdAt,_this.updatedAt,_this.translation,_this.translationPending]);
 }
 
 @override
 String toString() {
   final _this = this as FeedbackItem;
-  return 'FeedbackItem(number: ${_this.number}, type: ${_this.type}, text: ${_this.text}, lang: ${_this.lang}, status: ${_this.status}, costCents: ${_this.costCents}, githubUrl: ${_this.githubUrl}, screenPath: ${_this.screenPath}, steps: ${_this.steps}, description: ${_this.description}, osVersion: ${_this.osVersion}, appVersion: ${_this.appVersion}, deviceModel: ${_this.deviceModel}, reactionCount: ${_this.reactionCount}, commentCount: ${_this.commentCount}, reacted: ${_this.reacted}, isMine: ${_this.isMine}, isAdmin: ${_this.isAdmin}, unread: ${_this.unread}, unreadComments: ${_this.unreadComments}, unreadStatus: ${_this.unreadStatus}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, translation: ${_this.translation}, translationPending: ${_this.translationPending})';
+  return 'FeedbackItem(number: ${_this.number}, type: ${_this.type}, text: ${_this.text}, lang: ${_this.lang}, status: ${_this.status}, costCents: ${_this.costCents}, currency: ${_this.currency}, githubUrl: ${_this.githubUrl}, screenPath: ${_this.screenPath}, steps: ${_this.steps}, description: ${_this.description}, osVersion: ${_this.osVersion}, appVersion: ${_this.appVersion}, deviceModel: ${_this.deviceModel}, reactionCount: ${_this.reactionCount}, commentCount: ${_this.commentCount}, reacted: ${_this.reacted}, isMine: ${_this.isMine}, isAdmin: ${_this.isAdmin}, unread: ${_this.unread}, unreadComments: ${_this.unreadComments}, unreadStatus: ${_this.unreadStatus}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, translation: ${_this.translation}, translationPending: ${_this.translationPending})';
 }
 
 
@@ -69,7 +70,7 @@ abstract mixin class $FeedbackItemCopyWith<$Res>  {
   factory $FeedbackItemCopyWith(FeedbackItem value, $Res Function(FeedbackItem) _then) = _$FeedbackItemCopyWithImpl;
 @useResult
 $Res call({
- int number, FeedbackType type, String text, String lang,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) FeedbackStatus? status, int? costCents, String? githubUrl, String? screenPath, List<String>? steps, String? description, String? osVersion, String? appVersion, String? deviceModel, int reactionCount, int commentCount, bool reacted, bool isMine, bool isAdmin, bool unread, bool unreadComments, bool unreadStatus, DateTime createdAt, DateTime updatedAt, FeedbackTranslation? translation, bool translationPending
+ int number, FeedbackType type, String text, String lang,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) FeedbackStatus? status, int? costCents, String currency, String? githubUrl, String? screenPath, List<String>? steps, String? description, String? osVersion, String? appVersion, String? deviceModel, int reactionCount, int commentCount, bool reacted, bool isMine, bool isAdmin, bool unread, bool unreadComments, bool unreadStatus, DateTime createdAt, DateTime updatedAt, FeedbackTranslation? translation, bool translationPending
 });
 
 
@@ -86,7 +87,7 @@ class _$FeedbackItemCopyWithImpl<$Res>
 
 /// Create a copy of FeedbackItem
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? number = null,Object? type = null,Object? text = null,Object? lang = null,Object? status = freezed,Object? costCents = freezed,Object? githubUrl = freezed,Object? screenPath = freezed,Object? steps = freezed,Object? description = freezed,Object? osVersion = freezed,Object? appVersion = freezed,Object? deviceModel = freezed,Object? reactionCount = null,Object? commentCount = null,Object? reacted = null,Object? isMine = null,Object? isAdmin = null,Object? unread = null,Object? unreadComments = null,Object? unreadStatus = null,Object? createdAt = null,Object? updatedAt = null,Object? translation = freezed,Object? translationPending = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? number = null,Object? type = null,Object? text = null,Object? lang = null,Object? status = freezed,Object? costCents = freezed,Object? currency = null,Object? githubUrl = freezed,Object? screenPath = freezed,Object? steps = freezed,Object? description = freezed,Object? osVersion = freezed,Object? appVersion = freezed,Object? deviceModel = freezed,Object? reactionCount = null,Object? commentCount = null,Object? reacted = null,Object? isMine = null,Object? isAdmin = null,Object? unread = null,Object? unreadComments = null,Object? unreadStatus = null,Object? createdAt = null,Object? updatedAt = null,Object? translation = freezed,Object? translationPending = null,}) {
   return _then(FeedbackItem(
 number: null == number ? _self.number : number // ignore: cast_nullable_to_non_nullable
 as int,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -94,7 +95,8 @@ as FeedbackType,text: null == text ? _self.text : text // ignore: cast_nullable_
 as String,lang: null == lang ? _self.lang : lang // ignore: cast_nullable_to_non_nullable
 as String,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as FeedbackStatus?,costCents: freezed == costCents ? _self.costCents : costCents // ignore: cast_nullable_to_non_nullable
-as int?,githubUrl: freezed == githubUrl ? _self.githubUrl : githubUrl // ignore: cast_nullable_to_non_nullable
+as int?,currency: null == currency ? _self.currency : currency // ignore: cast_nullable_to_non_nullable
+as String,githubUrl: freezed == githubUrl ? _self.githubUrl : githubUrl // ignore: cast_nullable_to_non_nullable
 as String?,screenPath: freezed == screenPath ? _self.screenPath : screenPath // ignore: cast_nullable_to_non_nullable
 as String?,steps: freezed == steps ? _self.steps : steps // ignore: cast_nullable_to_non_nullable
 as List<String>?,description: freezed == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
@@ -210,10 +212,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int number,  FeedbackType type,  String text,  String lang, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  FeedbackStatus? status,  int? costCents,  String? githubUrl,  String? screenPath,  List<String>? steps,  String? description,  String? osVersion,  String? appVersion,  String? deviceModel,  int reactionCount,  int commentCount,  bool reacted,  bool isMine,  bool isAdmin,  bool unread,  bool unreadComments,  bool unreadStatus,  DateTime createdAt,  DateTime updatedAt,  FeedbackTranslation? translation,  bool translationPending)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int number,  FeedbackType type,  String text,  String lang, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  FeedbackStatus? status,  int? costCents,  String currency,  String? githubUrl,  String? screenPath,  List<String>? steps,  String? description,  String? osVersion,  String? appVersion,  String? deviceModel,  int reactionCount,  int commentCount,  bool reacted,  bool isMine,  bool isAdmin,  bool unread,  bool unreadComments,  bool unreadStatus,  DateTime createdAt,  DateTime updatedAt,  FeedbackTranslation? translation,  bool translationPending)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _FeedbackItem() when $default != null:
-return $default(_that.number,_that.type,_that.text,_that.lang,_that.status,_that.costCents,_that.githubUrl,_that.screenPath,_that.steps,_that.description,_that.osVersion,_that.appVersion,_that.deviceModel,_that.reactionCount,_that.commentCount,_that.reacted,_that.isMine,_that.isAdmin,_that.unread,_that.unreadComments,_that.unreadStatus,_that.createdAt,_that.updatedAt,_that.translation,_that.translationPending);case _:
+return $default(_that.number,_that.type,_that.text,_that.lang,_that.status,_that.costCents,_that.currency,_that.githubUrl,_that.screenPath,_that.steps,_that.description,_that.osVersion,_that.appVersion,_that.deviceModel,_that.reactionCount,_that.commentCount,_that.reacted,_that.isMine,_that.isAdmin,_that.unread,_that.unreadComments,_that.unreadStatus,_that.createdAt,_that.updatedAt,_that.translation,_that.translationPending);case _:
   return orElse();
 
 }
@@ -231,10 +233,10 @@ return $default(_that.number,_that.type,_that.text,_that.lang,_that.status,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int number,  FeedbackType type,  String text,  String lang, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  FeedbackStatus? status,  int? costCents,  String? githubUrl,  String? screenPath,  List<String>? steps,  String? description,  String? osVersion,  String? appVersion,  String? deviceModel,  int reactionCount,  int commentCount,  bool reacted,  bool isMine,  bool isAdmin,  bool unread,  bool unreadComments,  bool unreadStatus,  DateTime createdAt,  DateTime updatedAt,  FeedbackTranslation? translation,  bool translationPending)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int number,  FeedbackType type,  String text,  String lang, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  FeedbackStatus? status,  int? costCents,  String currency,  String? githubUrl,  String? screenPath,  List<String>? steps,  String? description,  String? osVersion,  String? appVersion,  String? deviceModel,  int reactionCount,  int commentCount,  bool reacted,  bool isMine,  bool isAdmin,  bool unread,  bool unreadComments,  bool unreadStatus,  DateTime createdAt,  DateTime updatedAt,  FeedbackTranslation? translation,  bool translationPending)  $default,) {final _that = this;
 switch (_that) {
 case _FeedbackItem():
-return $default(_that.number,_that.type,_that.text,_that.lang,_that.status,_that.costCents,_that.githubUrl,_that.screenPath,_that.steps,_that.description,_that.osVersion,_that.appVersion,_that.deviceModel,_that.reactionCount,_that.commentCount,_that.reacted,_that.isMine,_that.isAdmin,_that.unread,_that.unreadComments,_that.unreadStatus,_that.createdAt,_that.updatedAt,_that.translation,_that.translationPending);case _:
+return $default(_that.number,_that.type,_that.text,_that.lang,_that.status,_that.costCents,_that.currency,_that.githubUrl,_that.screenPath,_that.steps,_that.description,_that.osVersion,_that.appVersion,_that.deviceModel,_that.reactionCount,_that.commentCount,_that.reacted,_that.isMine,_that.isAdmin,_that.unread,_that.unreadComments,_that.unreadStatus,_that.createdAt,_that.updatedAt,_that.translation,_that.translationPending);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -251,10 +253,10 @@ return $default(_that.number,_that.type,_that.text,_that.lang,_that.status,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int number,  FeedbackType type,  String text,  String lang, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  FeedbackStatus? status,  int? costCents,  String? githubUrl,  String? screenPath,  List<String>? steps,  String? description,  String? osVersion,  String? appVersion,  String? deviceModel,  int reactionCount,  int commentCount,  bool reacted,  bool isMine,  bool isAdmin,  bool unread,  bool unreadComments,  bool unreadStatus,  DateTime createdAt,  DateTime updatedAt,  FeedbackTranslation? translation,  bool translationPending)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int number,  FeedbackType type,  String text,  String lang, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  FeedbackStatus? status,  int? costCents,  String currency,  String? githubUrl,  String? screenPath,  List<String>? steps,  String? description,  String? osVersion,  String? appVersion,  String? deviceModel,  int reactionCount,  int commentCount,  bool reacted,  bool isMine,  bool isAdmin,  bool unread,  bool unreadComments,  bool unreadStatus,  DateTime createdAt,  DateTime updatedAt,  FeedbackTranslation? translation,  bool translationPending)?  $default,) {final _that = this;
 switch (_that) {
 case _FeedbackItem() when $default != null:
-return $default(_that.number,_that.type,_that.text,_that.lang,_that.status,_that.costCents,_that.githubUrl,_that.screenPath,_that.steps,_that.description,_that.osVersion,_that.appVersion,_that.deviceModel,_that.reactionCount,_that.commentCount,_that.reacted,_that.isMine,_that.isAdmin,_that.unread,_that.unreadComments,_that.unreadStatus,_that.createdAt,_that.updatedAt,_that.translation,_that.translationPending);case _:
+return $default(_that.number,_that.type,_that.text,_that.lang,_that.status,_that.costCents,_that.currency,_that.githubUrl,_that.screenPath,_that.steps,_that.description,_that.osVersion,_that.appVersion,_that.deviceModel,_that.reactionCount,_that.commentCount,_that.reacted,_that.isMine,_that.isAdmin,_that.unread,_that.unreadComments,_that.unreadStatus,_that.createdAt,_that.updatedAt,_that.translation,_that.translationPending);case _:
   return null;
 
 }
@@ -266,7 +268,7 @@ return $default(_that.number,_that.type,_that.text,_that.lang,_that.status,_that
 @JsonSerializable()
 
 class _FeedbackItem implements FeedbackItem {
-  const _FeedbackItem({required this.number, required this.type, required this.text, required this.lang, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.status, this.costCents, this.githubUrl, this.screenPath,  List<String>? steps, this.description, this.osVersion, this.appVersion, this.deviceModel, this.reactionCount = 0, this.commentCount = 0, this.reacted = false, this.isMine = false, this.isAdmin = false, this.unread = false, this.unreadComments = false, this.unreadStatus = false, required this.createdAt, required this.updatedAt, this.translation, this.translationPending = false}): _steps = steps;
+  const _FeedbackItem({required this.number, required this.type, required this.text, required this.lang, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.status, this.costCents, this.currency = defaultCurrency, this.githubUrl, this.screenPath,  List<String>? steps, this.description, this.osVersion, this.appVersion, this.deviceModel, this.reactionCount = 0, this.commentCount = 0, this.reacted = false, this.isMine = false, this.isAdmin = false, this.unread = false, this.unreadComments = false, this.unreadStatus = false, required this.createdAt, required this.updatedAt, this.translation, this.translationPending = false}): _steps = steps;
   factory _FeedbackItem.fromJson(Map<String, dynamic> json) => _$FeedbackItemFromJson(json);
 
 /// Per-app number, shown as #21.
@@ -277,6 +279,8 @@ class _FeedbackItem implements FeedbackItem {
 @override final  String lang;
 @override@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) final  FeedbackStatus? status;
 @override final  int? costCents;
+/// The currency of [costCents], the backend's one currency.
+@override@JsonKey() final  String currency;
 @override final  String? githubUrl;
 /// Problems only, for example `Inventory > Sell Item > Add Item`.
 @override final  String? screenPath;
@@ -332,18 +336,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FeedbackItem&&(identical(other.number, number) || other.number == number)&&(identical(other.type, type) || other.type == type)&&(identical(other.text, text) || other.text == text)&&(identical(other.lang, lang) || other.lang == lang)&&(identical(other.status, status) || other.status == status)&&(identical(other.costCents, costCents) || other.costCents == costCents)&&(identical(other.githubUrl, githubUrl) || other.githubUrl == githubUrl)&&(identical(other.screenPath, screenPath) || other.screenPath == screenPath)&&const DeepCollectionEquality().equals(other.steps, _steps)&&(identical(other.description, description) || other.description == description)&&(identical(other.osVersion, osVersion) || other.osVersion == osVersion)&&(identical(other.appVersion, appVersion) || other.appVersion == appVersion)&&(identical(other.deviceModel, deviceModel) || other.deviceModel == deviceModel)&&(identical(other.reactionCount, reactionCount) || other.reactionCount == reactionCount)&&(identical(other.commentCount, commentCount) || other.commentCount == commentCount)&&(identical(other.reacted, reacted) || other.reacted == reacted)&&(identical(other.isMine, isMine) || other.isMine == isMine)&&(identical(other.isAdmin, isAdmin) || other.isAdmin == isAdmin)&&(identical(other.unread, unread) || other.unread == unread)&&(identical(other.unreadComments, unreadComments) || other.unreadComments == unreadComments)&&(identical(other.unreadStatus, unreadStatus) || other.unreadStatus == unreadStatus)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.translation, translation) || other.translation == translation)&&(identical(other.translationPending, translationPending) || other.translationPending == translationPending));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FeedbackItem&&(identical(other.number, number) || other.number == number)&&(identical(other.type, type) || other.type == type)&&(identical(other.text, text) || other.text == text)&&(identical(other.lang, lang) || other.lang == lang)&&(identical(other.status, status) || other.status == status)&&(identical(other.costCents, costCents) || other.costCents == costCents)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.githubUrl, githubUrl) || other.githubUrl == githubUrl)&&(identical(other.screenPath, screenPath) || other.screenPath == screenPath)&&const DeepCollectionEquality().equals(other.steps, _steps)&&(identical(other.description, description) || other.description == description)&&(identical(other.osVersion, osVersion) || other.osVersion == osVersion)&&(identical(other.appVersion, appVersion) || other.appVersion == appVersion)&&(identical(other.deviceModel, deviceModel) || other.deviceModel == deviceModel)&&(identical(other.reactionCount, reactionCount) || other.reactionCount == reactionCount)&&(identical(other.commentCount, commentCount) || other.commentCount == commentCount)&&(identical(other.reacted, reacted) || other.reacted == reacted)&&(identical(other.isMine, isMine) || other.isMine == isMine)&&(identical(other.isAdmin, isAdmin) || other.isAdmin == isAdmin)&&(identical(other.unread, unread) || other.unread == unread)&&(identical(other.unreadComments, unreadComments) || other.unreadComments == unreadComments)&&(identical(other.unreadStatus, unreadStatus) || other.unreadStatus == unreadStatus)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.translation, translation) || other.translation == translation)&&(identical(other.translationPending, translationPending) || other.translationPending == translationPending));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,number,type,text,lang,status,costCents,githubUrl,screenPath,const DeepCollectionEquality().hash(_steps),description,osVersion,appVersion,deviceModel,reactionCount,commentCount,reacted,isMine,isAdmin,unread,unreadComments,unreadStatus,createdAt,updatedAt,translation,translationPending]);
+    return Object.hashAll([runtimeType,number,type,text,lang,status,costCents,currency,githubUrl,screenPath,const DeepCollectionEquality().hash(_steps),description,osVersion,appVersion,deviceModel,reactionCount,commentCount,reacted,isMine,isAdmin,unread,unreadComments,unreadStatus,createdAt,updatedAt,translation,translationPending]);
 }
 
 @override
 String toString() {
-    return 'FeedbackItem(number: $number, type: $type, text: $text, lang: $lang, status: $status, costCents: $costCents, githubUrl: $githubUrl, screenPath: $screenPath, steps: $steps, description: $description, osVersion: $osVersion, appVersion: $appVersion, deviceModel: $deviceModel, reactionCount: $reactionCount, commentCount: $commentCount, reacted: $reacted, isMine: $isMine, isAdmin: $isAdmin, unread: $unread, unreadComments: $unreadComments, unreadStatus: $unreadStatus, createdAt: $createdAt, updatedAt: $updatedAt, translation: $translation, translationPending: $translationPending)';
+    return 'FeedbackItem(number: $number, type: $type, text: $text, lang: $lang, status: $status, costCents: $costCents, currency: $currency, githubUrl: $githubUrl, screenPath: $screenPath, steps: $steps, description: $description, osVersion: $osVersion, appVersion: $appVersion, deviceModel: $deviceModel, reactionCount: $reactionCount, commentCount: $commentCount, reacted: $reacted, isMine: $isMine, isAdmin: $isAdmin, unread: $unread, unreadComments: $unreadComments, unreadStatus: $unreadStatus, createdAt: $createdAt, updatedAt: $updatedAt, translation: $translation, translationPending: $translationPending)';
 }
 
 
@@ -354,7 +358,7 @@ abstract mixin class _$FeedbackItemCopyWith<$Res> implements $FeedbackItemCopyWi
   factory _$FeedbackItemCopyWith(_FeedbackItem value, $Res Function(_FeedbackItem) _then) = __$FeedbackItemCopyWithImpl;
 @override @useResult
 $Res call({
- int number, FeedbackType type, String text, String lang,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) FeedbackStatus? status, int? costCents, String? githubUrl, String? screenPath, List<String>? steps, String? description, String? osVersion, String? appVersion, String? deviceModel, int reactionCount, int commentCount, bool reacted, bool isMine, bool isAdmin, bool unread, bool unreadComments, bool unreadStatus, DateTime createdAt, DateTime updatedAt, FeedbackTranslation? translation, bool translationPending
+ int number, FeedbackType type, String text, String lang,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) FeedbackStatus? status, int? costCents, String currency, String? githubUrl, String? screenPath, List<String>? steps, String? description, String? osVersion, String? appVersion, String? deviceModel, int reactionCount, int commentCount, bool reacted, bool isMine, bool isAdmin, bool unread, bool unreadComments, bool unreadStatus, DateTime createdAt, DateTime updatedAt, FeedbackTranslation? translation, bool translationPending
 });
 
 
@@ -371,7 +375,7 @@ class __$FeedbackItemCopyWithImpl<$Res>
 
 /// Create a copy of FeedbackItem
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? number = null,Object? type = null,Object? text = null,Object? lang = null,Object? status = freezed,Object? costCents = freezed,Object? githubUrl = freezed,Object? screenPath = freezed,Object? steps = freezed,Object? description = freezed,Object? osVersion = freezed,Object? appVersion = freezed,Object? deviceModel = freezed,Object? reactionCount = null,Object? commentCount = null,Object? reacted = null,Object? isMine = null,Object? isAdmin = null,Object? unread = null,Object? unreadComments = null,Object? unreadStatus = null,Object? createdAt = null,Object? updatedAt = null,Object? translation = freezed,Object? translationPending = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? number = null,Object? type = null,Object? text = null,Object? lang = null,Object? status = freezed,Object? costCents = freezed,Object? currency = null,Object? githubUrl = freezed,Object? screenPath = freezed,Object? steps = freezed,Object? description = freezed,Object? osVersion = freezed,Object? appVersion = freezed,Object? deviceModel = freezed,Object? reactionCount = null,Object? commentCount = null,Object? reacted = null,Object? isMine = null,Object? isAdmin = null,Object? unread = null,Object? unreadComments = null,Object? unreadStatus = null,Object? createdAt = null,Object? updatedAt = null,Object? translation = freezed,Object? translationPending = null,}) {
   return _then(_FeedbackItem(
 number: null == number ? _self.number : number // ignore: cast_nullable_to_non_nullable
 as int,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -379,7 +383,8 @@ as FeedbackType,text: null == text ? _self.text : text // ignore: cast_nullable_
 as String,lang: null == lang ? _self.lang : lang // ignore: cast_nullable_to_non_nullable
 as String,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as FeedbackStatus?,costCents: freezed == costCents ? _self.costCents : costCents // ignore: cast_nullable_to_non_nullable
-as int?,githubUrl: freezed == githubUrl ? _self.githubUrl : githubUrl // ignore: cast_nullable_to_non_nullable
+as int?,currency: null == currency ? _self.currency : currency // ignore: cast_nullable_to_non_nullable
+as String,githubUrl: freezed == githubUrl ? _self.githubUrl : githubUrl // ignore: cast_nullable_to_non_nullable
 as String?,screenPath: freezed == screenPath ? _self.screenPath : screenPath // ignore: cast_nullable_to_non_nullable
 as String?,steps: freezed == steps ? _self._steps : steps // ignore: cast_nullable_to_non_nullable
 as List<String>?,description: freezed == description ? _self.description : description // ignore: cast_nullable_to_non_nullable

@@ -9,6 +9,7 @@ part of 'costs_tips.dart';
 _CostsSummary _$CostsSummaryFromJson(Map<String, dynamic> json) =>
     _CostsSummary(
       totalCents: (json['totalCents'] as num).toInt(),
+      currency: json['currency'] as String? ?? defaultCurrency,
       items:
           (json['items'] as List<dynamic>?)
               ?.map((e) => FeedbackItem.fromJson(e as Map<String, dynamic>))
@@ -24,6 +25,7 @@ _CostsSummary _$CostsSummaryFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$CostsSummaryToJson(_CostsSummary instance) =>
     <String, dynamic>{
       'totalCents': instance.totalCents,
+      'currency': instance.currency,
       'items': instance.items.map((e) => e.toJson()).toList(),
       'manual': instance.manual.map((e) => e.toJson()).toList(),
     };
@@ -79,6 +81,7 @@ Map<String, dynamic> _$TipToJson(_Tip instance) => <String, dynamic>{
 
 _TipsSummary _$TipsSummaryFromJson(Map<String, dynamic> json) => _TipsSummary(
   totalCents: (json['totalCents'] as num).toInt(),
+  currency: json['currency'] as String? ?? defaultCurrency,
   items:
       (json['items'] as List<dynamic>?)
           ?.map((e) => Tip.fromJson(e as Map<String, dynamic>))
@@ -98,6 +101,7 @@ _TipsSummary _$TipsSummaryFromJson(Map<String, dynamic> json) => _TipsSummary(
 Map<String, dynamic> _$TipsSummaryToJson(_TipsSummary instance) =>
     <String, dynamic>{
       'totalCents': instance.totalCents,
+      'currency': instance.currency,
       'items': instance.items.map((e) => e.toJson()).toList(),
       'checkedAt': instance.checkedAt?.toIso8601String(),
     };

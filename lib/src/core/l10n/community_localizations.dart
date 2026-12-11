@@ -24,7 +24,7 @@ class CommunityLocalizations {
     required this.daysAgo,
     required this.monthsAgo,
     required this.yearsAgo,
-    required this.costUsd,
+    required this.costAmount,
     required this.commentCount,
     required this.reactionCount,
     required this.emptyFeedbackTitle,
@@ -267,7 +267,7 @@ class CommunityLocalizations {
     String Function(int days)? daysAgo,
     String Function(int months)? monthsAgo,
     String Function(int years)? yearsAgo,
-    String Function(String amount)? costUsd,
+    String Function(String amount, String symbol)? costAmount,
     String Function(int count)? commentCount,
     String Function(int count)? reactionCount,
     String? emptyFeedbackTitle,
@@ -485,7 +485,7 @@ class CommunityLocalizations {
     daysAgo: daysAgo ?? this.daysAgo,
     monthsAgo: monthsAgo ?? this.monthsAgo,
     yearsAgo: yearsAgo ?? this.yearsAgo,
-    costUsd: costUsd ?? this.costUsd,
+    costAmount: costAmount ?? this.costAmount,
     commentCount: commentCount ?? this.commentCount,
     reactionCount: reactionCount ?? this.reactionCount,
     emptyFeedbackTitle: emptyFeedbackTitle ?? this.emptyFeedbackTitle,
@@ -705,8 +705,9 @@ class CommunityLocalizations {
   final String Function(int months) monthsAgo;
   final String Function(int years) yearsAgo;
 
-  /// A USD amount, already formatted, for example `50` or `12.50`.
-  final String Function(String amount) costUsd;
+  /// An amount, already formatted (for example `50` or `12.50`), with its
+  /// currency symbol (`$`, `€`, or the code for others, such as `GBP`).
+  final String Function(String amount, String symbol) costAmount;
 
   /// For screen readers.
   final String Function(int count) commentCount;

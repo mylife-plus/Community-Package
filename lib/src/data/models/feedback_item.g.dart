@@ -18,6 +18,7 @@ _FeedbackItem _$FeedbackItemFromJson(Map<String, dynamic> json) =>
         unknownValue: JsonKey.nullForUndefinedEnumValue,
       ),
       costCents: (json['costCents'] as num?)?.toInt(),
+      currency: json['currency'] as String? ?? defaultCurrency,
       githubUrl: json['githubUrl'] as String?,
       screenPath: json['screenPath'] as String?,
       steps:
@@ -53,6 +54,7 @@ Map<String, dynamic> _$FeedbackItemToJson(_FeedbackItem instance) =>
       'lang': instance.lang,
       'status': _$FeedbackStatusEnumMap[instance.status],
       'costCents': instance.costCents,
+      'currency': instance.currency,
       'githubUrl': instance.githubUrl,
       'screenPath': instance.screenPath,
       'steps': instance.steps,

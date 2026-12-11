@@ -30,12 +30,21 @@ String formatDayAge(CommunityLocalizations l, DateTime day, {DateTime? now}) {
   return l.yearsAgo(days ~/ 365);
 }
 
-/// USD amount from cents: `50` for whole dollars, `12.50` otherwise.
-String formatUsd(CommunityLocalizations l, int cents) {
-  final dollars = cents ~/ 100;
+/// The symbol shown after an amount in [currency], a lowercase ISO code
+/// from the backend: `$`, `€`, or the code in capitals for any other.
+String currencySymbol(String currency) => switch (currency.toLowerCase()) {
+  'usd' => '\$',
+  'eur' => '€',
+  final other => other.toUpperCase(),
+};
+
+/// An amount from cents in [currency]: `50` for whole units, `12.50`
+/// otherwise, with the symbol, for example `50 $` or `12,50 €`.
+String formatAmount(CommunityLocalizations l, int cents, String currency) {
+  final whole = cents ~/ 100;
   final rest = cents % 100;
-  final amount = rest == 0 ? '$dollars' : '$dollars.${rest.toString().padLeft(2, '0')}';
-  return l.costUsd(amount);
+  final amount = rest == 0 ? '$whole' : '$whole.${rest.toString().padLeft(2, '0')}';
+  return l.costAmount(amount, currencySymbol(currency));
 }
 
 /// The message the user sees for [error].

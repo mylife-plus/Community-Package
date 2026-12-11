@@ -182,7 +182,7 @@ class FeedbackCard extends StatelessWidget {
                     TextSpan(
                       children: [
                         TextSpan(text: '💰', style: emojiStyle(RefreshTokens.countEmojiSize)),
-                        TextSpan(text: ' ${formatUsd(l, costCents)}'),
+                        TextSpan(text: ' ${formatAmount(l, costCents, item.currency)}'),
                       ],
                     ),
                     maxLines: 1,

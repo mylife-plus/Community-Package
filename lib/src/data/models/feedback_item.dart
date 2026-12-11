@@ -3,6 +3,10 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'feedback_item.freezed.dart';
 part 'feedback_item.g.dart';
 
+/// The currency of costs and tips when the backend doesn't say (older
+/// backends and saved answers): a lowercase ISO code, as the backend sends it.
+const defaultCurrency = 'usd';
+
 enum FeedbackType { improvement, problem, idea }
 
 enum FeedbackStatus {
@@ -25,6 +29,9 @@ abstract class FeedbackItem with _$FeedbackItem {
     required String lang,
     @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) FeedbackStatus? status,
     int? costCents,
+
+    /// The currency of [costCents], the backend's one currency.
+    @Default(defaultCurrency) String currency,
     String? githubUrl,
 
     /// Problems only, for example `Inventory > Sell Item > Add Item`.

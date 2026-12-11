@@ -14,7 +14,7 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
         daysAgo: _daysAgo,
         monthsAgo: _monthsAgo,
         yearsAgo: _yearsAgo,
-        costUsd: _costUsd,
+        costAmount: _costAmount,
         commentCount: _commentCount,
         reactionCount: _reactionCount,
         emptyFeedbackTitle: 'Aucun feedback pour le moment',
@@ -248,7 +248,7 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
   static String _daysAgo(int n) => 'il y a $n j';
   static String _monthsAgo(int n) => 'il y a $n mois';
   static String _yearsAgo(int n) => n == 1 ? 'il y a 1 an' : 'il y a $n ans';
-  static String _costUsd(String amount) => '${amount.replaceAll('.', ',')} \$';
+  static String _costAmount(String amount, String symbol) => '${amount.replaceAll('.', ',')} $symbol';
   static String _commentCount(int n) => n <= 1 ? '$n commentaire' : '$n commentaires';
   static String _reactionCount(int n) => n <= 1 ? '$n cœur' : '$n cœurs';
   static String _yourId(String id) => 'Votre ID\u00A0: $id';
