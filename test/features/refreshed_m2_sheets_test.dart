@@ -202,7 +202,7 @@ void main() {
           _expectRefreshedPopup(tester, sheet);
           // Cancel, Save, Block user, Delete.
           expect(find.descendant(of: sheet, matching: find.byType(RefreshButton)), findsNWidgets(4));
-          final title = find.text(sentenceCase(l.editFeedbackTitle));
+          final title = find.text(sentenceCase(l.editIdeaTitle));
           expect(tester.widget<Text>(title).style?.fontSize, RefreshTokens.titleSize);
           for (final field in tester.widgetList<TextField>(find.descendant(of: sheet, matching: find.byType(TextField)))) {
             expect(field.decoration?.filled, isTrue);

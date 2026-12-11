@@ -116,7 +116,8 @@ void main() {
       await open(tester);
       await tapAndSettle(tester, pencil);
       expect(sheet, findsOneWidget);
-      expect(find.descendant(of: sheet, matching: find.text('Edit Feedback')), findsOneWidget);
+      // The title follows the type.
+      expect(find.descendant(of: sheet, matching: find.text('Edit Idea')), findsOneWidget);
       expect(find.descendant(of: sheet, matching: find.text('#3')), findsOneWidget);
       expect(tester.widget<TextField>(sheetField).controller!.text, 'Feedback 3');
 
@@ -128,6 +129,8 @@ void main() {
         tester,
         find.descendant(of: menu, matching: find.text(feedbackTypeLabel(l, FeedbackType.improvement))).last,
       );
+      expect(find.descendant(of: sheet, matching: find.text('Edit Improvement')), findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.text('Edit Idea')), findsNothing);
       await tester.enterText(sheetField, '  Scan QR codes too ');
       backend.answerAt('PATCH', _item, {
         ...feedbackJson(3, type: 'improvement', isMine: true),
@@ -196,6 +199,7 @@ void main() {
     testWidgets('edits only "What went wrong?" of a Problem; its type stays', (tester) async {
       await open(tester, item: problemJson());
       await tapAndSettle(tester, pencil);
+      expect(find.descendant(of: sheet, matching: find.text('Edit Problem')), findsOneWidget);
       expect(tester.widget<TextField>(sheetField).controller!.text, 'It crashes');
 
       // The Type box opens nothing.

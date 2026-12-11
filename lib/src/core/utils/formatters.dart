@@ -87,6 +87,18 @@ String feedbackTypeLabel(CommunityLocalizations l, FeedbackType type) {
   }
 }
 
+/// The Edit sheet's title for feedback of [type], for example "edit Problem".
+String editFeedbackTitle(CommunityLocalizations l, FeedbackType type) {
+  switch (type) {
+    case FeedbackType.improvement:
+      return l.editImprovementTitle;
+    case FeedbackType.problem:
+      return l.editProblemTitle;
+    case FeedbackType.idea:
+      return l.editIdeaTitle;
+  }
+}
+
 /// The name of [status], for example `in progress`.
 String feedbackStatusLabel(CommunityLocalizations l, FeedbackStatus status) {
   switch (status) {

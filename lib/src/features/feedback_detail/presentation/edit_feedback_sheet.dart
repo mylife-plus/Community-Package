@@ -145,7 +145,7 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      sentenceCase(l.editFeedbackTitle),
+                      sentenceCase(editFeedbackTitle(l, _type)),
                       textAlign: TextAlign.center,
                       style: RefreshTokens.title(context),
                     ),

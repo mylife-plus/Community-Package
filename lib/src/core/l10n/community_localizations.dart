@@ -154,7 +154,9 @@ class CommunityLocalizations {
     required this.adminLoginExpired,
     required this.adminLabel,
     required this.editFeedback,
-    required this.editFeedbackTitle,
+    required this.editProblemTitle,
+    required this.editImprovementTitle,
+    required this.editIdeaTitle,
     required this.progress,
     required this.cost,
     required this.githubIssueLink,
@@ -397,7 +399,9 @@ class CommunityLocalizations {
     String? adminLoginExpired,
     String? adminLabel,
     String? editFeedback,
-    String? editFeedbackTitle,
+    String? editProblemTitle,
+    String? editImprovementTitle,
+    String? editIdeaTitle,
     String? progress,
     String? cost,
     String? githubIssueLink,
@@ -615,7 +619,9 @@ class CommunityLocalizations {
     adminLoginExpired: adminLoginExpired ?? this.adminLoginExpired,
     adminLabel: adminLabel ?? this.adminLabel,
     editFeedback: editFeedback ?? this.editFeedback,
-    editFeedbackTitle: editFeedbackTitle ?? this.editFeedbackTitle,
+    editProblemTitle: editProblemTitle ?? this.editProblemTitle,
+    editImprovementTitle: editImprovementTitle ?? this.editImprovementTitle,
+    editIdeaTitle: editIdeaTitle ?? this.editIdeaTitle,
     progress: progress ?? this.progress,
     cost: cost ?? this.cost,
     githubIssueLink: githubIssueLink ?? this.githubIssueLink,
@@ -954,7 +960,11 @@ class CommunityLocalizations {
 
   /// Tooltip of the ✏️ on the detail card (admin).
   final String editFeedback;
-  final String editFeedbackTitle;
+
+  /// Titles of the Edit sheet, by the feedback's type.
+  final String editProblemTitle;
+  final String editImprovementTitle;
+  final String editIdeaTitle;
   final String progress;
   final String cost;
   final String githubIssueLink;

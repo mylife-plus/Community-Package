@@ -193,7 +193,7 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  sentenceCase(l.editFeedbackTitle),
+                  sentenceCase(editFeedbackTitle(l, widget.item.type)),
                   textAlign: TextAlign.center,
                   style: RefreshTokens.title(context),
                 ),
