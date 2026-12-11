@@ -183,6 +183,10 @@ void main() {
 
   testWidgets('Tips tab: years and months with totals, tips with name, age and amount; both collapse', (tester) async {
     await start(tester);
+    // Room for all three tip cards.
+    tester.view.physicalSize = const Size(390, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final now = DateTime.now();
     final thisMonth = DateTime(now.year, now.month, 1, 12);
     // Last year, in a month other than this one, so the names differ.
@@ -210,14 +214,14 @@ void main() {
     expect(find.text('2.89 \$'), findsOneWidget);
     expect(find.text('🍺 Beer Tip'), findsOneWidget);
 
-    // Refreshed look: header totals and tip amounts end 32 from the right
-    // edge (16 screen + 16 row padding), like the labels start 32 in;
-    // months sit indented under their year.
+    // Refreshed look: header totals end 32 from the right edge (16 screen
+    // + 16 row padding), like the labels start 32 in; a tip card's amount
+    // starts 32 in under its name; months sit indented under their year.
     final width = tester.getSize(find.byType(CostsTipsScreen)).width;
     final totals = find.text('12.89 \$');
     expect(tester.getTopRight(totals.at(0)).dx, closeTo(width - 32, 0.5));
     expect(tester.getTopRight(totals.at(1)).dx, closeTo(width - 32, 0.5));
-    expect(tester.getTopRight(find.text('2.89 \$')).dx, closeTo(width - 32, 0.5));
+    expect(tester.getTopLeft(find.text('2.89 \$')).dx, closeTo(32, 0.5));
     expect(tester.getTopLeft(find.text('${now.year}')).dx, closeTo(32, 0.5));
     expect(tester.getTopLeft(find.text(monthName)).dx, closeTo(32 + TipGroupHeader.nestedIndent, 0.5));
     expect(tester.getTopLeft(find.text('🍺 Beer Tip')).dx, closeTo(32, 0.5));
@@ -340,8 +344,8 @@ void main() {
         },
       );
       expect(find.byTooltip('add Cost'), findsNothing);
-      expect(find.text('🔄 Server'), findsOneWidget);
-      await tap(tester, find.text('🔄 Server'));
+      expect(find.text('Server'), findsOneWidget);
+      await tap(tester, find.text('Server'));
       expect(find.text('Delete this cost?'), findsNothing);
     });
 
@@ -370,15 +374,15 @@ void main() {
       final ys = [
         for (final f in [
           find.text('Feedback 7'),
-          find.text('🔄 Domain'),
+          find.text('Domain'),
           find.text('Feedback 2'),
-          find.text('🔄 Server'),
+          find.text('Server'),
         ])
           tester.getTopLeft(f).dy,
       ];
       expect(ys, [...ys]..sort());
       // The cost red, raised to 4.5:1 on the card.
-      final amount = find.text('7 \$');
+      final amount = find.text('💰 7 \$');
       final color = tester.widget<Text>(amount).style!.color!;
       expect(color.r, greaterThan(color.g * 2));
       expect(RefreshColors.contrast(color, RefreshColors.card(tester.element(amount))), greaterThanOrEqualTo(4.5));
@@ -429,7 +433,7 @@ void main() {
       });
       expect(post.headers['Authorization'], 'Bearer tok');
       expect(find.byType(AddCostSheet), findsNothing);
-      expect(find.text('🔄 Apple developer fee'), findsOneWidget);
+      expect(find.text('Apple developer fee'), findsOneWidget);
       expect(find.text('today'), findsOneWidget);
       expect(find.text('149.50 \$'), findsOneWidget);
     });
@@ -522,12 +526,12 @@ void main() {
           'manual': [manualCost(5, '2026-11-01', 'Server', 700), manualCost(4, '2026-10-01', 'Domain', 100)],
         },
       );
-      await tap(tester, find.text('🔄 Server'));
+      await tap(tester, find.text('Server'));
       expect(find.byType(AddCostSheet), findsOneWidget);
       expect(find.text('Edit Cost'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Server'), findsOneWidget);
       expect(find.widgetWithText(TextField, '7'), findsOneWidget);
-      expect(find.text('Maintenance'), findsOneWidget);
+      expect(find.descendant(of: find.byType(AddCostSheet), matching: find.text('Maintenance')), findsOneWidget);
       expect(find.text('Delete'), findsOneWidget);
 
       await tester.enterText(find.widgetWithText(TextField, 'Server'), 'Server for a year');
@@ -544,7 +548,7 @@ void main() {
       expect(put.url.path, '/v1/admin/costs/5');
       expect(jsonDecode(put.body), {'date': '2026-11-01', 'categoryId': 1, 'description': 'Server for a year', 'amountCents': 1250});
       expect(find.byType(AddCostSheet), findsNothing);
-      expect(find.text('🔄 Server for a year'), findsOneWidget);
+      expect(find.text('Server for a year'), findsOneWidget);
       expect(find.text('13.50 \$'), findsWidgets);
     });
 
@@ -559,7 +563,7 @@ void main() {
           'manual': [manualCost(5, '2026-11-01', 'Server', 700), manualCost(4, '2026-10-01', 'Domain', 100)],
         },
       );
-      await tap(tester, find.text('🔄 Server'));
+      await tap(tester, find.text('Server'));
       await tap(tester, find.text('Delete'));
       expect(find.text('Delete this cost?'), findsOneWidget);
       await tap(tester, find.text('Keep'));
@@ -576,7 +580,7 @@ void main() {
       await tap(tester, find.descendant(of: find.byType(Dialog), matching: find.text('Delete')));
       expect(backend.requests.any((r) => r.method == 'DELETE' && r.url.path == '/v1/admin/costs/5'), isTrue);
       expect(find.byType(AddCostSheet), findsNothing);
-      expect(find.text('🔄 Server'), findsNothing);
+      expect(find.text('Server'), findsNothing);
       expect(find.text('1 \$'), findsWidgets);
     });
 
@@ -783,7 +787,7 @@ void main() {
       );
       expect(find.text('57.30 €'), findsOneWidget);
       expect(find.text('💰 50 €'), findsOneWidget);
-      expect(find.text('7 €'), findsOneWidget);
+      expect(find.text('💰 7 €'), findsOneWidget);
       expect(find.textContaining('\$'), findsNothing);
 
       await tap(tester, find.text('Tips'));
