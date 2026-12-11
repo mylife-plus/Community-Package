@@ -239,7 +239,8 @@ class _DaysField extends StatelessWidget {
     // The person icon in the block colour, at 3:1 on the field.
     final person = RefreshColors.readable(CommunityColors.of(context).blockUser, scheme.onSurface, fill, 3);
     // The words take what the number and the unit leave, and wrap to a
-    // second line in long languages instead of overflowing.
+    // second (on a small phone a third) line in long languages instead of
+    // overflowing.
     return LayoutBuilder(
       builder:
           (context, constraints) => TextField(
@@ -258,7 +259,7 @@ class _DaysField extends StatelessWidget {
                 constraints: BoxConstraints(
                   maxWidth: (constraints.maxWidth - _textLeft - _numberRoom).clamp(0, double.infinity),
                 ),
-                child: Text(sentenceCase(l.blockUserFor), maxLines: 2, style: _fieldHintStyle(context)),
+                child: Text(sentenceCase(l.blockUserFor), maxLines: 3, style: _fieldHintStyle(context)),
               ),
               suffix: Padding(
                 padding: const EdgeInsets.only(left: 4, right: 16),
