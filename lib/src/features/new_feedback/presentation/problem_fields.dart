@@ -14,11 +14,12 @@ import '../domain/screen_tree.dart';
 import 'new_feedback_controller.dart';
 
 /// "📲 select a screen", or the chosen screen's path. Tapping it opens the
-/// screen picker.
+/// screen picker. With [optional] (Improvements) the hint says so.
 class ScreenPickerField extends StatelessWidget {
-  const ScreenPickerField({super.key, required this.screen, required this.onTap});
+  const ScreenPickerField({super.key, required this.screen, required this.onTap, this.optional = false});
 
   final ScreenChoice? screen;
+  final bool optional;
 
   /// Null while the form is locked.
   final VoidCallback? onTap;
@@ -52,7 +53,7 @@ class ScreenPickerField extends StatelessWidget {
                   Expanded(
                     child: Text(
                       chosen == null
-                          ? sentenceCase(l.selectScreen)
+                          ? sentenceCase(optional ? l.selectScreenOptional : l.selectScreen)
                           : formatScreenNames(chosen.labels(context)),
                       style: style,
                     ),

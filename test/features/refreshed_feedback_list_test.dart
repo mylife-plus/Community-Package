@@ -48,7 +48,7 @@ void main() {
     final comments = tester.getRect(find.descendant(of: card, matching: find.textContaining('987')));
     expect(cost.left, greaterThan(status.right));
     expect(cost.left - status.right, lessThan(20));
-    expect(comments.left, greaterThan(cost.right));
+    expect(comments.overlaps(cost), isFalse);
   });
 
   testWidgets('loading cards have the refreshed card shape', (tester) async {

@@ -9,6 +9,7 @@ import 'package:community_package/src/core/widgets/refresh_buttons.dart';
 import 'package:community_package/src/data/repositories/identity_repository.dart';
 import 'package:community_package/src/features/costs_tips/presentation/add_cost_tip_sheets.dart';
 import 'package:community_package/src/features/costs_tips/presentation/costs_tips_screen.dart';
+import 'package:community_package/src/features/costs_tips/presentation/emoji_picker_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -125,17 +126,31 @@ void main() {
     expect(half('Costs').color, Colors.transparent);
   });
 
-  testWidgets('Tips: group headers 48 with a rounded chevron, tip rows 56 with radius 12', (tester) async {
+  // Johannes, M2 test: cost and tip cards look like the feedback cards.
+  testWidgets('Tips: group headers 48 with a rounded chevron; tips are cards like the feedback cards', (tester) async {
     await start(tester);
     await openTips(tester, 'en');
     final header = find.byType(TipGroupHeader);
     expect(tester.getSize(header.first).height, 48);
     expect(find.byIcon(Icons.expand_more_rounded), findsNWidgets(2));
     final row = find.byType(TipRow);
-    expect(tester.getSize(row.first).height, 56);
     final material = tester.widget<Material>(find.descendant(of: row.first, matching: find.byType(Material)).first);
-    expect((material.shape! as RoundedRectangleBorder).borderRadius, BorderRadius.circular(12));
-    expect(tester.getRect(row.at(1)).top - tester.getRect(row.first).bottom, 8);
+    expect((material.shape! as RoundedRectangleBorder).borderRadius, BorderRadius.circular(16));
+    expect(tester.getRect(row.at(1)).top - tester.getRect(row.first).bottom, 12);
+    // A 48 high top line with 🧧 and the age, as on a feedback card; the
+    // name 16 in under it in the body size, the amount in the cost size.
+    final card = tester.getRect(row.first);
+    final marker = tester.getRect(find.descendant(of: row.first, matching: find.text('🧧')));
+    expect(marker.center.dy - card.top, closeTo(24, 0.5));
+    expect(marker.left - card.left, 16);
+    final name = find.descendant(
+      of: row.first,
+      matching: find.byWidgetPredicate((w) => w is Text && w.style?.fontSize == RefreshTokens.bodySize),
+    );
+    expect(name, findsOneWidget);
+    expect(tester.getRect(name).top - card.top, 48);
+    final amount = tester.widget<Text>(find.descendant(of: row.first, matching: find.textContaining('\$')));
+    expect(amount.style?.fontSize, RefreshTokens.countTextSize);
   });
 
   for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
@@ -159,6 +174,8 @@ void main() {
         final rowFinder = find.byType(TipRow).first;
         final card = RefreshColors.card(tester.element(rowFinder));
         for (final text in tester.widgetList<Text>(find.descendant(of: rowFinder, matching: find.byType(Text)))) {
+          // Emoji have no text colour.
+          if (text.data == '🧧') continue;
           expect(RefreshColors.contrast(text.style!.color!, card), greaterThanOrEqualTo(4.5), reason: text.data);
         }
         final headerFinder = find.byType(TipGroupHeader).first;
@@ -183,7 +200,7 @@ void main() {
 
   for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
     for (final code in communityLanguages) {
-      testWidgets('$name, $code at 320 px: Add Cost, the emoji grid and Add Tip fit; amounts read at 4.5:1', (tester) async {
+      testWidgets('$name, $code at 320 px: Add Cost, the emoji picker and Add Tip fit; amounts read at 4.5:1', (tester) async {
         await start(tester, theme: theme, locale: code, size: const Size(320, 568), admin: true);
         final l = CommunityLocalizations.forLocale(Locale(code));
         backend.answerAt('GET', '/v1/admin/cost-categories', {
@@ -211,12 +228,23 @@ void main() {
         await openTips(tester, code);
         await tester.tap(find.byTooltip(l.addTip));
         await tester.pumpAndSettle();
+        // The full emoji picker, its title and search in the language.
         await tester.tap(find.byType(EmojiBox));
         await tester.pumpAndSettle();
-        expect(find.text('🍺'), findsOneWidget);
+        expect(find.text(sentenceCase(l.chooseEmoji)), findsOneWidget);
         expect(tester.takeException(), isNull);
-        await tester.tap(find.text('🍺'));
+        await tester.tap(find.byIcon(Icons.search));
         await tester.pumpAndSettle();
+        expect(find.text(l.emojiSearchHint), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+        expect(find.byType(EmojiPickerSheet), findsNothing);
+        await tester.tap(find.byType(EmojiBox));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('🙂'));
+        await tester.pumpAndSettle();
+        expect(find.descendant(of: find.byType(EmojiBox), matching: find.text('🙂')), findsOneWidget);
         await tester.enterText(find.widgetWithText(TextField, l.tipAmount).first, '5');
         await tester.pump();
         final tip = tester.widget<TextField>(find.widgetWithText(TextField, l.tipAmount).first);

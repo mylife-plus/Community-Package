@@ -75,3 +75,97 @@ class SimilarFeedbackList extends StatelessWidget {
     );
   }
 }
+
+/// "↓ 3 similar feedback" over Cancel and Submit. The list sits under all
+/// the fields, so while typing it is often below the keyboard; this says
+/// it is there and scrolls to it. Hidden while the list's heading is in
+/// view.
+class SimilarFeedbackJump extends StatefulWidget {
+  const SimilarFeedbackJump({super.key, required this.count, required this.list});
+
+  final int count;
+
+  /// The [SimilarFeedbackList]'s key.
+  final GlobalKey list;
+
+  /// The list's heading counts as seen once this much of it shows.
+  static const _seenHeight = 48.0;
+  static const scrollDuration = Duration(milliseconds: 300);
+
+  @override
+  State<SimilarFeedbackJump> createState() => _SimilarFeedbackJumpState();
+}
+
+class _SimilarFeedbackJumpState extends State<SimilarFeedbackJump> {
+  ScrollPosition? _position;
+  bool _listInView = true;
+
+  @override
+  Widget build(BuildContext context) {
+    // The keyboard opening or closing changes what is in view.
+    MediaQuery.viewInsetsOf(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+    if (_listInView) return const SizedBox.shrink();
+    final l = CommunityLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: RefreshColors.tonal(context),
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(RefreshTokens.controlRadius)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _jump,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: RefreshTokens.minTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.arrow_downward, size: 20, color: scheme.onSurface),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    l.similarFound(widget.count),
+                    style: RefreshTokens.body(context, color: scheme.onSurface, weight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_check);
+    super.dispose();
+  }
+
+  void _check() {
+    if (!mounted) return;
+    final listContext = widget.list.currentContext;
+    final list = listContext?.findRenderObject();
+    if (listContext == null || list is! RenderBox || !list.attached) return;
+    final scrollable = Scrollable.maybeOf(listContext);
+    final position = scrollable?.position;
+    if (position != _position) {
+      _position?.removeListener(_check);
+      _position = position?..addListener(_check);
+    }
+    final viewport = scrollable?.context.findRenderObject();
+    if (viewport is! RenderBox) return;
+    final headingTop = list.localToGlobal(const Offset(0, SimilarFeedbackList.topGap)).dy;
+    final viewportBottom = viewport.localToGlobal(Offset(0, viewport.size.height)).dy;
+    final inView = headingTop + SimilarFeedbackJump._seenHeight <= viewportBottom;
+    if (inView != _listInView) setState(() => _listInView = inView);
+  }
+
+  void _jump() {
+    final listContext = widget.list.currentContext;
+    if (listContext == null) return;
+    Scrollable.ensureVisible(listContext, duration: SimilarFeedbackJump.scrollDuration, curve: Curves.easeInOut);
+  }
+}

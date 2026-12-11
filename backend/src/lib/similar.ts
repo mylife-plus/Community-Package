@@ -16,9 +16,11 @@ export const SIMILAR_TOP_K = 5;
  * Lowest cosine score that counts as similar. Picked from German and
  * English samples on test data: the same idea in the other language scored
  * 0.73 to 0.91 (0.62 to 0.65 for two-word fragments), unrelated text at
- * most 0.63.
+ * most 0.63. Lowered from 0.63 after the M2 test on production data: loose
+ * paraphrases scored 0.59 to 0.62 and were missed; unrelated posts stayed
+ * at 0.50 or less.
  */
-export const SIMILAR_MIN_SCORE = 0.63;
+export const SIMILAR_MIN_SCORE = 0.58;
 
 /** The fields of a feedback row that go into the index. */
 export type IndexedFeedback = {

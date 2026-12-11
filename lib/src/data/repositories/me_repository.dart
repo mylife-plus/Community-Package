@@ -6,9 +6,11 @@ import '../../core/api/api_client.dart';
 import '../../core/api/read_response.dart';
 import '../../core/cache/prefs_cache.dart';
 import '../../core/errors/app_error.dart';
+import '../models/my_comment.dart';
 
 /// The user's own state in this app (`/v1/me`): which of their feedback
-/// has news, and unlinking their ID. Owns the unread stream.
+/// has news, their comments, and unlinking their ID. Owns the unread
+/// stream.
 ///
 /// The unread numbers come from the server (`GET /me/unread`). The last
 /// answer is kept on disk, so the dots show at startup and offline.
@@ -68,6 +70,26 @@ class MeRepository {
   Future<void> markRead(int number) async {
     _readMeanwhile.add(number);
     if (_numbers.contains(number)) await _set(_numbers.difference({number}));
+  }
+
+  /// One page of the user's own comments and replies in this app, each
+  /// with its feedback (My History). Not saved: My History asks again each
+  /// time. Without an ID nothing is the user's own. Throws [AppError].
+  Future<MyCommentPage> getMyComments({
+    MyCommentSort sort = MyCommentSort.newest,
+    String search = '',
+    String? cursor,
+  }) async {
+    if (await _anonId() == null) return const MyCommentPage(items: []);
+    final json = await _api.getJson(
+      '/me/comments',
+      query: {
+        if (sort != MyCommentSort.newest) 'sort': sort.name,
+        if (search.isNotEmpty) 'q': search,
+        'cursor': cursor,
+      },
+    );
+    return readResponse(() => MyCommentPage.fromJson(json), what: 'my comments');
   }
 
   /// Unlinks the user's ID from all their feedback, comments and hearts in

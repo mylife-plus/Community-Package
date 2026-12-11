@@ -41,6 +41,19 @@ void main() {
     expect(richText('\n\n1.'), findsNothing);
   });
 
+  testWidgets('an Improvement shows its screen under the text; an Idea never does', (tester) async {
+    await pumpCard(tester, {...feedbackJson(22, type: 'improvement'), 'screenPath': 'Inventory > Sell Item'});
+    final text = tester.getRect(find.text('Feedback 22'));
+    final path = richText('📲 Inventory → Sell Item');
+    expect(path, findsOneWidget);
+    expect(tester.getRect(path).top - text.bottom, 12);
+
+    await pumpCard(tester, {...feedbackJson(23), 'screenPath': 'Inventory > Sell Item'});
+    expect(richText('Inventory → Sell Item'), findsNothing);
+    await pumpCard(tester, feedbackJson(24, type: 'improvement'));
+    expect(richText('📲'), findsNothing);
+  });
+
   testWidgets('the step numbers take the theme primary colour', (tester) async {
     final theme = ThemeData(colorScheme: const ColorScheme.dark(primary: Color(0xFF0088FF)));
     await pumpCard(tester, _problem(), theme: theme);

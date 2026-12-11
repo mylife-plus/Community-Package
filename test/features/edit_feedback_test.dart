@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:community_package/src/config/screen_node.dart';
 import 'package:community_package/src/core/l10n/community_localizations.dart';
+import 'package:community_package/src/core/navigation/community_screens.dart';
 import 'package:community_package/src/core/utils/formatters.dart';
 import 'package:community_package/src/core/widgets/blocked_popup.dart';
 import 'package:community_package/src/core/widgets/feedback_card.dart';
@@ -10,6 +12,8 @@ import 'package:community_package/src/features/admin/presentation/admin_edit_fee
 import 'package:community_package/src/features/feedback_detail/presentation/edit_feedback_sheet.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/feedback_detail_controller.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/feedback_detail_screen.dart';
+import 'package:community_package/src/features/new_feedback/presentation/problem_fields.dart';
+import 'package:community_package/src/features/new_feedback/presentation/screen_picker_sheet.dart';
 import 'package:community_package/src/features/privacy/presentation/post_gate.dart';
 import 'package:community_package/src/core/theme/refresh_style.dart';
 import 'package:community_package/src/core/widgets/refresh_buttons.dart';
@@ -28,9 +32,9 @@ const _comments = '/v1/feedback/3/comments';
 /// A Problem posted with the Problem form, with steps and a description.
 Map<String, dynamic> problemJson({String? description = 'It crashes', bool isMine = true}) => {
   ...feedbackJson(3, type: 'problem', isMine: isMine),
-  'steps': ['Tap plus', 'Save'],
+  'steps': ['Tap plus', 'Tap save'],
   'description': description,
-  'text': '${description == null ? '' : '$description\n\n'}1. Tap plus\n2. Save',
+  'text': '${description == null ? '' : '$description\n\n'}1. Tap plus\n2. Tap save',
 };
 
 void main() {
@@ -47,6 +51,9 @@ void main() {
   final deleteButton = find.descendant(of: sheet, matching: find.text('Delete'));
   final saveButton = find.descendant(of: sheet, matching: find.text('Save'));
   final sheetField = find.descendant(of: sheet, matching: find.byType(TextField));
+  // A Problem's fields: "What went wrong?" first, then the steps.
+  final descriptionField = sheetField.first;
+  Finder stepField(int i) => find.descendant(of: find.byType(ProblemStepField).at(i), matching: find.byType(TextField));
 
   bool saveEnabled(WidgetTester tester) =>
       tester.widget<RefreshButton>(find.ancestor(of: saveButton, matching: find.byType(RefreshButton))).onPressed !=
@@ -58,7 +65,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> open(WidgetTester tester, {Map<String, dynamic>? item, bool admin = false, Size? size}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    Map<String, dynamic>? item,
+    bool admin = false,
+    Size? size,
+    List<ScreenNode> screens = const [],
+  }) async {
     if (size != null) {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -71,6 +84,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData.dark(),
+        builder: (context, child) => CommunityScreens(screens: screens, child: child!),
         home: Builder(
           builder:
               (context) => Scaffold(
@@ -116,7 +130,8 @@ void main() {
       await open(tester);
       await tapAndSettle(tester, pencil);
       expect(sheet, findsOneWidget);
-      expect(find.descendant(of: sheet, matching: find.text('Edit Feedback')), findsOneWidget);
+      // The title follows the type.
+      expect(find.descendant(of: sheet, matching: find.text('Edit Idea')), findsOneWidget);
       expect(find.descendant(of: sheet, matching: find.text('#3')), findsOneWidget);
       expect(tester.widget<TextField>(sheetField).controller!.text, 'Feedback 3');
 
@@ -128,6 +143,8 @@ void main() {
         tester,
         find.descendant(of: menu, matching: find.text(feedbackTypeLabel(l, FeedbackType.improvement))).last,
       );
+      expect(find.descendant(of: sheet, matching: find.text('Edit Improvement')), findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.text('Edit Idea')), findsNothing);
       await tester.enterText(sheetField, '  Scan QR codes too ');
       backend.answerAt('PATCH', _item, {
         ...feedbackJson(3, type: 'improvement', isMine: true),
@@ -193,17 +210,18 @@ void main() {
       expect(find.text(l.feedbackKept), findsOneWidget);
     });
 
-    testWidgets('edits only "What went wrong?" of a Problem; its type stays', (tester) async {
+    testWidgets('edits "What went wrong?" of a Problem; its type stays', (tester) async {
       await open(tester, item: problemJson());
       await tapAndSettle(tester, pencil);
-      expect(tester.widget<TextField>(sheetField).controller!.text, 'It crashes');
+      expect(find.descendant(of: sheet, matching: find.text('Edit Problem')), findsOneWidget);
+      expect(tester.widget<TextField>(descriptionField).controller!.text, 'It crashes');
 
       // The Type box opens nothing.
       await tester.tap(find.bySemanticsLabel('Type'));
       await tester.pumpAndSettle();
       expect(find.text(feedbackTypeLabel(l, FeedbackType.idea)), findsNothing);
 
-      await tester.enterText(sheetField, ' It crashes on save ');
+      await tester.enterText(descriptionField, ' It crashes on save ');
       await tester.pump();
       backend.answerAt('PATCH', _item, problemJson(description: 'It crashes on save'));
       await tapAndSettle(tester, saveButton);
@@ -214,13 +232,107 @@ void main() {
       expect(find.text('It crashes on save'), findsOneWidget);
     });
 
+    testWidgets('edits a Problem\'s steps and screen like New Feedback; the device details are read-only', (tester) async {
+      await open(
+        tester,
+        item: {
+          ...problemJson(),
+          'screenPath': 'Inventory > Sell Items',
+          'osVersion': 'iOS 18.1',
+          'appVersion': '3.2.0',
+          'deviceModel': 'iPhone 15',
+        },
+        screens: const [
+          ScreenNode('Inventory', children: [ScreenNode('Sell Items'), ScreenNode('Edit Item')]),
+        ],
+        size: const Size(390, 1400),
+      );
+      await tapAndSettle(tester, pencil);
+
+      // The saved screen, both steps and an empty field for a third.
+      expect(find.descendant(of: sheet, matching: find.text('Inventory → Sell Items')), findsOneWidget);
+      expect(find.byType(ProblemStepField), findsNWidgets(3));
+      expect(tester.widget<TextField>(stepField(0)).controller!.text, 'Tap plus');
+      expect(tester.widget<TextField>(stepField(1)).controller!.text, 'Tap save');
+      // Device details as posted, not editable.
+      for (final value in ['iOS 18.1', '3.2.0', 'iPhone 15']) {
+        expect(find.descendant(of: find.byType(DeviceDetailsRow), matching: find.text(value)), findsOneWidget);
+      }
+      expect(find.descendant(of: find.byType(DeviceDetailsRow), matching: find.byType(TextField)), findsNothing);
+
+      // A new screen.
+      await tapAndSettle(tester, find.descendant(of: sheet, matching: find.byType(ScreenPickerField)));
+      await tapAndSettle(tester, find.descendant(of: find.byType(ScreenPickerSheet), matching: find.text('Edit Item')));
+      expect(find.descendant(of: sheet, matching: find.text('Inventory → Edit Item')), findsOneWidget);
+
+      // A third step; emptying the first removes it when left.
+      await tester.enterText(stepField(2), 'It freezes');
+      await tester.pump();
+      expect(find.byType(ProblemStepField), findsNWidgets(4));
+      await tester.enterText(stepField(0), '');
+      await tester.pump();
+      await tester.tap(find.descendant(of: sheet, matching: find.text('Edit Problem')));
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      expect(find.byType(ProblemStepField), findsNWidgets(3));
+
+      backend.answerAt('PATCH', _item, {
+        ...problemJson(),
+        'steps': ['Tap save', 'It freezes'],
+        'screenPath': 'Inventory > Edit Item',
+      });
+      await tapAndSettle(tester, saveButton);
+      expect(jsonDecode(backend.requests.lastWhere((r) => r.method == 'PATCH').body), {
+        'steps': ['Tap save', 'It freezes'],
+        'screenPath': 'Inventory > Edit Item',
+      });
+      expect(sheet, findsNothing);
+    });
+
+    testWidgets('changes an Improvement\'s optional screen; an Idea has no picker', (tester) async {
+      await open(
+        tester,
+        item: {...feedbackJson(3, type: 'improvement', isMine: true), 'screenPath': 'Inventory > Sell Items'},
+        screens: const [
+          ScreenNode('Inventory', children: [ScreenNode('Sell Items'), ScreenNode('Edit Item')]),
+        ],
+        size: const Size(390, 1000),
+      );
+      await tapAndSettle(tester, pencil);
+      expect(find.descendant(of: sheet, matching: find.text('Inventory → Sell Items')), findsOneWidget);
+
+      await tapAndSettle(tester, find.descendant(of: sheet, matching: find.byType(ScreenPickerField)));
+      await tapAndSettle(tester, find.descendant(of: find.byType(ScreenPickerSheet), matching: find.text('Edit Item')));
+      backend.answerAt('PATCH', _item, {...feedbackJson(3, type: 'improvement', isMine: true), 'screenPath': 'Inventory > Edit Item'});
+      await tapAndSettle(tester, saveButton);
+      expect(jsonDecode(backend.requests.lastWhere((r) => r.method == 'PATCH').body), {'screenPath': 'Inventory > Edit Item'});
+
+      // As an Idea, the picker goes.
+      await tapAndSettle(tester, pencil);
+      await tapAndSettle(tester, find.bySemanticsLabel('Type'));
+      await tapAndSettle(
+        tester,
+        find.descendant(of: find.byType(Overlay), matching: find.text(feedbackTypeLabel(l, FeedbackType.idea))).last,
+      );
+      expect(find.descendant(of: sheet, matching: find.byType(ScreenPickerField)), findsNothing);
+    });
+
+    testWidgets('cannot save a Problem without a step', (tester) async {
+      await open(tester, item: {...problemJson(), 'steps': ['Tap plus'], 'text': 'It crashes\n\n1. Tap plus'});
+      await tapAndSettle(tester, pencil);
+      expect(saveEnabled(tester), isTrue);
+      await tester.enterText(stepField(0), '  ');
+      await tester.pump();
+      expect(saveEnabled(tester), isFalse);
+    });
+
     testWidgets('cannot save a Problem with "What went wrong?" cleared', (tester) async {
       await open(tester, item: problemJson());
       await tapAndSettle(tester, pencil);
       expect(saveEnabled(tester), isTrue);
 
       for (final blank in ['', '   ']) {
-        await tester.enterText(sheetField, blank);
+        await tester.enterText(descriptionField, blank);
         await tester.pump();
         expect(find.descendant(of: sheet, matching: find.text('What went wrong?')), findsOneWidget);
         expect(saveEnabled(tester), isFalse, reason: '"$blank"');
@@ -229,7 +341,7 @@ void main() {
         expect(sheet, findsOneWidget);
       }
 
-      await tester.enterText(sheetField, 'Still crashes');
+      await tester.enterText(descriptionField, 'Still crashes');
       await tester.pump();
       expect(saveEnabled(tester), isTrue);
       expect(backend.requests.where((r) => r.method == 'PATCH'), isEmpty);
@@ -238,10 +350,10 @@ void main() {
     testWidgets('an older Problem without a description can be saved only with text', (tester) async {
       await open(tester, item: problemJson(description: null));
       await tapAndSettle(tester, pencil);
-      expect(tester.widget<TextField>(sheetField).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(descriptionField).controller!.text, isEmpty);
       expect(saveEnabled(tester), isFalse);
 
-      await tester.enterText(sheetField, 'It crashes');
+      await tester.enterText(descriptionField, 'It crashes');
       await tester.pump();
       expect(saveEnabled(tester), isTrue);
     });
@@ -282,7 +394,6 @@ void main() {
 
   for (final (name, item) in [
     ('Improvement', feedbackJson(3, type: 'improvement', isMine: true)),
-    ('Problem', problemJson()),
   ]) {
     testWidgets('the $name emoji stays on one line, beside the type and the number', (tester) async {
       await open(tester, item: item, size: const Size(390, 844));

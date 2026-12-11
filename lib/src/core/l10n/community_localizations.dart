@@ -83,11 +83,13 @@ class CommunityLocalizations {
     required this.postedAs,
     required this.errorRateLimited,
     required this.selectScreen,
+    required this.selectScreenOptional,
     required this.stepHint,
     required this.problemDescriptionHint,
     required this.similarFeedback,
     required this.similarSearching,
     required this.noSimilarFeedback,
+    required this.similarFound,
     required this.deviceOs,
     required this.deviceApp,
     required this.devicePhone,
@@ -154,7 +156,9 @@ class CommunityLocalizations {
     required this.adminLoginExpired,
     required this.adminLabel,
     required this.editFeedback,
-    required this.editFeedbackTitle,
+    required this.editProblemTitle,
+    required this.editImprovementTitle,
+    required this.editIdeaTitle,
     required this.progress,
     required this.cost,
     required this.githubIssueLink,
@@ -197,6 +201,9 @@ class CommunityLocalizations {
     required this.unlinked,
     required this.emptyHistoryTitle,
     required this.emptyHistoryBody,
+    required this.historyCommentsTab,
+    required this.emptyMyCommentsTitle,
+    required this.emptyMyCommentsBody,
     required this.followProgress,
     required this.screenProgress,
     required this.emptyProgressTitle,
@@ -216,6 +223,8 @@ class CommunityLocalizations {
     required this.today,
     required this.addCost,
     required this.addTip,
+    required this.editCost,
+    required this.editTip,
     required this.date,
     required this.category,
     required this.description,
@@ -224,6 +233,8 @@ class CommunityLocalizations {
     required this.newCategory,
     required this.categoryName,
     required this.chooseEmoji,
+    required this.emojiSearchHint,
+    required this.noEmoji,
     required this.enterDescription,
     required this.enterTitle,
     required this.enterName,
@@ -326,11 +337,13 @@ class CommunityLocalizations {
     String Function(int number)? postedAs,
     String? errorRateLimited,
     String? selectScreen,
+    String? selectScreenOptional,
     String? stepHint,
     String? problemDescriptionHint,
     String? similarFeedback,
     String? similarSearching,
     String? noSimilarFeedback,
+    String Function(int count)? similarFound,
     String? deviceOs,
     String? deviceApp,
     String? devicePhone,
@@ -397,7 +410,9 @@ class CommunityLocalizations {
     String? adminLoginExpired,
     String? adminLabel,
     String? editFeedback,
-    String? editFeedbackTitle,
+    String? editProblemTitle,
+    String? editImprovementTitle,
+    String? editIdeaTitle,
     String? progress,
     String? cost,
     String? githubIssueLink,
@@ -440,6 +455,9 @@ class CommunityLocalizations {
     String? unlinked,
     String? emptyHistoryTitle,
     String? emptyHistoryBody,
+    String? historyCommentsTab,
+    String? emptyMyCommentsTitle,
+    String? emptyMyCommentsBody,
     String? followProgress,
     String? screenProgress,
     String? emptyProgressTitle,
@@ -459,6 +477,8 @@ class CommunityLocalizations {
     String? today,
     String? addCost,
     String? addTip,
+    String? editCost,
+    String? editTip,
     String? date,
     String? category,
     String? description,
@@ -467,6 +487,8 @@ class CommunityLocalizations {
     String? newCategory,
     String? categoryName,
     String? chooseEmoji,
+    String? emojiSearchHint,
+    String? noEmoji,
     String? enterDescription,
     String? enterTitle,
     String? enterName,
@@ -544,11 +566,13 @@ class CommunityLocalizations {
     postedAs: postedAs ?? this.postedAs,
     errorRateLimited: errorRateLimited ?? this.errorRateLimited,
     selectScreen: selectScreen ?? this.selectScreen,
+    selectScreenOptional: selectScreenOptional ?? this.selectScreenOptional,
     stepHint: stepHint ?? this.stepHint,
     problemDescriptionHint: problemDescriptionHint ?? this.problemDescriptionHint,
     similarFeedback: similarFeedback ?? this.similarFeedback,
     similarSearching: similarSearching ?? this.similarSearching,
     noSimilarFeedback: noSimilarFeedback ?? this.noSimilarFeedback,
+    similarFound: similarFound ?? this.similarFound,
     deviceOs: deviceOs ?? this.deviceOs,
     deviceApp: deviceApp ?? this.deviceApp,
     devicePhone: devicePhone ?? this.devicePhone,
@@ -615,7 +639,9 @@ class CommunityLocalizations {
     adminLoginExpired: adminLoginExpired ?? this.adminLoginExpired,
     adminLabel: adminLabel ?? this.adminLabel,
     editFeedback: editFeedback ?? this.editFeedback,
-    editFeedbackTitle: editFeedbackTitle ?? this.editFeedbackTitle,
+    editProblemTitle: editProblemTitle ?? this.editProblemTitle,
+    editImprovementTitle: editImprovementTitle ?? this.editImprovementTitle,
+    editIdeaTitle: editIdeaTitle ?? this.editIdeaTitle,
     progress: progress ?? this.progress,
     cost: cost ?? this.cost,
     githubIssueLink: githubIssueLink ?? this.githubIssueLink,
@@ -658,6 +684,9 @@ class CommunityLocalizations {
     unlinked: unlinked ?? this.unlinked,
     emptyHistoryTitle: emptyHistoryTitle ?? this.emptyHistoryTitle,
     emptyHistoryBody: emptyHistoryBody ?? this.emptyHistoryBody,
+    historyCommentsTab: historyCommentsTab ?? this.historyCommentsTab,
+    emptyMyCommentsTitle: emptyMyCommentsTitle ?? this.emptyMyCommentsTitle,
+    emptyMyCommentsBody: emptyMyCommentsBody ?? this.emptyMyCommentsBody,
     followProgress: followProgress ?? this.followProgress,
     screenProgress: screenProgress ?? this.screenProgress,
     emptyProgressTitle: emptyProgressTitle ?? this.emptyProgressTitle,
@@ -677,6 +706,8 @@ class CommunityLocalizations {
     today: today ?? this.today,
     addCost: addCost ?? this.addCost,
     addTip: addTip ?? this.addTip,
+    editCost: editCost ?? this.editCost,
+    editTip: editTip ?? this.editTip,
     date: date ?? this.date,
     category: category ?? this.category,
     description: description ?? this.description,
@@ -685,6 +716,8 @@ class CommunityLocalizations {
     newCategory: newCategory ?? this.newCategory,
     categoryName: categoryName ?? this.categoryName,
     chooseEmoji: chooseEmoji ?? this.chooseEmoji,
+    emojiSearchHint: emojiSearchHint ?? this.emojiSearchHint,
+    noEmoji: noEmoji ?? this.noEmoji,
     enterDescription: enterDescription ?? this.enterDescription,
     enterTitle: enterTitle ?? this.enterTitle,
     enterName: enterName ?? this.enterName,
@@ -800,6 +833,9 @@ class CommunityLocalizations {
   /// The screen picker's field before a screen is chosen, and its title.
   final String selectScreen;
 
+  /// The screen picker of an Improvement, where a screen is optional.
+  final String selectScreenOptional;
+
   /// In an empty step field, after the step's number.
   final String stepHint;
 
@@ -814,6 +850,10 @@ class CommunityLocalizations {
 
   /// Under the New Feedback fields when the search found nothing.
   final String noSimilarFeedback;
+
+  /// Over Cancel and Submit while the similar feedback list is out of
+  /// view; tapping it scrolls to the list.
+  final String Function(int count) similarFound;
 
   /// Labels of the read-only device boxes.
   final String deviceOs;
@@ -954,7 +994,11 @@ class CommunityLocalizations {
 
   /// Tooltip of the ✏️ on the detail card (admin).
   final String editFeedback;
-  final String editFeedbackTitle;
+
+  /// Titles of the Edit sheet, by the feedback's type.
+  final String editProblemTitle;
+  final String editImprovementTitle;
+  final String editIdeaTitle;
   final String progress;
   final String cost;
   final String githubIssueLink;
@@ -1025,6 +1069,11 @@ class CommunityLocalizations {
   final String emptyHistoryTitle;
   final String emptyHistoryBody;
 
+  /// My History's switch: the user's own comments and replies.
+  final String historyCommentsTab;
+  final String emptyMyCommentsTitle;
+  final String emptyMyCommentsBody;
+
   /// Follow the Progress (Settings-23): the Community App row, the picker
   /// entry and the empty list. The screen title is [progress].
   final String followProgress;
@@ -1061,6 +1110,12 @@ class CommunityLocalizations {
   /// new Category popup.
   final String addCost;
   final String addTip;
+
+  /// Title of the add Cost sheet when the admin taps a cost they added.
+  final String editCost;
+
+  /// Title of the add Tip sheet when the admin taps a tip they added.
+  final String editTip;
   final String date;
   final String category;
   final String description;
@@ -1069,6 +1124,12 @@ class CommunityLocalizations {
   final String newCategory;
   final String categoryName;
   final String chooseEmoji;
+
+  /// Hint of the search field in the emoji picker.
+  final String emojiSearchHint;
+
+  /// Button in the emoji picker that removes the chosen emoji.
+  final String noEmoji;
   final String enterDescription;
   final String enterTitle;
   final String enterName;

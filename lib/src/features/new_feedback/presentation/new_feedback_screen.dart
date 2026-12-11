@@ -70,11 +70,21 @@ const _problemFieldGap = 12.0;
 /// Cancel and Submit: 16 from the screen's sides, 8 above.
 const _actionsPadding = EdgeInsets.fromLTRB(RefreshTokens.screenPadding, 8, RefreshTokens.screenPadding, 0);
 
-class _Form extends StatelessWidget {
+class _Form extends StatefulWidget {
   const _Form({required this.controller, required this.gate});
 
   final NewFeedbackController controller;
   final PostGate gate;
+
+  @override
+  State<_Form> createState() => _FormState();
+}
+
+class _FormState extends State<_Form> {
+  final _similarList = GlobalKey();
+
+  NewFeedbackController get controller => widget.controller;
+  PostGate get gate => widget.gate;
 
   @override
   Widget build(BuildContext context) {
@@ -128,13 +138,23 @@ class _Form extends StatelessWidget {
                             ),
                             if (type == FeedbackType.problem)
                               ..._problemFields(context, l)
-                            else
+                            else ...[
                               CommunityTextField(
                                 controller: controller.textController,
                                 hint: _hint(l, type),
                                 maxLength: NewFeedbackController.maxTextLength,
                                 enabled: !submitting,
                               ),
+                              // An Improvement may say which screen it is about.
+                              if (type == FeedbackType.improvement && controller.asksScreen) ...[
+                                const SizedBox(height: _problemFieldGap),
+                                ScreenPickerField(
+                                  screen: controller.screen,
+                                  optional: true,
+                                  onTap: submitting ? null : () => _pickScreen(context),
+                                ),
+                              ],
+                            ],
                             const SizedBox(height: _fieldToRules),
                             Center(
                               child: _RulesLink(
@@ -143,6 +163,7 @@ class _Form extends StatelessWidget {
                               ),
                             ),
                             SimilarFeedbackList(
+                              key: _similarList,
                               items: controller.similar,
                               searching: controller.similarSearching,
                               none: controller.noSimilar,
@@ -153,6 +174,15 @@ class _Form extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (controller.similar.isNotEmpty && !controller.menuOpen)
+                      Positioned(
+                        left: RefreshTokens.screenPadding,
+                        right: RefreshTokens.screenPadding,
+                        bottom: 8,
+                        child: Center(
+                          child: SimilarFeedbackJump(count: controller.similar.length, list: _similarList),
+                        ),
+                      ),
                     if (controller.menuOpen) ...[
                       // Tapping anywhere else closes the list.
                       Positioned.fill(

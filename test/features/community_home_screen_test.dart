@@ -45,9 +45,9 @@ void main() {
 
     expect(find.text('Community App'), findsOneWidget);
     expect(find.textContaining('100% open source'), findsOneWidget);
-    expect(find.text('All Feedback'), findsOneWidget);
+    expect(find.text('Feedback'), findsOneWidget);
     expect(find.text('Privacy Notice'), findsOneWidget);
-    expect(find.text('Follow the Progress'), findsOneWidget);
+    expect(find.text('Progress'), findsOneWidget);
     expect(find.text('Costs & Tips'), findsOneWidget);
     // No Payment Link in this host's config.
     expect(find.text('Give a Tip'), findsNothing);

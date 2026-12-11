@@ -56,7 +56,7 @@ void main() {
   // The admin sheet's 🚫 has a tooltip; the refreshed Edit Comment sheet
   // shows a "Block User" button.
   final blockButton = find.byWidgetPredicate(
-    (w) => (w is Tooltip && w.message == 'block User') || (w is Text && w.data == 'Block User'),
+    (w) => (w is Tooltip && w.message == 'block user') || (w is Text && w.data == 'Block user'),
   );
   final dialog = find.byType(BlockUserDialog);
   final popup = find.byType(BlockedPopup);
@@ -201,7 +201,7 @@ void main() {
         'block': {'reason': 'unrelated', 'until': '2026-11-17T09:30:00.000Z'},
         'feedback': null,
       }, status: 201);
-      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Delete')));
+      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Block user')));
 
       final post = backend.requests.lastWhere((r) => r.method == 'POST');
       expect(post.url.path, _blocks);
@@ -222,7 +222,7 @@ void main() {
         'block': {'reason': 'hate', 'until': '2026-12-10T09:30:00.000Z'},
         'feedback': feedbackJson(3, commentCount: 1),
       }, status: 201);
-      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Delete')));
+      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Block user')));
 
       expect(jsonDecode(backend.requests.last.body), {'commentId': 1, 'reason': 'hate', 'days': 30});
       expect(find.text('Rude words'), findsNothing);
@@ -275,15 +275,19 @@ void main() {
       expect(tester.getCenter(find.text('Block User for')).dy, closeTo(days.center.dy, 1));
       expect(tester.getCenter(find.text('d')).dy, closeTo(days.center.dy, 1));
 
-      // Cancel (outlined) left, the red Delete right, 48 high, 24 under the fields.
+      // Cancel (outlined) left, the red Block user right, 48 high, 24 under the fields.
       final cancel = find.ancestor(of: find.descendant(of: dialog, matching: find.text('Cancel')), matching: find.byType(RefreshButton));
-      final delete = find.ancestor(of: find.descendant(of: dialog, matching: find.text('Delete')), matching: find.byType(RefreshButton));
+      final delete = find.ancestor(of: find.descendant(of: dialog, matching: find.text('Block user')), matching: find.byType(RefreshButton));
       expect(tester.widget<RefreshButton>(cancel).kind, RefreshButtonKind.secondary);
       expect(tester.widget<RefreshButton>(delete).kind, RefreshButtonKind.destructive);
-      expect(tester.getRect(cancel).right, lessThan(tester.getRect(delete).left));
+      // Side by side, or stacked with Cancel first when the label is long
+      // for the test font.
+      final cancelRect = tester.getRect(cancel);
+      final blockRect = tester.getRect(delete);
+      expect(cancelRect.right < blockRect.left || cancelRect.bottom < blockRect.top, isTrue);
       expect(tester.getSize(delete).height, 48);
-      expect(tester.getRect(delete).top - days.bottom, 24);
-      expect(popup.bottom - tester.getRect(delete).bottom, 24);
+      expect(cancelRect.top - days.bottom, 24);
+      expect(popup.bottom - blockRect.bottom, 24);
     });
 
     testWidgets('no 🚫 on admin comments, nor for users', (tester) async {
@@ -305,17 +309,17 @@ void main() {
       await tapAndSettle(tester, pencil);
       await tapAndSettle(tester, blockButton);
 
-      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Delete')));
+      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Block user')));
       expect(find.text('Pick a violation.'), findsOneWidget);
       expect(find.text('Enter 1 to 365 days.'), findsOneWidget);
 
       await fillDialog(tester, reason: 'Private information', days: '0');
-      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Delete')));
+      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Block user')));
       expect(find.text('Pick a violation.'), findsNothing);
       expect(find.text('Enter 1 to 365 days.'), findsOneWidget);
 
       await fillDialog(tester, days: '366');
-      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Delete')));
+      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Block user')));
       expect(find.text('Enter 1 to 365 days.'), findsOneWidget);
 
       // Only digits, at most 3.
@@ -335,7 +339,7 @@ void main() {
       await tapAndSettle(tester, blockButton);
       await fillDialog(tester, reason: 'Unrelated content', days: '1');
       backend.failAt('POST', _blocks, status: 400, code: 'bad_request', details: {'field': 'author'});
-      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Delete')));
+      await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Block user')));
 
       expect(find.text('This content has no author who could be blocked.'), findsOneWidget);
       expect(find.text('Rude words'), findsOneWidget);
@@ -347,7 +351,7 @@ void main() {
         await tapAndSettle(tester, pencil);
         expect(tester.takeException(), isNull);
         await tapAndSettle(tester, blockButton);
-        await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Delete')));
+        await tapAndSettle(tester, find.descendant(of: dialog, matching: find.text('Block user')));
         expect(tester.takeException(), isNull);
       });
     }

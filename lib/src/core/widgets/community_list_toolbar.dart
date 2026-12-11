@@ -18,7 +18,7 @@ class CommunityListToolbar extends StatelessWidget {
     required this.sortActive,
     required this.filterActive,
     required this.onSort,
-    required this.onFilter,
+    this.onFilter,
     required this.searchOpen,
     required this.searchController,
     required this.searchHint,
@@ -40,8 +40,9 @@ class CommunityListToolbar extends StatelessWidget {
   final bool filterActive;
 
   /// Open the sort or filter menu under the button [anchor] belongs to.
+  /// No filter button when [onFilter] is null.
   final ValueChanged<BuildContext> onSort;
-  final ValueChanged<BuildContext> onFilter;
+  final ValueChanged<BuildContext>? onFilter;
 
   final bool searchOpen;
   final TextEditingController searchController;
@@ -70,6 +71,7 @@ class CommunityListToolbar extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final idle = RefreshColors.meta(context, on: Theme.of(context).scaffoldBackgroundColor);
     final onAdd = this.onAdd;
+    final onFilter = this.onFilter;
     Widget button({
       required IconData icon,
       required String? tooltip,
@@ -130,15 +132,17 @@ class CommunityListToolbar extends StatelessWidget {
               onPressed: () => onSort(buttonContext),
             ),
           ),
-          const SizedBox(width: 4),
-          Builder(
-            builder: (buttonContext) => button(
-              icon: Icons.filter_alt_outlined,
-              tooltip: l.filterTooltip,
-              active: filterActive,
-              onPressed: () => onFilter(buttonContext),
+          if (onFilter != null) ...[
+            const SizedBox(width: 4),
+            Builder(
+              builder: (buttonContext) => button(
+                icon: Icons.filter_alt_outlined,
+                tooltip: l.filterTooltip,
+                active: filterActive,
+                onPressed: () => onFilter(buttonContext),
+              ),
             ),
-          ),
+          ],
           const SizedBox(width: 4),
           button(icon: Icons.search_rounded, tooltip: l.searchTooltip, active: false, onPressed: onOpenSearch),
           const Spacer(),

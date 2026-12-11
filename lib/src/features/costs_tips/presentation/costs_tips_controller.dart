@@ -57,7 +57,8 @@ class NewTip {
   const NewTip({required this.day, required this.emoji, required this.title, required this.amountCents});
 
   final DateTime day;
-  final String emoji;
+  /// None is null.
+  final String? emoji;
   final String title;
   final int amountCents;
 }
@@ -253,7 +254,7 @@ class CostsTipsController extends GetxController {
   Future<List<CostCategory>> loadCategories() => _repository.getCategories();
 
   /// A new category from the add Cost sheet.
-  Future<CostCategory> addCategory({required String emoji, required String name}) =>
+  Future<CostCategory> addCategory({required String? emoji, required String name}) =>
       _repository.addCategory(emoji: emoji, name: name);
 
   /// Saves [cost]. Returns the error to tell the admin about, if any.
@@ -269,6 +270,22 @@ class CostsTipsController extends GetxController {
   /// Saves [tip]. Returns the error to tell the admin about, if any.
   Future<AppError?> addTip(NewTip tip) =>
       _run(() => _repository.addTip(day: tip.day, emoji: tip.emoji, title: tip.title, amountCents: tip.amountCents));
+
+  /// Saves new values for [old]. Returns the error to tell the admin about.
+  Future<AppError?> updateCost(ManualCost old, NewCost cost) => _run(
+    () => _repository.updateCost(
+      old.id,
+      day: cost.day,
+      categoryId: cost.categoryId,
+      description: cost.description,
+      amountCents: cost.amountCents,
+    ),
+  );
+
+  /// Saves new values for the manual tip [old].
+  Future<AppError?> updateTip(Tip old, NewTip tip) => _run(
+    () => _repository.updateTip(old, day: tip.day, emoji: tip.emoji, title: tip.title, amountCents: tip.amountCents),
+  );
 
   Future<AppError?> deleteCost(ManualCost cost) => _run(() => _repository.deleteCost(cost));
 

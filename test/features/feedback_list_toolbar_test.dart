@@ -224,8 +224,8 @@ void main() {
   testWidgets('the heart is easy to hit: taps just above and below the pill count too', (tester) async {
     await open(tester, items: [2]);
     final box = tester.getRect(find.ancestor(of: heart(), matching: find.byType(AnimatedContainer)));
-    // The refreshed pill: 40 high in a 48 tap area.
-    expect(box.height, 40);
+    // The refreshed pill: 32 high in a 48 tap area.
+    expect(box.height, 32);
 
     backend.answer(feedbackJson(2, reactionCount: 1, reacted: true));
     await tester.tapAt(Offset(box.center.dx, box.top - 3));

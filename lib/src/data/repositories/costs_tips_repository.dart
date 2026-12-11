@@ -94,7 +94,7 @@ class CostsTipsRepository {
   }
 
   /// Adds a category; a name the app already has gives that category.
-  Future<CostCategory> addCategory({required String emoji, required String name}) async {
+  Future<CostCategory> addCategory({required String? emoji, required String name}) async {
     final appId = _api.appId;
     final json = await _api.postJson('/admin/cost-categories', {'emoji': emoji, 'name': name});
     final category = readResponse(() => CostCategory.fromJson(json), what: 'cost category');
@@ -127,6 +127,31 @@ class CostsTipsRepository {
     return cost;
   }
 
+  /// Saves new values for a cost [addCost] added. The Costs tab shows them
+  /// at once, then loads again behind it.
+  Future<ManualCost> updateCost(
+    int id, {
+    required DateTime day,
+    required int categoryId,
+    required String description,
+    required int amountCents,
+  }) async {
+    final json = await _api.putJson('/admin/costs/$id', {
+      'date': formatDay(day),
+      'categoryId': categoryId,
+      'description': description,
+      'amountCents': amountCents,
+    });
+    final cost = readResponse(() => ManualCost.fromJson(json), what: 'cost');
+    await _changed(_costs, (costs) {
+      final old = costs.manual.where((c) => c.id == id).firstOrNull;
+      if (old == null) return costs;
+      final manual = [for (final c in costs.manual) c.id == id ? cost : c]..sort(_newestCostFirst);
+      return costs.copyWith(totalCents: costs.totalCents - old.amountCents + cost.amountCents, manual: manual);
+    });
+    return cost;
+  }
+
   /// Deletes a cost [addCost] added.
   Future<void> deleteCost(ManualCost cost) async {
     await _api.deleteJson('/admin/costs/${cost.id}');
@@ -143,7 +168,7 @@ class CostsTipsRepository {
   /// loads again behind it.
   Future<Tip> addTip({
     required DateTime day,
-    required String emoji,
+    required String? emoji,
     required String title,
     required int amountCents,
   }) async {
@@ -159,6 +184,34 @@ class CostsTipsRepository {
       return tips.copyWith(totalCents: tips.totalCents + tip.amountCents, items: items, refresh: null);
     });
     return tip;
+  }
+
+  /// Saves new values for a tip [addTip] added. Stripe tips can't be
+  /// changed.
+  Future<Tip> updateTip(
+    Tip tip, {
+    required DateTime day,
+    required String? emoji,
+    required String title,
+    required int amountCents,
+  }) async {
+    final id = tip.id;
+    if (!tip.manual || id == null) throw ArgumentError('Only manual tips can be changed');
+    final json = await _api.putJson('/admin/tips/$id', {
+      'date': formatDay(day),
+      'emoji': emoji,
+      'title': title,
+      'amountCents': amountCents,
+    });
+    final saved = readResponse(() => Tip.fromJson(json), what: 'tip');
+    await _changed(_tips, (tips) {
+      final old = tips.items.where((t) => t.manual && t.id == id).firstOrNull;
+      if (old == null) return tips;
+      final items = [for (final t in tips.items) t.manual && t.id == id ? saved : t]
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return tips.copyWith(totalCents: tips.totalCents - old.amountCents + saved.amountCents, items: items, refresh: null);
+    });
+    return saved;
   }
 
   /// Deletes a tip [addTip] added.

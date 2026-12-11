@@ -7,7 +7,8 @@ import '../theme/refresh_style.dart';
 import 'refresh_buttons.dart';
 
 /// The buttons at the bottom of a form: Cancel (outlined) and Save (filled,
-/// with a check) side by side; an optional Delete, and for the admin an
+/// with a check) side by side, stacked when a label doesn't fit half the
+/// width; an optional Delete, and for the admin an
 /// optional Block (the author), on their own row below, in the error
 /// colour, away from Save, on the same two-column grid.
 /// A null [onSubmit] shows Save disabled and ignores taps.
@@ -55,16 +56,35 @@ class CommunityFormActions extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: RefreshButton(label: cancelLabel, onPressed: onCancel, kind: RefreshButtonKind.secondary),
-            ),
-            const SizedBox(width: _gridGap),
-            Expanded(
-              child: RefreshButton(label: submitLabel, onPressed: onSubmit, icon: Icons.check_rounded),
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            // Side by side while both labels fit half the width; on a
+            // small phone in a long language Save first loses its check,
+            // then both go full width, stacked (as RefreshButtonPair).
+            final half = (constraints.maxWidth - _gridGap) / 2;
+            final cancelFits = RefreshButton.contentWidth(context, cancelLabel) <= half;
+            final withIcon = RefreshButton.contentWidth(context, submitLabel, hasIcon: true) <= half;
+            final side = cancelFits && (withIcon || RefreshButton.contentWidth(context, submitLabel) <= half);
+            final cancel = RefreshButton(label: cancelLabel, onPressed: onCancel, kind: RefreshButtonKind.secondary);
+            final submit = RefreshButton(
+              label: submitLabel,
+              onPressed: onSubmit,
+              icon: withIcon || !side ? Icons.check_rounded : null,
+            );
+            if (!side) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [cancel, const SizedBox(height: _gridGap), submit],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: cancel),
+                const SizedBox(width: _gridGap),
+                Expanded(child: submit),
+              ],
+            );
+          },
         ),
         if (onDelete != null || onBlock != null) ...[
           const SizedBox(height: 16),

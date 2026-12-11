@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/di/community_dependencies.dart';
@@ -38,10 +39,19 @@ import 'timeline_sheet.dart';
 /// threads. The header shows the status, or the type while there is none,
 /// and the Timeline and GitHub buttons. The admin gets a ✏️ on the card.
 class FeedbackDetailScreen extends StatelessWidget {
-  const FeedbackDetailScreen({super.key, required this.number, this.createController, this.postGate});
+  const FeedbackDetailScreen({
+    super.key,
+    required this.number,
+    this.focusCommentId,
+    this.createController,
+    this.postGate,
+  });
 
   /// The feedback's number.
   final int number;
+
+  /// A comment or reply to scroll into view and mark (from My History).
+  final int? focusCommentId;
 
   /// For tests. Defaults to a controller on the registered repositories.
   final FeedbackDetailController Function()? createController;
@@ -54,6 +64,13 @@ class FeedbackDetailScreen extends StatelessWidget {
 
   /// Opacity of the old comments while another sort, filter or search loads.
   static const switchingOpacity = 0.5;
+
+  /// Not tuned yet: where the comment from My History ends up (0 is the
+  /// top of the list), how long the scroll takes, and how far beyond the
+  /// screen the list builds while it is sought.
+  static const focusAlignment = 0.2;
+  static const focusDuration = Duration(milliseconds: 300);
+  static const focusCacheExtent = 100000.0;
 
   PostGate get _gate =>
       postGate ??
@@ -72,6 +89,7 @@ class FeedbackDetailScreen extends StatelessWidget {
             feedback: CommunityDependencies.feedbackRepository,
             comments: CommunityDependencies.commentRepository,
             admin: CommunityDependencies.adminRepository,
+            focusCommentId: focusCommentId,
           ),
       builder: (controller) => Scaffold(
         appBar: _appBar(context, controller),
@@ -212,8 +230,8 @@ class FeedbackDetailScreen extends StatelessWidget {
     }
   }
 
-  /// Edit Feedback: the type and the text (or a Problem's description), and
-  /// 🗑 while there is no status. The ✏️ on the user's own feedback; the
+  /// The edit sheet: the type and the text (or a Problem's description,
+  /// screen and steps), and 🗑 while there is no status. The ✏️ on the user's own feedback; the
   /// admin gets here by tapping the card in their sheet, and may delete any.
   Future<void> _editContent(BuildContext context, FeedbackDetailController controller) async {
     final item = controller.item;
@@ -231,10 +249,16 @@ class FeedbackDetailScreen extends StatelessWidget {
     final l = CommunityLocalizations.of(context);
     try {
       switch (result) {
-        case SaveFeedbackEdit(:final type, :final text, :final description):
+        case SaveFeedbackEdit(:final type, :final text, :final description, :final steps, :final screenPath):
           await runWithLoading(
             context,
-            () => controller.editFeedback(type: type, text: text, description: description),
+            () => controller.editFeedback(
+              type: type,
+              text: text,
+              description: description,
+              steps: steps,
+              screenPath: screenPath,
+            ),
           );
         case DeleteFeedbackFromEdit():
           await runWithLoading(context, controller.deleteFeedback);
@@ -429,6 +453,20 @@ class _Body extends StatelessWidget {
       ..._comments(context),
     ];
 
+    if (controller.scrollToFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = controller.focusKey.currentContext;
+        controller.focusShown();
+        if (target == null || !target.mounted) return;
+        Scrollable.ensureVisible(
+          target,
+          alignment: FeedbackDetailScreen.focusAlignment,
+          duration: FeedbackDetailScreen.focusDuration,
+          curve: Curves.easeInOut,
+        );
+      });
+    }
+
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         if (notification.metrics.extentAfter < FeedbackDetailScreen.loadMoreThreshold &&
@@ -442,6 +480,11 @@ class _Body extends StatelessWidget {
         child: ListView.separated(
           padding: _padding,
           physics: const AlwaysScrollableScrollPhysics(),
+          // While a comment from My History is sought, every card is built,
+          // so it can be scrolled to.
+          scrollCacheExtent: controller.focusing
+              ? const ScrollCacheExtent.pixels(FeedbackDetailScreen.focusCacheExtent)
+              : null,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           itemCount: children.length,
           // 8 around the 48 px toolbar, 12 between the comment cards.
@@ -518,6 +561,8 @@ class _Body extends StatelessWidget {
     canEditAll: controller.isAdmin,
     showsOriginal: controller.commentShowsOriginal,
     onToggleOriginal: controller.toggleCommentOriginal,
+    highlightId: controller.focusedCommentId,
+    highlightKey: controller.focusKey,
   );
 
   Future<void> _refresh(BuildContext context) async {

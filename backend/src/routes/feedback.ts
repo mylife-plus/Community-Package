@@ -110,11 +110,14 @@ feedback.get('/:number/timeline', async (c) => {
 });
 
 // Edit: the author or the admin changes the type and the text.
-// Improvements and Ideas switch between each other; a Problem stays a
-// Problem and only its description changes (its text is rebuilt from the
-// description and the steps). A change adds an "edited" timeline event and
-// re-indexes the feedback for the similar search. Saving the same values
-// changes nothing.
+// Improvements and Ideas switch between each other; an Improvement's
+// screen can change too, and an Idea loses it. A Problem stays a
+// Problem; its description, steps and screen change with the same checks
+// as on create (its text is rebuilt from the description and the steps),
+// and its device details stay as posted. A change adds an "edited" timeline
+// event and re-indexes the feedback for the similar search; translations
+// follow the new text by themselves (lib/translate.ts keys them by text).
+// Saving the same values changes nothing.
 feedback.patch('/:number', requireAnonIdOrAdmin, refuseBlocked, writeRateLimit, async (c) => {
   const number = readNumber(c.req.param('number'));
   const fields = await readJsonBody(c.req.raw);
@@ -123,7 +126,9 @@ feedback.patch('/:number', requireAnonIdOrAdmin, refuseBlocked, writeRateLimit, 
   const anonId = c.get('anonId');
 
   const row = await db
-    .prepare('SELECT id, type, text, description, steps_json, author_id FROM feedback WHERE app_id = ?1 AND number = ?2')
+    .prepare(
+      'SELECT id, type, text, description, steps_json, screen_path, author_id FROM feedback WHERE app_id = ?1 AND number = ?2',
+    )
     .bind(appId, number)
     .first<EditableRow>();
   if (!row) throw new ApiError('not_found', 'Feedback not found', 404);
@@ -132,14 +137,22 @@ feedback.patch('/:number', requireAnonIdOrAdmin, refuseBlocked, writeRateLimit, 
   }
 
   const edit = readEdit(row, fields);
-  const changed = edit.type !== row.type || edit.text !== row.text || edit.description !== row.description;
+  const changed =
+    edit.type !== row.type ||
+    edit.text !== row.text ||
+    edit.description !== row.description ||
+    edit.stepsJson !== row.steps_json ||
+    edit.screenPath !== row.screen_path;
   const now = Date.now();
   const statements: D1PreparedStatement[] = [];
   if (changed) {
     statements.push(
       db
-        .prepare('UPDATE feedback SET type = ?2, text = ?3, description = ?4, updated_at = ?5 WHERE id = ?1')
-        .bind(row.id, edit.type, edit.text, edit.description, now),
+        .prepare(
+          `UPDATE feedback SET type = ?2, text = ?3, description = ?4, steps_json = ?5, screen_path = ?6, updated_at = ?7
+           WHERE id = ?1`,
+        )
+        .bind(row.id, edit.type, edit.text, edit.description, edit.stepsJson, edit.screenPath, now),
       db.prepare("INSERT INTO feedback_events (feedback_id, kind, at) VALUES (?1, 'edited', ?2)").bind(row.id, now),
     );
   }
@@ -167,25 +180,59 @@ type EditableRow = {
   text: string;
   description: string | null;
   steps_json: string | null;
+  screen_path: string | null;
   author_id: string | null;
 };
 
-/** The feedback's type, text and description after the edit in [fields]. Fields left out stay. */
-function readEdit(row: EditableRow, fields: Record<string, unknown>) {
+type Edit = {
+  type: string;
+  text: string;
+  description: string | null;
+  stepsJson: string | null;
+  screenPath: string | null;
+};
+
+/** The feedback's fields after the edit in [fields]. Fields left out stay. */
+function readEdit(row: EditableRow, fields: Record<string, unknown>): Edit {
   if (row.type === 'problem') {
     if (fields.type !== undefined && fields.type !== 'problem') {
       throw new ApiError('bad_request', 'A Problem keeps its type', 400, { field: 'type' });
     }
-    if (!('description' in fields)) return { type: row.type, text: row.text, description: row.description };
-    const description = readDescription(fields.description);
-    return { type: row.type, text: problemText(description, storedSteps(row)), description };
+    if (!('description' in fields) && !('steps' in fields) && !('screenPath' in fields)) {
+      return {
+        type: row.type,
+        text: row.text,
+        description: row.description,
+        stepsJson: row.steps_json,
+        screenPath: row.screen_path,
+      };
+    }
+    // Checked like on create (readProblem), so "What went wrong?" is needed
+    // here too. The device details are not editable and are ignored.
+    const description = readDescription('description' in fields ? fields.description : row.description);
+    const steps = 'steps' in fields ? readSteps(fields.steps) : storedSteps(row);
+    return {
+      type: row.type,
+      text: problemText(description, steps),
+      description,
+      stepsJson: 'steps' in fields ? JSON.stringify(steps) : row.steps_json,
+      screenPath:
+        'screenPath' in fields ? readOptional(fields.screenPath, 'screenPath', MAX_SCREEN_PATH_LENGTH) : row.screen_path,
+    };
   }
   const type = fields.type === undefined ? row.type : fields.type;
   if (typeof type !== 'string' || !TEXT_TYPES.has(type)) {
     throw new ApiError('bad_request', 'Invalid type', 400, { field: 'type' });
   }
   const text = fields.text === undefined ? row.text : readText(fields.text);
-  return { type, text, description: null };
+  // An Improvement keeps its screen unless a new one is sent; an Idea has none.
+  const screenPath =
+    type !== 'improvement'
+      ? null
+      : 'screenPath' in fields
+        ? readOptional(fields.screenPath, 'screenPath', MAX_SCREEN_PATH_LENGTH)
+        : row.screen_path;
+  return { type, text, description: null, stepsJson: null, screenPath };
 }
 
 function storedSteps(row: EditableRow): string[] {
@@ -363,7 +410,8 @@ async function readCreateBody(request: Request): Promise<NewFeedback> {
   return {
     type,
     text: readText(fields.text),
-    screenPath: null,
+    // Improvements may name a screen too; Ideas never have one.
+    screenPath: type === 'improvement' ? readOptional(fields.screenPath, 'screenPath', MAX_SCREEN_PATH_LENGTH) : null,
     steps: null,
     description: null,
     osVersion: null,

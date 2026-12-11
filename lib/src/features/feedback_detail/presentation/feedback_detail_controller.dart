@@ -23,9 +23,15 @@ class FeedbackDetailController extends GetxController {
     required FeedbackRepository feedback,
     required CommentRepository comments,
     required AdminRepository admin,
+    int? focusCommentId,
   }) : _feedback = feedback,
        _comments = comments,
-       _admin = admin;
+       _admin = admin,
+       _focusId = focusCommentId;
+
+  /// Not tuned yet: how many more pages of comments to load while looking
+  /// for the comment to show (see [focusKey]).
+  static const focusMaxPages = 5;
 
   /// Not tuned yet: the pause in typing before a search runs.
   static const searchDelay = Duration(milliseconds: 400);
@@ -98,6 +104,25 @@ class FeedbackDetailController extends GetxController {
   final _sending = <int>{};
 
   bool get isSwitching => commentsState == LoadingState.loading && comments.isNotEmpty;
+
+  /// The comment or reply opened from My History, still being looked for.
+  int? _focusId;
+  int _focusPages = 0;
+
+  /// The comment or reply opened from My History, once found: highlighted,
+  /// with [focusKey] on it.
+  int? focusedCommentId;
+  final focusKey = GlobalKey();
+
+  /// The screen still has to scroll [focusedCommentId] into view.
+  bool scrollToFocus = false;
+
+  /// Looking for the comment or scrolling to it: the screen builds the
+  /// whole list meanwhile, so the comment is there to scroll to.
+  bool get focusing => _focusId != null || scrollToFocus;
+
+  /// The screen scrolled to the comment.
+  void focusShown() => scrollToFocus = false;
 
   /// The backend could not be reached.
   bool offline = false;
@@ -245,6 +270,7 @@ class FeedbackDetailController extends GetxController {
     }
     if (_closed) return;
     if (commentsState == LoadingState.loadingMore) commentsState = LoadingState.success;
+    _seekFocus();
     update();
   }
 
@@ -393,10 +419,22 @@ class FeedbackDetailController extends GetxController {
   Future<void> deleteFeedback() => _feedback.deleteFeedback(number);
 
   /// The author or the admin: saves a new type and text, or a Problem's
-  /// description. The new copy reaches the screen through the item stream.
-  /// Throws [AppError].
-  Future<void> editFeedback({FeedbackType? type, String? text, String? description}) =>
-      _feedback.editFeedback(number, type: type, text: text, description: description);
+  /// description, steps and screen. The new copy reaches the screen through
+  /// the item stream. Throws [AppError].
+  Future<void> editFeedback({
+    FeedbackType? type,
+    String? text,
+    String? description,
+    List<String>? steps,
+    String? screenPath,
+  }) => _feedback.editFeedback(
+    number,
+    type: type,
+    text: text,
+    description: description,
+    steps: steps,
+    screenPath: screenPath,
+  );
 
   /// Admin: blocks the author of this feedback from posting in this app and
   /// deletes the feedback.
@@ -435,6 +473,7 @@ class FeedbackDetailController extends GetxController {
 
   void _show(CommentQuery next) {
     if (_closed || next == query) return;
+    _focusId = null;
     query = next;
     _closedThreads.clear();
     loadComments();
@@ -471,7 +510,34 @@ class FeedbackDetailController extends GetxController {
     commentsError = null;
     if (commentsState != LoadingState.loadingMore) {
       commentsState = comments.isEmpty ? LoadingState.empty : LoadingState.success;
+      _seekFocus();
     }
     update();
+  }
+
+  /// Looks for the comment opened from My History among the loaded threads.
+  /// Found, its thread opens when it is a reply, and the screen scrolls to
+  /// it; otherwise the next page loads, up to [focusMaxPages]. Deleted or
+  /// further down, it is not shown.
+  void _seekFocus() {
+    final id = _focusId;
+    if (id == null || commentsState != LoadingState.success && commentsState != LoadingState.empty) return;
+    for (final thread in comments) {
+      if (thread.id != id && !thread.replies.any((reply) => reply.id == id)) continue;
+      if (thread.id != id) {
+        _openThreads.add(thread.id);
+        _closedThreads.remove(thread.id);
+      }
+      _focusId = null;
+      focusedCommentId = id;
+      scrollToFocus = true;
+      return;
+    }
+    if (hasMore && _focusPages < focusMaxPages) {
+      _focusPages++;
+      scheduleMicrotask(loadMore);
+    } else {
+      _focusId = null;
+    }
   }
 }

@@ -63,6 +63,14 @@ const maxGithubUrlLength = 300;
   return cents > maxCostCents ? (valid: false, cents: null) : (valid: true, cents: cents);
 }
 
+/// [cents] as the amount field shows it, with the language's decimal mark:
+/// `50`, `49.99` or `49,99`.
+String costInputText(BuildContext context, int cents) {
+  final mark = Localizations.localeOf(context).languageCode == 'en' ? '.' : ',';
+  final rest = cents % 100;
+  return rest == 0 ? '${cents ~/ 100}' : '${cents ~/ 100}$mark${rest.toString().padLeft(2, '0')}';
+}
+
 /// Whether [text] (trimmed, not blank) is a link the backend accepts:
 /// https on github.com, with a path, no spaces.
 bool isGithubUrl(String text) {
@@ -102,11 +110,7 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
     if (_filled) return;
     _filled = true;
     final cents = widget.item.costCents;
-    if (cents != null) {
-      final mark = Localizations.localeOf(context).languageCode == 'en' ? '.' : ',';
-      final rest = cents % 100;
-      _cost.text = rest == 0 ? '${cents ~/ 100}' : '${cents ~/ 100}$mark${rest.toString().padLeft(2, '0')}';
-    }
+    if (cents != null) _cost.text = costInputText(context, cents);
   }
 
   @override
@@ -193,36 +197,47 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  sentenceCase(l.editFeedbackTitle),
+                  sentenceCase(editFeedbackTitle(l, widget.item.type)),
                   textAlign: TextAlign.center,
                   style: RefreshTokens.title(context),
                 ),
                 const SizedBox(height: RefreshTokens.sheetPadding),
                 FeedbackCard(item: widget.item, onTap: () => closePopup(context, const EditContentEdit())),
                 const SizedBox(height: RefreshTokens.cardGap),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Builder(
-                        builder: (anchor) => _StatusField(status: _status, onTap: () => _pickStatus(anchor)),
-                      ),
-                    ),
-                    const SizedBox(width: RefreshTokens.cardGap),
-                    Expanded(
-                      child: CommunityTextField(
-                        controller: _cost,
-                        hint: l.cost,
-                        label: l.cost,
-                        leading: const EmojiText('💰', size: 20),
-                        suffixText: currencySymbol(widget.item.currency),
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                        textInputAction: TextInputAction.next,
-                        errorText: _showErrors && !_costValid ? l.invalidCost : null,
-                      ),
-                    ),
-                  ],
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final status = Builder(
+                      builder: (anchor) => _StatusField(status: _status, onTap: () => _pickStatus(anchor)),
+                    );
+                    final cost = CommunityTextField(
+                      controller: _cost,
+                      hint: l.cost,
+                      label: l.cost,
+                      leading: const EmojiText('💰', size: 20),
+                      suffixText: currencySymbol(widget.item.currency),
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+                      textInputAction: TextInputAction.next,
+                      errorText: _showErrors && !_costValid ? l.invalidCost : null,
+                    );
+                    // Side by side while every status fits half the width;
+                    // on a small phone in a long language, one under the other.
+                    final half = (constraints.maxWidth - RefreshTokens.cardGap) / 2;
+                    if (_StatusField.width(context) > half) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [status, const SizedBox(height: RefreshTokens.cardGap), cost],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: status),
+                        const SizedBox(width: RefreshTokens.cardGap),
+                        Expanded(child: cost),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: RefreshTokens.cardGap),
                 CommunityTextField(
@@ -272,6 +287,33 @@ class _StatusField extends StatelessWidget {
   final FeedbackStatus? status;
   final VoidCallback onTap;
 
+  /// The width the field needs to show its longest status in full: the
+  /// field's padding, the 💪 and its gap, and the label.
+  static double width(BuildContext context) {
+    final l = CommunityLocalizations.of(context);
+    var widest = 0.0;
+    for (final status in FeedbackStatus.values) {
+      final painter = TextPainter(
+        text: TextSpan(text: feedbackStatusLabel(l, status), style: CommunityTextField.textStyle(context)),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      if (painter.width > widest) widest = painter.width;
+      painter.dispose();
+    }
+    return RefreshTokens.fieldPadding.horizontal + _emojiSize + _emojiGap + _slack + widest;
+  }
+
+  static const _emojiSize = 18.0;
+
+  /// An emoji is drawn wider than its size in some fonts, and the field
+  /// keeps a little room of its own.
+  static const _slack = 12.0;
+
+  /// CommunityTextField's gap after a leading widget.
+  static const _emojiGap = 8.0;
+
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
@@ -290,7 +332,7 @@ class _StatusField extends StatelessWidget {
               context,
               hint: l.progress,
               label: l.progress,
-              leading: status == null ? null : const EmojiText('💪', size: 18),
+              leading: status == null ? null : const EmojiText('💪', size: _emojiSize),
             ),
             isEmpty: status == null,
             child: Text(

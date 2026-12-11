@@ -30,7 +30,7 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         communityIntro:
             'This app is a 100% open source and community driven project. '
             'We try to be as transparent as possible with everything going on.',
-        allFeedback: 'all Feedback',
+        allFeedback: 'Feedback',
         privacyNotice: 'Privacy Notice',
         privacyIntro:
             'When you submit your first post, we generate one unique identifier (UUID) '
@@ -89,11 +89,13 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         postedAs: _postedAs,
         errorRateLimited: 'Too many posts. Try again soon.',
         selectScreen: 'select a screen',
+        selectScreenOptional: 'select a screen (optional)',
         stepHint: 'Step to reproduce the Problem',
         problemDescriptionHint: 'What went wrong?',
         similarFeedback: 'similar Feedback',
         similarSearching: 'Looking for similar feedback…',
         noSimilarFeedback: 'No similar feedback found',
+        similarFound: _similarFound,
         deviceOs: 'OS',
         deviceApp: 'App',
         devicePhone: 'Phone',
@@ -146,7 +148,7 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         offlineShowingSaved: 'Offline. Showing saved feedback.',
         loadMoreCommentsFailed: 'Could not load more comments.',
         screenCommunity: 'Community',
-        screenAllFeedback: 'All Feedback',
+        screenAllFeedback: 'Feedback',
         screenFeedbackDetail: 'Feedback Detail',
         screenNewFeedback: 'New Feedback',
         adminLoginTitle: 'Admin login',
@@ -160,7 +162,9 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         adminLoginExpired: 'Admin login expired. Long-press the title to sign in again.',
         adminLabel: 'Admin',
         editFeedback: 'Edit feedback',
-        editFeedbackTitle: 'edit Feedback',
+        editProblemTitle: 'edit Problem',
+        editImprovementTitle: 'edit Improvement',
+        editIdeaTitle: 'edit Idea',
         progress: 'Progress',
         cost: 'Cost',
         githubIssueLink: 'GitHub issue link',
@@ -173,7 +177,7 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         timelineCreated: 'Feedback created',
         timelineEdited: 'Feedback edited',
         openGithubIssue: 'Open GitHub issue',
-        blockUser: 'block User',
+        blockUser: 'block user',
         violationTitle: 'Violation',
         selectViolation: 'select Violation',
         blockUserFor: 'block User for',
@@ -201,8 +205,11 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         unlinked: 'Your ID is unlinked from your past feedback and comments.',
         emptyHistoryTitle: 'Nothing posted yet',
         emptyHistoryBody: 'Feedback you post shows here.',
-        followProgress: 'follow the Progress',
-        screenProgress: 'Follow the Progress',
+        historyCommentsTab: 'Comments',
+        emptyMyCommentsTitle: 'No comments yet',
+        emptyMyCommentsBody: 'Comments and replies you write show here.',
+        followProgress: 'Progress',
+        screenProgress: 'Progress',
         emptyProgressTitle: 'Nothing planned yet',
         emptyProgressBody: 'Feedback shows here once it is planned.',
         costsTips: 'Costs & Tips',
@@ -220,6 +227,8 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         today: 'today',
         addCost: 'add Cost',
         addTip: 'add Tip',
+        editCost: 'edit Cost',
+        editTip: 'edit Tip',
         date: 'Date',
         category: 'Category',
         description: 'Description',
@@ -227,7 +236,9 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         tipAmount: 'Tip',
         newCategory: 'new Category',
         categoryName: 'Name',
-        chooseEmoji: 'Choose an emoji.',
+        chooseEmoji: 'Choose an emoji',
+        emojiSearchHint: 'Search emoji',
+        noEmoji: 'no emoji',
         enterDescription: 'Enter a description.',
         enterTitle: 'Enter a title.',
         enterName: 'Enter a name.',
@@ -257,4 +268,5 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
   static String _unreadCount(int n) => n == 1 ? '1 with updates' : '$n with updates';
   static String _unlinkConfirm(String id) =>
       'This will unlink your account ($id) from all past feedback and comments. Once deleted, this cannot be reversed.';
+  static String _similarFound(int n) => n == 1 ? '1 similar feedback' : '$n similar feedback';
 }

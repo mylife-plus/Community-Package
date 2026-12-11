@@ -312,7 +312,7 @@ as List<ManualCost>,
 /// @nodoc
 mixin _$CostCategory {
 
- int get id; String get emoji; String get name;
+ int get id; String? get emoji; String get name;
 /// Create a copy of CostCategory
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -350,7 +350,7 @@ abstract mixin class $CostCategoryCopyWith<$Res>  {
   factory $CostCategoryCopyWith(CostCategory value, $Res Function(CostCategory) _then) = _$CostCategoryCopyWithImpl;
 @useResult
 $Res call({
- int id, String emoji, String name
+ int id, String? emoji, String name
 });
 
 
@@ -367,11 +367,11 @@ class _$CostCategoryCopyWithImpl<$Res>
 
 /// Create a copy of CostCategory
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? emoji = null,Object? name = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? emoji = freezed,Object? name = null,}) {
   return _then(CostCategory(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as int,emoji: null == emoji ? _self.emoji : emoji // ignore: cast_nullable_to_non_nullable
-as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as int,emoji: freezed == emoji ? _self.emoji : emoji // ignore: cast_nullable_to_non_nullable
+as String?,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }
@@ -457,7 +457,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String emoji,  String name)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String? emoji,  String name)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CostCategory() when $default != null:
 return $default(_that.id,_that.emoji,_that.name);case _:
@@ -478,7 +478,7 @@ return $default(_that.id,_that.emoji,_that.name);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String emoji,  String name)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String? emoji,  String name)  $default,) {final _that = this;
 switch (_that) {
 case _CostCategory():
 return $default(_that.id,_that.emoji,_that.name);case _:
@@ -498,7 +498,7 @@ return $default(_that.id,_that.emoji,_that.name);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String emoji,  String name)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String? emoji,  String name)?  $default,) {final _that = this;
 switch (_that) {
 case _CostCategory() when $default != null:
 return $default(_that.id,_that.emoji,_that.name);case _:
@@ -513,11 +513,11 @@ return $default(_that.id,_that.emoji,_that.name);case _:
 @JsonSerializable()
 
 class _CostCategory implements CostCategory {
-  const _CostCategory({required this.id, required this.emoji, required this.name});
+  const _CostCategory({required this.id, this.emoji, required this.name});
   factory _CostCategory.fromJson(Map<String, dynamic> json) => _$CostCategoryFromJson(json);
 
 @override final  int id;
-@override final  String emoji;
+@override final  String? emoji;
 @override final  String name;
 
 /// Create a copy of CostCategory
@@ -555,7 +555,7 @@ abstract mixin class _$CostCategoryCopyWith<$Res> implements $CostCategoryCopyWi
   factory _$CostCategoryCopyWith(_CostCategory value, $Res Function(_CostCategory) _then) = __$CostCategoryCopyWithImpl;
 @override @useResult
 $Res call({
- int id, String emoji, String name
+ int id, String? emoji, String name
 });
 
 
@@ -572,11 +572,11 @@ class __$CostCategoryCopyWithImpl<$Res>
 
 /// Create a copy of CostCategory
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? emoji = null,Object? name = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? emoji = freezed,Object? name = null,}) {
   return _then(_CostCategory(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as int,emoji: null == emoji ? _self.emoji : emoji // ignore: cast_nullable_to_non_nullable
-as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as int,emoji: freezed == emoji ? _self.emoji : emoji // ignore: cast_nullable_to_non_nullable
+as String?,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }
@@ -894,7 +894,8 @@ mixin _$Tip {
 /// tip's emoji and title.
  String get name; int get amountCents; DateTime get createdAt;/// Only on manual tips, which the admin can delete by it.
  int? get id; bool get manual;/// A manual tip's calendar day, `YYYY-MM-DD`.
- String? get date;
+ String? get date;/// A manual tip's emoji and title, which [name] joins.
+ String? get emoji; String? get title;
 /// Create a copy of Tip
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -908,20 +909,20 @@ $TipCopyWith<Tip> get copyWith => _$TipCopyWithImpl<Tip>(this as Tip, _$identity
 @override
 bool operator ==(Object other) {
   final _this = this as Tip;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Tip&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.amountCents, _this.amountCents) || other.amountCents == _this.amountCents)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.manual, _this.manual) || other.manual == _this.manual)&&(identical(other.date, _this.date) || other.date == _this.date));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Tip&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.amountCents, _this.amountCents) || other.amountCents == _this.amountCents)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.manual, _this.manual) || other.manual == _this.manual)&&(identical(other.date, _this.date) || other.date == _this.date)&&(identical(other.emoji, _this.emoji) || other.emoji == _this.emoji)&&(identical(other.title, _this.title) || other.title == _this.title));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Tip;
-  return Object.hash(runtimeType,_this.name,_this.amountCents,_this.createdAt,_this.id,_this.manual,_this.date);
+  return Object.hash(runtimeType,_this.name,_this.amountCents,_this.createdAt,_this.id,_this.manual,_this.date,_this.emoji,_this.title);
 }
 
 @override
 String toString() {
   final _this = this as Tip;
-  return 'Tip(name: ${_this.name}, amountCents: ${_this.amountCents}, createdAt: ${_this.createdAt}, id: ${_this.id}, manual: ${_this.manual}, date: ${_this.date})';
+  return 'Tip(name: ${_this.name}, amountCents: ${_this.amountCents}, createdAt: ${_this.createdAt}, id: ${_this.id}, manual: ${_this.manual}, date: ${_this.date}, emoji: ${_this.emoji}, title: ${_this.title})';
 }
 
 
@@ -932,7 +933,7 @@ abstract mixin class $TipCopyWith<$Res>  {
   factory $TipCopyWith(Tip value, $Res Function(Tip) _then) = _$TipCopyWithImpl;
 @useResult
 $Res call({
- String name, int amountCents, DateTime createdAt, int? id, bool manual, String? date
+ String name, int amountCents, DateTime createdAt, int? id, bool manual, String? date, String? emoji, String? title
 });
 
 
@@ -949,7 +950,7 @@ class _$TipCopyWithImpl<$Res>
 
 /// Create a copy of Tip
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? amountCents = null,Object? createdAt = null,Object? id = freezed,Object? manual = null,Object? date = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? amountCents = null,Object? createdAt = null,Object? id = freezed,Object? manual = null,Object? date = freezed,Object? emoji = freezed,Object? title = freezed,}) {
   return _then(Tip(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,amountCents: null == amountCents ? _self.amountCents : amountCents // ignore: cast_nullable_to_non_nullable
@@ -957,6 +958,8 @@ as int,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cas
 as DateTime,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int?,manual: null == manual ? _self.manual : manual // ignore: cast_nullable_to_non_nullable
 as bool,date: freezed == date ? _self.date : date // ignore: cast_nullable_to_non_nullable
+as String?,emoji: freezed == emoji ? _self.emoji : emoji // ignore: cast_nullable_to_non_nullable
+as String?,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -1042,10 +1045,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  int amountCents,  DateTime createdAt,  int? id,  bool manual,  String? date)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  int amountCents,  DateTime createdAt,  int? id,  bool manual,  String? date,  String? emoji,  String? title)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Tip() when $default != null:
-return $default(_that.name,_that.amountCents,_that.createdAt,_that.id,_that.manual,_that.date);case _:
+return $default(_that.name,_that.amountCents,_that.createdAt,_that.id,_that.manual,_that.date,_that.emoji,_that.title);case _:
   return orElse();
 
 }
@@ -1063,10 +1066,10 @@ return $default(_that.name,_that.amountCents,_that.createdAt,_that.id,_that.manu
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  int amountCents,  DateTime createdAt,  int? id,  bool manual,  String? date)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  int amountCents,  DateTime createdAt,  int? id,  bool manual,  String? date,  String? emoji,  String? title)  $default,) {final _that = this;
 switch (_that) {
 case _Tip():
-return $default(_that.name,_that.amountCents,_that.createdAt,_that.id,_that.manual,_that.date);case _:
+return $default(_that.name,_that.amountCents,_that.createdAt,_that.id,_that.manual,_that.date,_that.emoji,_that.title);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1083,10 +1086,10 @@ return $default(_that.name,_that.amountCents,_that.createdAt,_that.id,_that.manu
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  int amountCents,  DateTime createdAt,  int? id,  bool manual,  String? date)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  int amountCents,  DateTime createdAt,  int? id,  bool manual,  String? date,  String? emoji,  String? title)?  $default,) {final _that = this;
 switch (_that) {
 case _Tip() when $default != null:
-return $default(_that.name,_that.amountCents,_that.createdAt,_that.id,_that.manual,_that.date);case _:
+return $default(_that.name,_that.amountCents,_that.createdAt,_that.id,_that.manual,_that.date,_that.emoji,_that.title);case _:
   return null;
 
 }
@@ -1098,7 +1101,7 @@ return $default(_that.name,_that.amountCents,_that.createdAt,_that.id,_that.manu
 @JsonSerializable()
 
 class _Tip extends Tip {
-  const _Tip({required this.name, required this.amountCents, required this.createdAt, this.id, this.manual = false, this.date}): super._();
+  const _Tip({required this.name, required this.amountCents, required this.createdAt, this.id, this.manual = false, this.date, this.emoji, this.title}): super._();
   factory _Tip.fromJson(Map<String, dynamic> json) => _$TipFromJson(json);
 
 /// The product's name, for example "☕️ Coffee Tip", or the manual
@@ -1111,6 +1114,9 @@ class _Tip extends Tip {
 @override@JsonKey() final  bool manual;
 /// A manual tip's calendar day, `YYYY-MM-DD`.
 @override final  String? date;
+/// A manual tip's emoji and title, which [name] joins.
+@override final  String? emoji;
+@override final  String? title;
 
 /// Create a copy of Tip
 /// with the given fields replaced by the non-null parameter values.
@@ -1125,18 +1131,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Tip&&(identical(other.name, name) || other.name == name)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.id, id) || other.id == id)&&(identical(other.manual, manual) || other.manual == manual)&&(identical(other.date, date) || other.date == date));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Tip&&(identical(other.name, name) || other.name == name)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.id, id) || other.id == id)&&(identical(other.manual, manual) || other.manual == manual)&&(identical(other.date, date) || other.date == date)&&(identical(other.emoji, emoji) || other.emoji == emoji)&&(identical(other.title, title) || other.title == title));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,name,amountCents,createdAt,id,manual,date);
+    return Object.hash(runtimeType,name,amountCents,createdAt,id,manual,date,emoji,title);
 }
 
 @override
 String toString() {
-    return 'Tip(name: $name, amountCents: $amountCents, createdAt: $createdAt, id: $id, manual: $manual, date: $date)';
+    return 'Tip(name: $name, amountCents: $amountCents, createdAt: $createdAt, id: $id, manual: $manual, date: $date, emoji: $emoji, title: $title)';
 }
 
 
@@ -1147,7 +1153,7 @@ abstract mixin class _$TipCopyWith<$Res> implements $TipCopyWith<$Res> {
   factory _$TipCopyWith(_Tip value, $Res Function(_Tip) _then) = __$TipCopyWithImpl;
 @override @useResult
 $Res call({
- String name, int amountCents, DateTime createdAt, int? id, bool manual, String? date
+ String name, int amountCents, DateTime createdAt, int? id, bool manual, String? date, String? emoji, String? title
 });
 
 
@@ -1164,7 +1170,7 @@ class __$TipCopyWithImpl<$Res>
 
 /// Create a copy of Tip
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? amountCents = null,Object? createdAt = null,Object? id = freezed,Object? manual = null,Object? date = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? amountCents = null,Object? createdAt = null,Object? id = freezed,Object? manual = null,Object? date = freezed,Object? emoji = freezed,Object? title = freezed,}) {
   return _then(_Tip(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,amountCents: null == amountCents ? _self.amountCents : amountCents // ignore: cast_nullable_to_non_nullable
@@ -1172,6 +1178,8 @@ as int,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cas
 as DateTime,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int?,manual: null == manual ? _self.manual : manual // ignore: cast_nullable_to_non_nullable
 as bool,date: freezed == date ? _self.date : date // ignore: cast_nullable_to_non_nullable
+as String?,emoji: freezed == emoji ? _self.emoji : emoji // ignore: cast_nullable_to_non_nullable
+as String?,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

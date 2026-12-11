@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -14,6 +13,7 @@ import '../../../core/widgets/community_app_bar.dart';
 import '../../../core/widgets/community_message.dart';
 import '../../../core/widgets/community_offline_banner.dart';
 import '../../../core/widgets/community_popups.dart';
+import '../../../core/widgets/community_segmented_switch.dart';
 import '../../../core/widgets/controller_scope.dart';
 import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/feedback_card.dart';
@@ -107,12 +107,12 @@ class CostsTipsScreen extends StatelessWidget {
                               controller: controller,
                               onRefresh: () => _refresh(context, controller),
                               onReact: (item) => _react(context, controller, item),
-                              onDelete: (cost) => _deleteCost(context, controller, cost),
+                              onEdit: (cost) => _editCost(context, controller, cost),
                             )
                             : _TipsBody(
                               controller: controller,
                               onRefresh: () => _refresh(context, controller),
-                              onDelete: (tip) => _deleteTip(context, controller, tip),
+                              onEdit: (tip) => _editTip(context, controller, tip),
                             ),
                   ),
                 ],
@@ -154,30 +154,35 @@ class CostsTipsScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _deleteCost(BuildContext context, CostsTipsController controller, ManualCost cost) async {
-    final l = CommunityLocalizations.of(context);
-    final confirmed = await showCommunityConfirm(
+  /// The admin tapping a cost they added: the add Cost sheet with its
+  /// values, to change them or delete it.
+  Future<void> _editCost(BuildContext context, CostsTipsController controller, ManualCost cost) {
+    return showCommunitySheet<void>(
       context,
-      title: l.deleteCostTitle,
-      confirmLabel: l.delete,
-      cancelLabel: l.keep,
+      barrierColor: CommunityTokens.addSheetScrim,
+      builder: (_) => AddCostSheet(
+        currency: controller.costs?.currency ?? defaultCurrency,
+        loadCategories: controller.loadCategories,
+        addCategory: controller.addCategory,
+        initial: cost,
+        onSave: (edited) => controller.updateCost(cost, edited),
+        onDelete: () => controller.deleteCost(cost),
+      ),
     );
-    if (!confirmed || !context.mounted) return;
-    final error = await runWithLoading(context, () => controller.deleteCost(cost));
-    if (error != null && context.mounted) showCommunitySnackBar(context, errorMessage(l, error));
   }
 
-  Future<void> _deleteTip(BuildContext context, CostsTipsController controller, Tip tip) async {
-    final l = CommunityLocalizations.of(context);
-    final confirmed = await showCommunityConfirm(
+  /// The same for a tip they added. Stripe tips can't be tapped.
+  Future<void> _editTip(BuildContext context, CostsTipsController controller, Tip tip) {
+    return showCommunitySheet<void>(
       context,
-      title: l.deleteTipTitle,
-      confirmLabel: l.delete,
-      cancelLabel: l.keep,
+      barrierColor: CommunityTokens.addSheetScrim,
+      builder: (_) => AddTipSheet(
+        currency: controller.tips?.currency ?? defaultCurrency,
+        initial: tip,
+        onSave: (edited) => controller.updateTip(tip, edited),
+        onDelete: () => controller.deleteTip(tip),
+      ),
     );
-    if (!confirmed || !context.mounted) return;
-    final error = await runWithLoading(context, () => controller.deleteTip(tip));
-    if (error != null && context.mounted) showCommunitySnackBar(context, errorMessage(l, error));
   }
 
   /// A heart needs the privacy notice once, not the rules.
@@ -218,91 +223,28 @@ class TipButton extends StatelessWidget {
       RefreshIconButton(tooltip: tooltip, onPressed: onPressed, tonal: true, icon: const Icon(icon));
 }
 
-/// The Costs / Tips switch (Settings-19, refreshed look): a 48 high track
-/// in the field colour, radius 12; the selected half has a tonal primary
-/// fill. Labels 15 SemiBold, emoji 20.
+/// The Costs / Tips switch (Settings-19, refreshed look).
 class CostsTipsSwitch extends StatelessWidget {
   const CostsTipsSwitch({super.key, required this.selected, required this.onSelected});
 
   final CostsTipsTab selected;
   final ValueChanged<CostsTipsTab> onSelected;
 
-  /// Figma's 252 wide, 48 high for the touch target.
-  static const size = Size(252, RefreshTokens.minTarget);
-  static const _inset = 4.0;
-  static const _emojiSize = 20.0;
-  static const _emojiGap = 8.0;
+  static const size = CommunitySegmentedSwitch.size;
 
   /// The selected half's fill: primary at 14% over the track.
-  static Color selectedFill(BuildContext context) => RefreshColors.tonal(context, on: RefreshColors.field(context));
+  static Color selectedFill(BuildContext context) => CommunitySegmentedSwitch.selectedFill(context);
 
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
-    return Container(
-      width: size.width,
-      height: size.height,
-      padding: const EdgeInsets.all(_inset),
-      decoration: BoxDecoration(
-        color: RefreshColors.field(context),
-        borderRadius: BorderRadius.circular(RefreshTokens.controlRadius),
-      ),
-      child: Row(
-        children: [
-          for (final tab in CostsTipsTab.values)
-            Expanded(
-              child: _half(
-                context,
-                tab,
-                emoji: tab == CostsTipsTab.costs ? '💰' : '🧧',
-                label: tab == CostsTipsTab.costs ? l.costsTab : l.tipsTab,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _half(BuildContext context, CostsTipsTab tab, {required String emoji, required String label}) {
-    final isSelected = tab == selected;
-    final track = RefreshColors.field(context);
-    final radius = BorderRadius.circular(RefreshTokens.controlRadius - _inset);
-    return Semantics(
-      selected: isSelected,
-      button: true,
-      child: Material(
-        color: isSelected ? selectedFill(context) : Colors.transparent,
-        borderRadius: radius,
-        child: InkWell(
-          onTap: () => onSelected(tab),
-          borderRadius: radius,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Center(
-              // Long translations shrink instead of wrapping.
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    EmojiText(emoji, size: _emojiSize),
-                    const SizedBox(width: _emojiGap),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      style: RefreshTokens.body(
-                        context,
-                        weight: FontWeight.w600,
-                        color: isSelected ? null : RefreshColors.meta(context, on: track),
-                      )?.copyWith(height: 1.2),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return CommunitySegmentedSwitch<CostsTipsTab>(
+      segments: [
+        (value: CostsTipsTab.costs, emoji: '💰', label: l.costsTab),
+        (value: CostsTipsTab.tips, emoji: '🧧', label: l.tipsTab),
+      ],
+      selected: selected,
+      onSelected: onSelected,
     );
   }
 }
@@ -400,12 +342,12 @@ const _listPadding = EdgeInsets.fromLTRB(
 );
 
 class _CostsBody extends StatelessWidget {
-  const _CostsBody({required this.controller, required this.onRefresh, required this.onReact, required this.onDelete});
+  const _CostsBody({required this.controller, required this.onRefresh, required this.onReact, required this.onEdit});
 
   final CostsTipsController controller;
   final Future<void> Function() onRefresh;
   final ValueChanged<FeedbackItem> onReact;
-  final ValueChanged<ManualCost> onDelete;
+  final ValueChanged<ManualCost> onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -454,7 +396,7 @@ class _CostsBody extends StatelessWidget {
                     key: ValueKey('cost-${cost.id}'),
                     cost: cost,
                     currency: controller.costs?.currency ?? defaultCurrency,
-                    onTap: controller.isAdmin ? () => onDelete(cost) : null,
+                    onTap: controller.isAdmin ? () => onEdit(cost) : null,
                   ),
                 },
           ),
@@ -464,11 +406,11 @@ class _CostsBody extends StatelessWidget {
 }
 
 class _TipsBody extends StatelessWidget {
-  const _TipsBody({required this.controller, required this.onRefresh, required this.onDelete});
+  const _TipsBody({required this.controller, required this.onRefresh, required this.onEdit});
 
   final CostsTipsController controller;
   final Future<void> Function() onRefresh;
-  final ValueChanged<Tip> onDelete;
+  final ValueChanged<Tip> onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -536,7 +478,7 @@ class _TipsBody extends StatelessWidget {
                   TipRow(
                     tip: tip,
                     currency: currency,
-                    onTap: controller.isAdmin && tip.manual ? () => onDelete(tip) : null,
+                    onTap: controller.isAdmin && tip.manual ? () => onEdit(tip) : null,
                   ),
                 )
                 ..add(const SizedBox(height: TipGroupHeader.rowGap));
@@ -597,7 +539,7 @@ class TipGroupHeader extends StatelessWidget {
   static const firstRowGap = 4.0;
 
   /// Between tips.
-  static const rowGap = 8.0;
+  static const rowGap = RefreshTokens.cardGap;
 
   /// The text lines up with the tip rows' text.
   static const _padding = EdgeInsets.symmetric(horizontal: RefreshTokens.cardPadding);
@@ -657,8 +599,8 @@ class TipGroupHeader extends StatelessWidget {
   }
 }
 
-/// One tip (Settings-21, refreshed look): a card row, radius 12; name 15
-/// Medium, age in the secondary text size, amount 15 SemiBold in green. [onTap] is the admin deleting a manual
+/// One tip, as a card like the feedback cards: 🧧 and the age on top, the
+/// name, then the amount in green. [onTap] is the admin editing a manual
 /// tip.
 class TipRow extends StatelessWidget {
   const TipRow({super.key, required this.tip, required this.currency, this.onTap});
@@ -669,12 +611,11 @@ class TipRow extends StatelessWidget {
   final String currency;
   final VoidCallback? onTap;
 
-  static const height = 56.0;
-
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
     return AmountRow(
+      emoji: '🧧',
       label: tip.name,
       age: tip.manual ? formatDayAge(l, tip.localTime) : formatAge(l, tip.createdAt),
       amountCents: tip.amountCents,
@@ -685,9 +626,10 @@ class TipRow extends StatelessWidget {
   }
 }
 
-/// A cost the admin added that belongs to no feedback: the tip row's look
-/// (not in Figma) with the category's emoji, the description and the
-/// amount in red. [onTap] is the admin deleting it.
+/// A cost the admin added that belongs to no feedback, as a card like the
+/// feedback cards: the category's emoji and name and the age on top, the
+/// description in full, then "💰 amount" in red as on a feedback card.
+/// [onTap] is the admin editing it.
 class ManualCostRow extends StatelessWidget {
   const ManualCostRow({super.key, required this.cost, required this.currency, this.onTap});
 
@@ -701,19 +643,23 @@ class ManualCostRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
     return AmountRow(
-      label: '${cost.category.emoji} ${cost.description}',
+      emoji: cost.category.emoji,
+      meta: cost.category.name,
+      label: cost.description,
       age: formatDayAge(l, cost.day),
       amountCents: cost.amountCents,
+      amountEmoji: '💰',
       currency: currency,
       color: CommunityColors.of(context).cost,
       onTap: onTap,
-      semanticsHint: cost.category.name,
     );
   }
 }
 
-/// The row of [TipRow] and [ManualCostRow]: the card colour with a faint
-/// edge, radius 12, 56 high, a ripple when it can be tapped.
+/// The card of [TipRow] and [ManualCostRow], in the feedback card's look:
+/// card colour, radius 16, a faint edge, 16 inside; a 48 high top line
+/// with an emoji, a semibold [meta] and the age; the [label] in the body
+/// size, never cut off; the amount in the feedback card's cost size.
 class AmountRow extends StatelessWidget {
   const AmountRow({
     super.key,
@@ -722,8 +668,10 @@ class AmountRow extends StatelessWidget {
     required this.amountCents,
     required this.currency,
     required this.color,
+    this.emoji,
+    this.meta,
+    this.amountEmoji,
     this.onTap,
-    this.semanticsHint,
   });
 
   final String label;
@@ -735,73 +683,92 @@ class AmountRow extends StatelessWidget {
 
   /// The amount's colour, raised to 4.5:1 on the card when needed.
   final Color color;
-  final VoidCallback? onTap;
-  final String? semanticsHint;
 
-  static const _padding = EdgeInsets.symmetric(horizontal: RefreshTokens.cardPadding);
+  /// Before [meta] on the top line.
+  final String? emoji;
+
+  /// A cost's category, after [emoji].
+  final String? meta;
+
+  /// Before the amount, like the 💰 on a feedback card.
+  final String? amountEmoji;
+  final VoidCallback? onTap;
+
+  static const _emojiGap = 8.0;
   static const _ageGap = 12.0;
-  static const _ageMaxWidth = 110.0;
-  static const _ageMaxShare = 0.3;
+  static const _amountGap = 12.0;
 
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final card = RefreshColors.card(context);
-    final radius = BorderRadius.circular(RefreshTokens.controlRadius);
-    return Semantics(
-      hint: semanticsHint,
-      child: Material(
-        color: card,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(color: RefreshColors.faintBorder(context)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            height: TipRow.height,
-            padding: _padding,
-            // The age may take at most 30% of the row, so a large amount
-            // still fits on a 320 px phone.
-            child: LayoutBuilder(
-              builder:
-                  (context, constraints) => Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: RefreshTokens.body(context, weight: FontWeight.w500),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      // On narrow phones with long languages the age gives way first.
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: math.min(_ageMaxWidth, constraints.maxWidth * _ageMaxShare),
-                        ),
-                        child: Text(
-                          age,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: RefreshTokens.meta(context, on: card),
-                        ),
-                      ),
-                      const SizedBox(width: _ageGap),
-                      Text(
-                        formatAmount(l, amountCents, currency),
-                        style: RefreshTokens.body(
-                          context,
-                          weight: FontWeight.w600,
-                          color: RefreshColors.readable(color, scheme.onSurface, card, 4.5),
-                        ),
-                      ),
+    final metaStyle = RefreshTokens.meta(context, on: card);
+    final emoji = this.emoji;
+    final meta = this.meta;
+    final amountEmoji = this.amountEmoji;
+    final amountStyle = RefreshTokens.meta(
+      context,
+      color: RefreshColors.readable(color, scheme.onSurface, card, 4.5),
+      weight: FontWeight.w600,
+    )?.copyWith(fontSize: RefreshTokens.countTextSize);
+    return Material(
+      color: card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(RefreshTokens.cardRadius),
+        side: BorderSide(color: RefreshColors.faintBorder(context)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            RefreshTokens.cardPadding,
+            0,
+            RefreshTokens.cardPadding,
+            RefreshTokens.cardPadding,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: RefreshTokens.minTarget,
+                child: Row(
+                  children: [
+                    if (emoji != null) ...[
+                      EmojiText(emoji, size: 20),
+                      const SizedBox(width: _emojiGap),
                     ],
-                  ),
-            ),
+                    Expanded(
+                      child: meta == null
+                          ? const SizedBox.shrink()
+                          : Text(
+                              meta,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: metaStyle?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                    ),
+                    const SizedBox(width: _ageGap),
+                    Text(age, style: metaStyle),
+                  ],
+                ),
+              ),
+              Text(label, style: RefreshTokens.body(context)),
+              const SizedBox(height: _amountGap),
+              Text.rich(
+                style: amountStyle,
+                TextSpan(
+                  children: [
+                    if (amountEmoji != null) ...[
+                      TextSpan(text: amountEmoji, style: emojiStyle(RefreshTokens.countEmojiSize)),
+                      const TextSpan(text: ' '),
+                    ],
+                    TextSpan(text: formatAmount(l, amountCents, currency)),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -837,12 +804,16 @@ class _TipRowSkeletonState extends State<_TipRowSkeleton> with SingleTickerProvi
     final theme = Theme.of(context);
     return ExcludeSemantics(
       child: Container(
-        height: TipRow.height,
-        padding: const EdgeInsets.symmetric(horizontal: RefreshTokens.cardPadding),
+        padding: const EdgeInsets.fromLTRB(
+          RefreshTokens.cardPadding,
+          0,
+          RefreshTokens.cardPadding,
+          RefreshTokens.cardPadding,
+        ),
         decoration: BoxDecoration(
           color: RefreshColors.card(context),
           border: Border.all(color: RefreshColors.faintBorder(context)),
-          borderRadius: BorderRadius.circular(RefreshTokens.controlRadius),
+          borderRadius: BorderRadius.circular(RefreshTokens.cardRadius),
         ),
         child: AnimatedBuilder(
           animation: _pulse,
@@ -853,7 +824,18 @@ class _TipRowSkeletonState extends State<_TipRowSkeleton> with SingleTickerProvi
               height: 14,
               decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
             );
-            return Row(children: [bar(110), const Spacer(), bar(56), const SizedBox(width: 16), bar(44)]);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: RefreshTokens.minTarget,
+                  child: Row(children: [bar(20), const Spacer(), bar(44)]),
+                ),
+                bar(160),
+                const SizedBox(height: 12),
+                bar(56),
+              ],
+            );
           },
         ),
       ),

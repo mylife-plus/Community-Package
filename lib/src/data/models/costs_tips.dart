@@ -30,7 +30,7 @@ abstract class CostsSummary with _$CostsSummary {
 /// A kind of cost, such as "🔄 Maintenance". Each app has its own.
 @freezed
 abstract class CostCategory with _$CostCategory {
-  const factory CostCategory({required int id, required String emoji, required String name}) = _CostCategory;
+  const factory CostCategory({required int id, String? emoji, required String name}) = _CostCategory;
 
   factory CostCategory.fromJson(Map<String, dynamic> json) => _$CostCategoryFromJson(json);
 }
@@ -75,6 +75,10 @@ abstract class Tip with _$Tip {
 
     /// A manual tip's calendar day, `YYYY-MM-DD`.
     String? date,
+
+    /// A manual tip's emoji and title, which [name] joins.
+    String? emoji,
+    String? title,
   }) = _Tip;
 
   factory Tip.fromJson(Map<String, dynamic> json) => _$TipFromJson(json);

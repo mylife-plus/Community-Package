@@ -152,6 +152,19 @@ describe('POST /v1/similar', () => {
     expect(await numbers(await search('nothing in common whatsoever here', { app }))).toEqual([]);
   });
 
+  it(`finds a match scoring 0.6 and drops one scoring 0.57 (the line is ${SIMILAR_MIN_SCORE})`, async () => {
+    expect(SIMILAR_MIN_SCORE).toBe(0.58);
+    const app = 'money';
+    // The fake model scores shared words / sqrt(words × words): 3 of 5 and
+    // 5 is 0.6; 4 of 7 and 7 is about 0.571.
+    const near = await create({ type: 'idea', text: 'alpha bravo charlie delta echo' }, { app });
+    const far = await create({ type: 'idea', text: 'hotel india juliet kilo lima mike november' }, { app });
+    await waitForVector(app, await idOf(app, near.number));
+    await waitForVector(app, await idOf(app, far.number));
+    expect(await numbers(await search('alpha bravo charlie foxtrot golf', { app }))).toEqual([near.number]);
+    expect(await numbers(await search('hotel india juliet kilo oscar papa quebec', { app }))).toEqual([]);
+  });
+
   it('skips vectors whose feedback is gone', async () => {
     await fakeVectorize.put('inventory', '999999', 'Old reseeded feedback about shelf labels', { app_id: 'inventory' });
     expect(await numbers(await search('old reseeded feedback about shelf labels'))).toEqual([]);

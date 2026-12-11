@@ -65,7 +65,7 @@ void main() {
 
   Future<void> openAllFeedback(WidgetTester tester) async {
     backend.answerAt('GET', '/v1/feedback', pageJson([5, 3]));
-    await tap(tester, find.text('All Feedback'));
+    await tap(tester, find.text('Feedback'));
   }
 
   Future<void> openMyHistory(WidgetTester tester, List<Map<String, dynamic>> items) async {
@@ -103,7 +103,7 @@ void main() {
     expect(CommunityPackage.unreadCount.value, 1);
 
     // Community App: the count on "all Feedback".
-    final row = find.ancestor(of: find.text('All Feedback'), matching: find.byType(Row)).first;
+    final row = find.ancestor(of: find.text('Feedback'), matching: find.byType(Row)).first;
     expect(find.descendant(of: row, matching: find.text('1')), findsOneWidget);
 
     // All Feedback: the dot on the My History icon.
@@ -271,7 +271,7 @@ void main() {
 
       final cost = tester.getRect(find.textContaining('50 \$'));
       final statusDot = rects.firstWhere((r) => r != top && r != commentDot);
-      expect(cost.left - statusDot.right, moreOrLessEquals(12, epsilon: 0.01));
+      expect(cost.left - statusDot.right, moreOrLessEquals(8, epsilon: 0.01));
       // Read out with the card.
       expect(find.bySemanticsLabel(RegExp('New status')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('New updates')), findsOneWidget);

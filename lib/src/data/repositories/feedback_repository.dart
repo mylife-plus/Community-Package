@@ -200,9 +200,9 @@ class FeedbackRepository {
 
   /// Posts new feedback and puts it at the top of the default list: in
   /// memory, on disk and on [feedbackListStream]. Then announces it on
-  /// [createdStream].
-  Future<FeedbackItem> createFeedback({required FeedbackType type, required String text}) =>
-      _create({'type': type.name, 'text': text});
+  /// [createdStream]. An Improvement may name the [screenPath] it is about.
+  Future<FeedbackItem> createFeedback({required FeedbackType type, required String text, String? screenPath}) =>
+      _create({'type': type.name, 'text': text, if (screenPath != null) 'screenPath': screenPath});
 
   /// Posts a Problem, like [createFeedback]. The backend builds its text
   /// from [description] and [steps].
@@ -270,19 +270,25 @@ class FeedbackRepository {
   }
 
   /// Edits feedback [number]: the author's own, or any as the admin. An
-  /// Improvement or Idea sends [type] and [text]; a Problem sends only
-  /// [description], which must not be blank. Throws [AppError]: a blocked author
-  /// gets [AppErrorType.blocked].
+  /// Improvement or Idea sends [type] and [text] (an Improvement also its
+  /// [screenPath]; an Idea has none); a Problem sends its
+  /// [description] (never blank), [steps] and [screenPath]. Null leaves a
+  /// value as it is. Throws [AppError]: a blocked author gets
+  /// [AppErrorType.blocked].
   Future<FeedbackItem> editFeedback(
     int number, {
     FeedbackType? type,
     String? text,
     String? description,
+    List<String>? steps,
+    String? screenPath,
   }) async {
     final json = await _api.patchJson('/feedback/$number', {
       if (type != null) 'type': type.name,
       if (text != null) 'text': text,
       if (description != null) 'description': description,
+      if (steps != null) 'steps': steps,
+      if (screenPath != null) 'screenPath': screenPath,
     });
     final fresh = _read(() => FeedbackItem.fromJson(json));
     await updateItem(fresh);

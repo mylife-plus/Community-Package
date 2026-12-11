@@ -289,6 +289,14 @@ describe('PATCH /v1/admin/feedback/:number', () => {
     expect(item.costCents).toBe(0);
   });
 
+  it('needs no cost for any status', async () => {
+    for (const status of ['planned', 'in_progress', 'done']) {
+      const item = await patched(9, { status, costCents: null });
+      expect(item).toMatchObject({ status, costCents: null });
+      expect(await patched(9, { status })).toMatchObject({ status, costCents: null });
+    }
+  });
+
   it('shows the change in the list', async () => {
     await patched(6, { status: 'done', costCents: 1250 });
     const res = await request('GET', '/feedback?status=done');
