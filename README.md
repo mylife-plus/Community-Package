@@ -127,9 +127,11 @@ Each rate limit's `namespace_id` must be unique within your Cloudflare account; 
 
 ### Tips (Stripe)
 
-Each app gets its own Stripe Payment Link, so each app shows only its own tips. The app opens the link in the browser; the Worker reads the completed payments from the Stripe API and keeps them in D1. The apps never talk to Stripe, and no personal data of the person tipping is stored or shown: only the product name, the amount and the time. Amounts are in USD; payments in another currency are left out.
+Each app gets its own Stripe Payment Link, so each app shows only its own tips. The app opens the link in the browser; the Worker reads the completed payments from the Stripe API and keeps them in D1. The apps never talk to Stripe, and no personal data of the person tipping is stored or shown: only the product name, the amount and the time.
 
-1. In the Stripe Dashboard, for each app: create a product (its name shows on each tip, for example "☕️ Coffee Tip") with a one-time USD price where the customer chooses the amount, then a Payment Link for it. Note the link's ID (`plink_...`) and URL (`https://buy.stripe.com/...`).
+**Currency.** All costs and tips of a backend are in one currency, set by the Worker var `CURRENCY` in the wrangler config: a lowercase ISO code such as `"usd"` or `"eur"`, `"usd"` when not set. Every price on every app's Payment Link must use that currency: the Worker counts only payments in it and leaves out the rest. Costs and tips the admin adds are in the same currency. The API sends it as `currency` (on `GET /v1/costs`, `GET /v1/tips` and each feedback item), and the app shows `$` for usd, `€` for eur and the code in capitals for any other. Changing it later doesn't convert amounts already saved.
+
+1. In the Stripe Dashboard, for each app: create a product (its name shows on each tip, for example "☕️ Coffee Tip") with one-time prices in the backend's currency (fixed amounts, or one where the customer chooses the amount), then a Payment Link for it. Note the link's ID (`plink_...`) and URL (`https://buy.stripe.com/...`).
 2. Create a restricted key (Developers → API keys → Create restricted key) with **Read** on **Checkout Sessions** and nothing else, and store it on the Worker: `npx wrangler secret put STRIPE_SECRET_KEY`. Use a test-mode key while testing.
 3. Put each link's ID on its app's row:
 
@@ -182,7 +184,7 @@ npm run dev         # local Worker on http://localhost:8787
 npm run deploy      # deploy with your wrangler.jsonc
 ```
 
-Change bindings or limits in both `wrangler.example.jsonc` and your `wrangler.jsonc`: the tests stop with an error when the two differ in anything but the Worker name, the database and the index. The tests replace Workers AI and Vectorize with a fake (`test/fakes/ai-vectorize-worker.js`), so they need no Cloudflare account. Run `npm run cf-typegen` after such a change and commit the updated `worker-configuration.d.ts`.
+Change bindings or limits in both `wrangler.example.jsonc` and your `wrangler.jsonc`: the tests stop with an error when the two differ in anything but the Worker name, the database, the index and `CURRENCY`. The tests replace Workers AI and Vectorize with a fake (`test/fakes/ai-vectorize-worker.js`), so they need no Cloudflare account. Run `npm run cf-typegen` after such a change and commit the updated `worker-configuration.d.ts`.
 
 Writes are rate-limited per anonymous ID and per IP with the Workers Rate Limiting binding: posts 10 per minute per ID and 60 per IP, hearts 30 per minute per ID and 120 per IP, comments 10 per minute per ID and 60 per IP, each counted apart so hearts or comments never block a post. Similar searches are limited to 60 per minute per IP, admin logins to 5 per minute per IP. The limits are set in `ratelimits` in the wrangler config.
 
