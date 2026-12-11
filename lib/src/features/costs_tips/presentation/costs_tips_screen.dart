@@ -107,12 +107,12 @@ class CostsTipsScreen extends StatelessWidget {
                               controller: controller,
                               onRefresh: () => _refresh(context, controller),
                               onReact: (item) => _react(context, controller, item),
-                              onDelete: (cost) => _deleteCost(context, controller, cost),
+                              onEdit: (cost) => _editCost(context, controller, cost),
                             )
                             : _TipsBody(
                               controller: controller,
                               onRefresh: () => _refresh(context, controller),
-                              onDelete: (tip) => _deleteTip(context, controller, tip),
+                              onEdit: (tip) => _editTip(context, controller, tip),
                             ),
                   ),
                 ],
@@ -154,30 +154,35 @@ class CostsTipsScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _deleteCost(BuildContext context, CostsTipsController controller, ManualCost cost) async {
-    final l = CommunityLocalizations.of(context);
-    final confirmed = await showCommunityConfirm(
+  /// The admin tapping a cost they added: the add Cost sheet with its
+  /// values, to change them or delete it.
+  Future<void> _editCost(BuildContext context, CostsTipsController controller, ManualCost cost) {
+    return showCommunitySheet<void>(
       context,
-      title: l.deleteCostTitle,
-      confirmLabel: l.delete,
-      cancelLabel: l.keep,
+      barrierColor: CommunityTokens.addSheetScrim,
+      builder: (_) => AddCostSheet(
+        currency: controller.costs?.currency ?? defaultCurrency,
+        loadCategories: controller.loadCategories,
+        addCategory: controller.addCategory,
+        initial: cost,
+        onSave: (edited) => controller.updateCost(cost, edited),
+        onDelete: () => controller.deleteCost(cost),
+      ),
     );
-    if (!confirmed || !context.mounted) return;
-    final error = await runWithLoading(context, () => controller.deleteCost(cost));
-    if (error != null && context.mounted) showCommunitySnackBar(context, errorMessage(l, error));
   }
 
-  Future<void> _deleteTip(BuildContext context, CostsTipsController controller, Tip tip) async {
-    final l = CommunityLocalizations.of(context);
-    final confirmed = await showCommunityConfirm(
+  /// The same for a tip they added. Stripe tips can't be tapped.
+  Future<void> _editTip(BuildContext context, CostsTipsController controller, Tip tip) {
+    return showCommunitySheet<void>(
       context,
-      title: l.deleteTipTitle,
-      confirmLabel: l.delete,
-      cancelLabel: l.keep,
+      barrierColor: CommunityTokens.addSheetScrim,
+      builder: (_) => AddTipSheet(
+        currency: controller.tips?.currency ?? defaultCurrency,
+        initial: tip,
+        onSave: (edited) => controller.updateTip(tip, edited),
+        onDelete: () => controller.deleteTip(tip),
+      ),
     );
-    if (!confirmed || !context.mounted) return;
-    final error = await runWithLoading(context, () => controller.deleteTip(tip));
-    if (error != null && context.mounted) showCommunitySnackBar(context, errorMessage(l, error));
   }
 
   /// A heart needs the privacy notice once, not the rules.
@@ -400,12 +405,12 @@ const _listPadding = EdgeInsets.fromLTRB(
 );
 
 class _CostsBody extends StatelessWidget {
-  const _CostsBody({required this.controller, required this.onRefresh, required this.onReact, required this.onDelete});
+  const _CostsBody({required this.controller, required this.onRefresh, required this.onReact, required this.onEdit});
 
   final CostsTipsController controller;
   final Future<void> Function() onRefresh;
   final ValueChanged<FeedbackItem> onReact;
-  final ValueChanged<ManualCost> onDelete;
+  final ValueChanged<ManualCost> onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -454,7 +459,7 @@ class _CostsBody extends StatelessWidget {
                     key: ValueKey('cost-${cost.id}'),
                     cost: cost,
                     currency: controller.costs?.currency ?? defaultCurrency,
-                    onTap: controller.isAdmin ? () => onDelete(cost) : null,
+                    onTap: controller.isAdmin ? () => onEdit(cost) : null,
                   ),
                 },
           ),
@@ -464,11 +469,11 @@ class _CostsBody extends StatelessWidget {
 }
 
 class _TipsBody extends StatelessWidget {
-  const _TipsBody({required this.controller, required this.onRefresh, required this.onDelete});
+  const _TipsBody({required this.controller, required this.onRefresh, required this.onEdit});
 
   final CostsTipsController controller;
   final Future<void> Function() onRefresh;
-  final ValueChanged<Tip> onDelete;
+  final ValueChanged<Tip> onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -536,7 +541,7 @@ class _TipsBody extends StatelessWidget {
                   TipRow(
                     tip: tip,
                     currency: currency,
-                    onTap: controller.isAdmin && tip.manual ? () => onDelete(tip) : null,
+                    onTap: controller.isAdmin && tip.manual ? () => onEdit(tip) : null,
                   ),
                 )
                 ..add(const SizedBox(height: TipGroupHeader.rowGap));
@@ -658,7 +663,7 @@ class TipGroupHeader extends StatelessWidget {
 }
 
 /// One tip (Settings-21, refreshed look): a card row, radius 12; name 15
-/// Medium, age in the secondary text size, amount 15 SemiBold in green. [onTap] is the admin deleting a manual
+/// Medium, age in the secondary text size, amount 15 SemiBold in green. [onTap] is the admin editing a manual
 /// tip.
 class TipRow extends StatelessWidget {
   const TipRow({super.key, required this.tip, required this.currency, this.onTap});
@@ -687,7 +692,7 @@ class TipRow extends StatelessWidget {
 
 /// A cost the admin added that belongs to no feedback: the tip row's look
 /// (not in Figma) with the category's emoji, the description and the
-/// amount in red. [onTap] is the admin deleting it.
+/// amount in red. [onTap] is the admin editing it.
 class ManualCostRow extends StatelessWidget {
   const ManualCostRow({super.key, required this.cost, required this.currency, this.onTap});
 

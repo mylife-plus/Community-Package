@@ -75,6 +75,10 @@ abstract class Tip with _$Tip {
 
     /// A manual tip's calendar day, `YYYY-MM-DD`.
     String? date,
+
+    /// A manual tip's emoji and title, which [name] joins.
+    String? emoji,
+    String? title,
   }) = _Tip;
 
   factory Tip.fromJson(Map<String, dynamic> json) => _$TipFromJson(json);

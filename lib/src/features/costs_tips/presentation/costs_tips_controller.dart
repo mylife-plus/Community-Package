@@ -270,6 +270,22 @@ class CostsTipsController extends GetxController {
   Future<AppError?> addTip(NewTip tip) =>
       _run(() => _repository.addTip(day: tip.day, emoji: tip.emoji, title: tip.title, amountCents: tip.amountCents));
 
+  /// Saves new values for [old]. Returns the error to tell the admin about.
+  Future<AppError?> updateCost(ManualCost old, NewCost cost) => _run(
+    () => _repository.updateCost(
+      old.id,
+      day: cost.day,
+      categoryId: cost.categoryId,
+      description: cost.description,
+      amountCents: cost.amountCents,
+    ),
+  );
+
+  /// Saves new values for the manual tip [old].
+  Future<AppError?> updateTip(Tip old, NewTip tip) => _run(
+    () => _repository.updateTip(old, day: tip.day, emoji: tip.emoji, title: tip.title, amountCents: tip.amountCents),
+  );
+
   Future<AppError?> deleteCost(ManualCost cost) => _run(() => _repository.deleteCost(cost));
 
   Future<AppError?> deleteTip(Tip tip) => _run(() => _repository.deleteTip(tip));

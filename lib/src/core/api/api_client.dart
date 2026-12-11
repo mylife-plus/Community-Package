@@ -83,11 +83,15 @@ class ApiClient {
     return _send(() => _http.patch(uri, headers: headers, body: jsonEncode(body)), headers);
   }
 
-  /// PUT `/v1[path]` without a body and decode the JSON object it returns.
-  Future<Map<String, dynamic>> putJson(String path) async {
+  /// PUT `/v1[path]`, with [body] as JSON if given, and decode the JSON
+  /// object it returns.
+  Future<Map<String, dynamic>> putJson(String path, [Map<String, Object?>? body]) async {
     final uri = _uri(path, const {});
-    final headers = await _headers(admin: true);
-    return _send(() => _http.put(uri, headers: headers), headers);
+    final headers = {
+      ...await _headers(admin: true),
+      if (body != null) 'Content-Type': 'application/json; charset=utf-8',
+    };
+    return _send(() => _http.put(uri, headers: headers, body: body == null ? null : jsonEncode(body)), headers);
   }
 
   /// DELETE `/v1[path]` and decode the JSON object it returns.

@@ -224,6 +224,8 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         today: 'today',
         addCost: 'add Cost',
         addTip: 'add Tip',
+        editCost: 'edit Cost',
+        editTip: 'edit Tip',
         date: 'Date',
         category: 'Category',
         description: 'Description',

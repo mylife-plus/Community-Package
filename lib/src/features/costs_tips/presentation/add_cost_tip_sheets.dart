@@ -13,7 +13,7 @@ import '../../../core/widgets/community_text_field.dart';
 import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/refresh_buttons.dart';
 import '../../../data/models/costs_tips.dart';
-import '../../admin/presentation/admin_edit_feedback_sheet.dart' show maxCostCents, parseCostCents;
+import '../../admin/presentation/admin_edit_feedback_sheet.dart' show costInputText, maxCostCents, parseCostCents;
 import 'costs_tips_controller.dart';
 
 /// Longest cost description; the backend checks the same.
@@ -38,6 +38,9 @@ const pickableEmoji = [
 /// "add Cost" (Settings-20, refreshed look): Date, Category, Description
 /// and Cost, then Cancel and Save. [onSave] runs behind a loading dialog; the sheet closes when it
 /// succeeds and shows its error otherwise.
+///
+/// With [initial] it is "edit Cost": the fields hold that cost, and
+/// [onDelete] adds Delete, which asks first.
 class AddCostSheet extends StatefulWidget {
   const AddCostSheet({
     super.key,
@@ -45,12 +48,18 @@ class AddCostSheet extends StatefulWidget {
     required this.loadCategories,
     required this.addCategory,
     required this.onSave,
+    this.initial,
+    this.onDelete,
     this.today,
   });
 
   final Future<List<CostCategory>> Function() loadCategories;
   final Future<CostCategory> Function({required String emoji, required String name}) addCategory;
   final Future<AppError?> Function(NewCost cost) onSave;
+
+  /// The cost being edited.
+  final ManualCost? initial;
+  final Future<AppError?> Function()? onDelete;
 
   /// The backend's currency, a lowercase ISO code; its symbol follows the amount.
   final String currency;
@@ -72,19 +81,30 @@ class AddCostSheet extends StatefulWidget {
 }
 
 class _AddCostSheetState extends State<AddCostSheet> {
-  late DateTime _day = _dateOnly(widget.today ?? DateTime.now());
-  final _description = TextEditingController();
+  late DateTime _day = widget.initial?.day ?? _dateOnly(widget.today ?? DateTime.now());
+  late final _description = TextEditingController(text: widget.initial?.description);
   final _amount = TextEditingController();
   List<CostCategory>? _categories;
-  CostCategory? _category;
+  late CostCategory? _category = widget.initial?.category;
   AppError? _categoriesError;
   AppError? _saveError;
   bool _showErrors = false;
+  bool _filled = false;
 
   @override
   void initState() {
     super.initState();
     _loadCategories();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The amount is written with the language's decimal mark, once.
+    if (_filled) return;
+    _filled = true;
+    final initial = widget.initial;
+    if (initial != null) _amount.text = costInputText(context, initial.amountCents);
   }
 
   @override
@@ -188,6 +208,12 @@ class _AddCostSheetState extends State<AddCostSheet> {
     }
   }
 
+  Future<void> _delete() async {
+    final l = CommunityLocalizations.of(context);
+    final error = await _confirmAndRun(context, l.deleteCostTitle, widget.onDelete!);
+    if (error != null && mounted) setState(() => _saveError = error);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
@@ -196,7 +222,7 @@ class _AddCostSheetState extends State<AddCostSheet> {
     final categoriesError = _categoriesError;
     final saveError = _saveError;
     return _SheetFrame(
-      title: l.addCost,
+      title: widget.initial == null ? l.addCost : l.editCost,
       listenable: Listenable.merge([_description, _amount]),
       children: [
         const SizedBox(height: AddCostSheet.titleGap),
@@ -266,7 +292,9 @@ class _AddCostSheetState extends State<AddCostSheet> {
         CommunityFormActions(
           cancelLabel: l.cancel,
           submitLabel: l.save,
+          deleteLabel: widget.onDelete == null ? null : l.delete,
           onCancel: () => closePopup(context),
+          onDelete: widget.onDelete == null ? null : _delete,
           onSubmit: _save,
         ),
       ],
@@ -283,10 +311,17 @@ class _CategoryChoice {
 
 /// "add Tip" (Settings-22, refreshed look): Date, an emoji box and the
 /// Title, and the Tip amount, then Cancel and Save. [onSave] runs like [AddCostSheet.onSave].
+///
+/// With [initial], a manual tip, it is "edit Tip", with Delete like
+/// [AddCostSheet].
 class AddTipSheet extends StatefulWidget {
-  const AddTipSheet({super.key, required this.currency, required this.onSave, this.today});
+  const AddTipSheet({super.key, required this.currency, required this.onSave, this.initial, this.onDelete, this.today});
 
   final Future<AppError?> Function(NewTip tip) onSave;
+
+  /// The manual tip being edited.
+  final Tip? initial;
+  final Future<AppError?> Function()? onDelete;
 
   /// The backend's currency, a lowercase ISO code; its symbol follows the amount.
   final String currency;
@@ -307,12 +342,22 @@ class AddTipSheet extends StatefulWidget {
 }
 
 class _AddTipSheetState extends State<AddTipSheet> {
-  late DateTime _day = _dateOnly(widget.today ?? DateTime.now());
-  final _title = TextEditingController();
+  late DateTime _day = widget.initial?.localTime ?? _dateOnly(widget.today ?? DateTime.now());
+  late final _title = TextEditingController(text: widget.initial?.title);
   final _amount = TextEditingController();
-  String? _emoji;
+  late String? _emoji = widget.initial?.emoji;
   AppError? _saveError;
   bool _showErrors = false;
+  bool _filled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_filled) return;
+    _filled = true;
+    final initial = widget.initial;
+    if (initial != null) _amount.text = costInputText(context, initial.amountCents);
+  }
 
   @override
   void dispose() {
@@ -343,6 +388,12 @@ class _AddTipSheetState extends State<AddTipSheet> {
     }
   }
 
+  Future<void> _delete() async {
+    final l = CommunityLocalizations.of(context);
+    final error = await _confirmAndRun(context, l.deleteTipTitle, widget.onDelete!);
+    if (error != null && mounted) setState(() => _saveError = error);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
@@ -350,7 +401,7 @@ class _AddTipSheetState extends State<AddTipSheet> {
     final emojiMissing = _showErrors && _emoji == null;
     final titleMissing = _showErrors && !_titleValid;
     return _SheetFrame(
-      title: l.addTip,
+      title: widget.initial == null ? l.addTip : l.editTip,
       listenable: Listenable.merge([_title, _amount]),
       children: [
         const SizedBox(height: AddTipSheet.titleGap),
@@ -411,7 +462,9 @@ class _AddTipSheetState extends State<AddTipSheet> {
         CommunityFormActions(
           cancelLabel: l.cancel,
           submitLabel: l.save,
+          deleteLabel: widget.onDelete == null ? null : l.delete,
           onCancel: () => closePopup(context),
+          onDelete: widget.onDelete == null ? null : _delete,
           onSubmit: _save,
         ),
       ],
@@ -858,3 +911,14 @@ int? _amountCents(String text) {
 }
 
 DateTime _dateOnly(DateTime time) => DateTime(time.year, time.month, time.day);
+
+/// Asks "[title]" with Delete and Keep, then runs [delete] behind the
+/// loading dialog and closes the sheet when it worked. Returns its error.
+Future<AppError?> _confirmAndRun(BuildContext context, String title, Future<AppError?> Function() delete) async {
+  final l = CommunityLocalizations.of(context);
+  final confirmed = await showCommunityConfirm(context, title: title, confirmLabel: l.delete, cancelLabel: l.keep);
+  if (!confirmed || !context.mounted) return null;
+  final error = await runWithLoading(context, delete);
+  if (error == null && context.mounted) closePopup(context);
+  return error;
+}

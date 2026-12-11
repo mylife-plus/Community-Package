@@ -338,6 +338,57 @@ void main() {
       expect(() => r.deleteTip(loadedTips.items.last), throwsArgumentError);
     });
 
+    test('editing a cost or a manual tip shows the new values and total at once', () async {
+      final r = repo();
+      backend.answerAt('GET', '/v1/costs', {
+        'totalCents': 800,
+        'items': <Object>[],
+        'manual': [cost(2, '2026-11-02', 700), cost(1, '2026-10-01', 100)],
+      });
+      await r.getCosts();
+      final manualTip = {
+        'id': 4,
+        'manual': true,
+        'name': '🍕 Pizza',
+        'emoji': '🍕',
+        'title': 'Pizza',
+        'date': '2026-11-03',
+        'amountCents': 500,
+        'createdAt': '2026-11-03T12:00:00.000Z',
+      };
+      final tips = tipsJson([289]);
+      backend.answerAt('GET', '/v1/tips', {...tips, 'totalCents': 789, 'items': [manualTip, ...tips['items'] as List]});
+      final loadedTips = await r.getTips();
+      await pumpEventQueue();
+      final seenCosts = <CostsSummary>[];
+      final seenTips = <TipsSummary>[];
+      r.costsStream.listen(seenCosts.add);
+      r.tipsStream.listen(seenTips.add);
+
+      backend.answerAt('PUT', '/v1/admin/costs/1', cost(1, '2026-11-05', 300));
+      backend.answerAt('GET', '/v1/costs', {
+        'totalCents': 1000,
+        'items': <Object>[],
+        'manual': [cost(1, '2026-11-05', 300), cost(2, '2026-11-02', 700)],
+      });
+      await r.updateCost(1, day: DateTime(2026, 11, 5), categoryId: 1, description: 'x', amountCents: 300);
+      expect(jsonDecode(backend.requests.lastWhere((q) => q.method == 'PUT').body), {'date': '2026-11-05', 'categoryId': 1, 'description': 'x', 'amountCents': 300});
+      expect(seenCosts.first.totalCents, 1000);
+      // Newest first: the edited cost moves up.
+      expect(seenCosts.first.manual.map((c) => c.id), [1, 2]);
+
+      final edited = {...manualTip, 'title': 'Cake', 'name': '🍰 Cake', 'emoji': '🍰', 'amountCents': 900};
+      backend.answerAt('PUT', '/v1/admin/tips/4', edited);
+      backend.answerAt('GET', '/v1/tips', {...tips, 'totalCents': 1189, 'items': [edited, ...tips['items'] as List]});
+      await r.updateTip(loadedTips.items.first, day: DateTime(2026, 11, 3), emoji: '🍰', title: 'Cake', amountCents: 900);
+      expect(seenTips.first.totalCents, 1189);
+      expect(seenTips.first.items.first.name, '🍰 Cake');
+      expect(
+        () => r.updateTip(loadedTips.items.last, day: DateTime(2026, 11, 3), emoji: '🍰', title: 'x', amountCents: 1),
+        throwsArgumentError,
+      );
+    });
+
     test('a failed add throws and changes nothing', () async {
       final r = repo();
       backend.answerAt('GET', '/v1/tips', tipsJson([289]));

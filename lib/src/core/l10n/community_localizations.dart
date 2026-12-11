@@ -220,6 +220,8 @@ class CommunityLocalizations {
     required this.today,
     required this.addCost,
     required this.addTip,
+    required this.editCost,
+    required this.editTip,
     required this.date,
     required this.category,
     required this.description,
@@ -467,6 +469,8 @@ class CommunityLocalizations {
     String? today,
     String? addCost,
     String? addTip,
+    String? editCost,
+    String? editTip,
     String? date,
     String? category,
     String? description,
@@ -689,6 +693,8 @@ class CommunityLocalizations {
     today: today ?? this.today,
     addCost: addCost ?? this.addCost,
     addTip: addTip ?? this.addTip,
+    editCost: editCost ?? this.editCost,
+    editTip: editTip ?? this.editTip,
     date: date ?? this.date,
     category: category ?? this.category,
     description: description ?? this.description,
@@ -1084,6 +1090,12 @@ class CommunityLocalizations {
   /// new Category popup.
   final String addCost;
   final String addTip;
+
+  /// Title of the add Cost sheet when the admin taps a cost they added.
+  final String editCost;
+
+  /// Title of the add Tip sheet when the admin taps a tip they added.
+  final String editTip;
   final String date;
   final String category;
   final String description;

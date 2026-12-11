@@ -226,6 +226,8 @@ class CommunityLocalizationsDe extends CommunityLocalizations {
         today: 'heute',
         addCost: 'Kosten hinzufügen',
         addTip: 'Tip hinzufügen',
+        editCost: 'Kosten bearbeiten',
+        editTip: 'Tip bearbeiten',
         date: 'Datum',
         category: 'Kategorie',
         description: 'Beschreibung',

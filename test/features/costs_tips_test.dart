@@ -511,8 +511,9 @@ void main() {
       expect(find.textContaining('connection'), findsWidgets);
     });
 
-    testWidgets('tapping a manual cost asks, then deletes it', (tester) async {
+    testWidgets('tapping a manual cost opens edit Cost with its values; Save sends them all', (tester) async {
       await start(tester, admin: true);
+      backend.answerAt('GET', '/v1/admin/cost-categories', _categories);
       await open(
         tester,
         costs: {
@@ -522,19 +523,59 @@ void main() {
         },
       );
       await tap(tester, find.text('🔄 Server'));
+      expect(find.byType(AddCostSheet), findsOneWidget);
+      expect(find.text('Edit Cost'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Server'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '7'), findsOneWidget);
+      expect(find.text('Maintenance'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Server'), 'Server for a year');
+      await tester.enterText(find.widgetWithText(TextField, '7'), '12.50');
+      backend.answerAt('PUT', '/v1/admin/costs/5', manualCost(5, '2026-11-01', 'Server for a year', 1250));
+      backend.answerAt('GET', '/v1/costs', {
+        'totalCents': 1350,
+        'items': <Object>[],
+        'manual': [manualCost(5, '2026-11-01', 'Server for a year', 1250), manualCost(4, '2026-10-01', 'Domain', 100)],
+      });
+      await tap(tester, find.text('Save'));
+
+      final put = backend.requests.lastWhere((r) => r.method == 'PUT');
+      expect(put.url.path, '/v1/admin/costs/5');
+      expect(jsonDecode(put.body), {'date': '2026-11-01', 'categoryId': 1, 'description': 'Server for a year', 'amountCents': 1250});
+      expect(find.byType(AddCostSheet), findsNothing);
+      expect(find.text('🔄 Server for a year'), findsOneWidget);
+      expect(find.text('13.50 \$'), findsWidgets);
+    });
+
+    testWidgets('edit Cost: Delete asks, then deletes it', (tester) async {
+      await start(tester, admin: true);
+      backend.answerAt('GET', '/v1/admin/cost-categories', _categories);
+      await open(
+        tester,
+        costs: {
+          'totalCents': 800,
+          'items': <Object>[],
+          'manual': [manualCost(5, '2026-11-01', 'Server', 700), manualCost(4, '2026-10-01', 'Domain', 100)],
+        },
+      );
+      await tap(tester, find.text('🔄 Server'));
+      await tap(tester, find.text('Delete'));
       expect(find.text('Delete this cost?'), findsOneWidget);
       await tap(tester, find.text('Keep'));
       expect(backend.requests.where((r) => r.method == 'DELETE'), isEmpty);
+      expect(find.byType(AddCostSheet), findsOneWidget);
 
-      await tap(tester, find.text('🔄 Server'));
+      await tap(tester, find.text('Delete'));
       backend.answerAt('DELETE', '/v1/admin/costs/5', {'id': 5});
       backend.answerAt('GET', '/v1/costs', {
         'totalCents': 100,
         'items': <Object>[],
         'manual': [manualCost(4, '2026-10-01', 'Domain', 100)],
       });
-      await tap(tester, find.text('Delete'));
-      expect(backend.requests.last.method == 'DELETE' || backend.requests.any((r) => r.method == 'DELETE'), isTrue);
+      await tap(tester, find.descendant(of: find.byType(Dialog), matching: find.text('Delete')));
+      expect(backend.requests.any((r) => r.method == 'DELETE' && r.url.path == '/v1/admin/costs/5'), isTrue);
+      expect(find.byType(AddCostSheet), findsNothing);
       expect(find.text('🔄 Server'), findsNothing);
       expect(find.text('1 \$'), findsWidgets);
     });
@@ -572,26 +613,42 @@ void main() {
       expect(find.text(l.monthNames[DateTime.now().month - 1]), findsOneWidget);
     });
 
-    testWidgets('a manual tip can be deleted; a Stripe tip cannot', (tester) async {
+    testWidgets('a manual tip opens edit Tip to change or delete it; a Stripe tip does not open', (tester) async {
       await start(tester, admin: true);
       await open(
         tester,
         tips: tipsJson([
-          manualTip(3, '2026-11-02', '🍺', 'Beer', 2000),
+          manualTip(3, '2026-11-02', '🍕', 'Pizza', 2000),
           tip('☕️ Coffee Tip', 289, DateTime(2026, 11, 1, 12)),
         ]),
       );
       await tap(tester, find.text('Tips'));
       await tap(tester, find.text('☕️ Coffee Tip'));
-      expect(find.text('Delete this tip?'), findsNothing);
+      expect(find.byType(AddTipSheet), findsNothing);
 
-      await tap(tester, find.text('🍺 Beer'));
+      await tap(tester, find.text('🍕 Pizza'));
+      expect(find.text('Edit Tip'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Pizza'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '20'), findsOneWidget);
+      expect(find.descendant(of: find.byType(EmojiBox), matching: find.text('🍕')), findsOneWidget);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Pizza'), 'Pizza from Max');
+      backend.answerAt('PUT', '/v1/admin/tips/3', manualTip(3, '2026-11-02', '🍕', 'Pizza from Max', 2000));
+      backend.answerAt('GET', '/v1/tips', tipsJson([manualTip(3, '2026-11-02', '🍕', 'Pizza from Max', 2000)]));
+      await tap(tester, find.text('Save'));
+      final put = backend.requests.lastWhere((r) => r.method == 'PUT');
+      expect(put.url.path, '/v1/admin/tips/3');
+      expect(jsonDecode(put.body), {'date': '2026-11-02', 'emoji': '🍕', 'title': 'Pizza from Max', 'amountCents': 2000});
+      expect(find.text('🍕 Pizza from Max'), findsOneWidget);
+
+      await tap(tester, find.text('🍕 Pizza from Max'));
+      await tap(tester, find.text('Delete'));
       expect(find.text('Delete this tip?'), findsOneWidget);
       backend.answerAt('DELETE', '/v1/admin/tips/3', {'id': 3});
       backend.answerAt('GET', '/v1/tips', tipsJson([tip('☕️ Coffee Tip', 289, DateTime(2026, 11, 1, 12))]));
-      await tap(tester, find.text('Delete'));
+      await tap(tester, find.descendant(of: find.byType(Dialog), matching: find.text('Delete')));
       expect(backend.requests.any((r) => r.method == 'DELETE' && r.url.path == '/v1/admin/tips/3'), isTrue);
-      expect(find.text('🍺 Beer'), findsNothing);
+      expect(find.text('🍕 Pizza from Max'), findsNothing);
       expect(find.text('2.89 \$'), findsWidgets);
     });
   });

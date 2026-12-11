@@ -68,6 +68,8 @@ _Tip _$TipFromJson(Map<String, dynamic> json) => _Tip(
   id: (json['id'] as num?)?.toInt(),
   manual: json['manual'] as bool? ?? false,
   date: json['date'] as String?,
+  emoji: json['emoji'] as String?,
+  title: json['title'] as String?,
 );
 
 Map<String, dynamic> _$TipToJson(_Tip instance) => <String, dynamic>{
@@ -77,6 +79,8 @@ Map<String, dynamic> _$TipToJson(_Tip instance) => <String, dynamic>{
   'id': instance.id,
   'manual': instance.manual,
   'date': instance.date,
+  'emoji': instance.emoji,
+  'title': instance.title,
 };
 
 _TipsSummary _$TipsSummaryFromJson(Map<String, dynamic> json) => _TipsSummary(

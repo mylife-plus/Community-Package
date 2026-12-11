@@ -63,6 +63,14 @@ const maxGithubUrlLength = 300;
   return cents > maxCostCents ? (valid: false, cents: null) : (valid: true, cents: cents);
 }
 
+/// [cents] as the amount field shows it, with the language's decimal mark:
+/// `50`, `49.99` or `49,99`.
+String costInputText(BuildContext context, int cents) {
+  final mark = Localizations.localeOf(context).languageCode == 'en' ? '.' : ',';
+  final rest = cents % 100;
+  return rest == 0 ? '${cents ~/ 100}' : '${cents ~/ 100}$mark${rest.toString().padLeft(2, '0')}';
+}
+
 /// Whether [text] (trimmed, not blank) is a link the backend accepts:
 /// https on github.com, with a path, no spaces.
 bool isGithubUrl(String text) {
@@ -102,11 +110,7 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
     if (_filled) return;
     _filled = true;
     final cents = widget.item.costCents;
-    if (cents != null) {
-      final mark = Localizations.localeOf(context).languageCode == 'en' ? '.' : ',';
-      final rest = cents % 100;
-      _cost.text = rest == 0 ? '${cents ~/ 100}' : '${cents ~/ 100}$mark${rest.toString().padLeft(2, '0')}';
-    }
+    if (cents != null) _cost.text = costInputText(context, cents);
   }
 
   @override

@@ -43,10 +43,12 @@ describe('admin only', () => {
       ['POST', '/admin/cost-categories'],
       ['POST', '/admin/costs'],
       ['DELETE', '/admin/costs/1'],
+      ['PUT', '/admin/costs/1'],
       ['POST', '/admin/tips'],
       ['DELETE', '/admin/tips/1'],
+      ['PUT', '/admin/tips/1'],
     ] as const) {
-      const res = await call(method, path, { admin: false, body: method === 'POST' ? {} : undefined });
+      const res = await call(method, path, { admin: false, body: method === 'POST' || method === 'PUT' ? {} : undefined });
       expect(res.status, `${method} ${path}`).toBe(401);
     }
   });
@@ -125,6 +127,50 @@ describe('manual costs', () => {
   });
 });
 
+describe('editing a manual cost', () => {
+  it('replaces every field, keeps its id and moves the total', async () => {
+    const [maintenance] = await categories();
+    const servers = await json<Category>(await call('POST', '/admin/cost-categories', { body: { emoji: '🖥️', name: 'Hosting' } }), 201);
+    const cost = await json<Cost>(
+      await call('POST', '/admin/costs', { body: { date: '2026-11-03', categoryId: maintenance!.id, description: 'Domain', amountCents: 1000 } }),
+      201,
+    );
+    const total = async () => (await json<{ totalCents: number }>(await call('GET', '/costs', { admin: false }))).totalCents;
+    const before = await total();
+
+    const edited = await json<Cost>(
+      await call('PUT', `/admin/costs/${cost.id}`, {
+        body: { date: '2026-11-04', categoryId: servers.id, description: ' Server for a year ', amountCents: 2500 },
+      }),
+    );
+    expect(edited).toMatchObject({ id: cost.id, date: '2026-11-04', description: 'Server for a year', amountCents: 2500, category: servers });
+    expect(await total()).toBe(before + 1500);
+    await json(await call('DELETE', `/admin/costs/${cost.id}`));
+  });
+
+  it('checks like a new cost, and only in its own app', async () => {
+    const [maintenance] = await categories();
+    const [moneyCategory] = await categories('money');
+    const ok = { date: '2026-11-02', categoryId: maintenance!.id, description: 'x', amountCents: 100 };
+    const cost = await json<Cost>(await call('POST', '/admin/costs', { body: ok }), 201);
+    for (const [body, field] of [
+      [{ ...ok, date: '2026-02-30' }, 'date'],
+      [{ ...ok, categoryId: moneyCategory!.id }, 'categoryId'],
+      [{ ...ok, description: ' ' }, 'description'],
+      [{ ...ok, description: 'x'.repeat(101) }, 'description'],
+      [{ ...ok, amountCents: 0 }, 'amountCents'],
+    ] as [Record<string, unknown>, string][]) {
+      const res = await json<{ error: { details: { field: string } } }>(await call('PUT', `/admin/costs/${cost.id}`, { body }), 400);
+      expect(res.error.details.field, JSON.stringify(body)).toBe(field);
+    }
+    expect((await call('PUT', `/admin/costs/${cost.id}`, { app: 'money', body: { ...ok, categoryId: moneyCategory!.id } })).status).toBe(404);
+    expect((await call('PUT', '/admin/costs/99999', { body: ok })).status).toBe(404);
+    const unchanged = (await json<{ manual: Cost[] }>(await call('GET', '/costs', { admin: false }))).manual.find((m) => m.id === cost.id);
+    expect(unchanged).toMatchObject({ date: '2026-11-02', description: 'x', amountCents: 100 });
+    await json(await call('DELETE', `/admin/costs/${cost.id}`));
+  });
+});
+
 describe('manual tips', () => {
   it('adds a tip that mixes into the Tips list by its day and counts in the total; delete takes it out', async () => {
     await env.DB.batch([
@@ -162,5 +208,33 @@ describe('manual tips', () => {
     }
     // 25 characters, counted as the user sees them.
     await json(await call('POST', '/admin/tips', { body: { ...ok, title: '🍺'.repeat(25) } }), 201);
+  });
+});
+
+describe('editing a manual tip', () => {
+  it('replaces every field with the same checks as a new tip; Stripe tips stay as they are', async () => {
+    const ok = { date: '2026-11-05', emoji: '☕️', title: 'Coffee from Max', amountCents: 300 };
+    const tip = await json<TipItem>(await call('POST', '/admin/tips', { body: ok }), 201);
+
+    const edited = await json<TipItem>(
+      await call('PUT', `/admin/tips/${tip.id}`, { body: { date: '2026-11-06', emoji: '🍕', title: ' Pizza from Max ', amountCents: 1200 } }),
+    );
+    expect(edited).toMatchObject({ id: tip.id, manual: true, name: '🍕 Pizza from Max', date: '2026-11-06', amountCents: 1200 });
+    const listed = (await json<{ items: TipItem[] }>(await call('GET', '/tips', { admin: false }))).items.find((t) => t.id === tip.id);
+    expect(listed).toMatchObject({ title: 'Pizza from Max', amountCents: 1200 });
+
+    for (const [body, field] of [
+      [{ ...ok, title: 'x'.repeat(26) }, 'title'],
+      [{ ...ok, emoji: '☕️☕️' }, 'emoji'],
+      [{ ...ok, date: '' }, 'date'],
+      [{ ...ok, amountCents: -5 }, 'amountCents'],
+    ] as [Record<string, unknown>, string][]) {
+      const res = await json<{ error: { details: { field: string } } }>(await call('PUT', `/admin/tips/${tip.id}`, { body }), 400);
+      expect(res.error.details.field).toBe(field);
+    }
+    expect((await call('PUT', `/admin/tips/${tip.id}`, { app: 'money', body: ok })).status).toBe(404);
+    // A Stripe tip has no manual id to edit.
+    expect((await call('PUT', '/admin/tips/cs_a', { body: ok })).status).toBe(400);
+    await json(await call('DELETE', `/admin/tips/${tip.id}`));
   });
 });
