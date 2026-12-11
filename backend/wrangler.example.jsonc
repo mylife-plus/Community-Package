@@ -13,6 +13,12 @@
   "observability": {
     "enabled": true
   },
+  // The one currency of every cost and tip, as a lowercase ISO code ("usd",
+  // "eur"). Every Payment Link price must use it: Stripe payments in another
+  // currency are left out. Defaults to "usd" when not set.
+  "vars": {
+    "CURRENCY": "usd"
+  },
   "d1_databases": [
     {
       "binding": "DB",

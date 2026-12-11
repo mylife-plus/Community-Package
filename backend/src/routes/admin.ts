@@ -9,7 +9,7 @@ import { removeFeedback } from '../lib/similar';
 import { graphemeCount, readJsonBody, readPathId } from '../lib/text';
 import { type OwnComment, deleteCommentStatements } from './comments';
 
-/** Highest cost the admin can set: USD 1,000,000. */
+/** Highest cost the admin can set: 1,000,000 in the backend's currency. */
 export const MAX_COST_CENTS = 100_000_000;
 
 /** Longest GitHub issue link. */

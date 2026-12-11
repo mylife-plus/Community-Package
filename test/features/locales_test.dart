@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:community_package/community_package.dart';
 import 'package:community_package/src/core/di/community_dependencies.dart';
 import 'package:community_package/src/core/identity/admin_token_store.dart';
+import 'package:community_package/src/core/utils/formatters.dart';
 import 'package:community_package/src/core/widgets/refresh_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -264,8 +265,22 @@ void main() {
     expect(fr.yearsAgo(1), 'il y a 1 an');
     expect(pt.yearsAgo(2), 'há 2 anos');
 
-    expect(de.costUsd('12.50'), '12,50 \$');
-    expect(fr.costUsd('50'), '50 \$');
+    expect(de.costAmount('12.50', '\$'), '12,50 \$');
+    expect(fr.costAmount('50', '\$'), '50 \$');
+    final en = CommunityLocalizations.forLocale(const Locale('en'));
+    for (final (l, usd, eur) in [
+      (en, '12.50 \$', '12.50 €'),
+      (de, '12,50 \$', '12,50 €'),
+      (es, '12,50 \$', '12,50 €'),
+      (fr, '12,50 \$', '12,50 €'),
+      (pt, '12,50 \$', '12,50 €'),
+    ]) {
+      expect(formatAmount(l, 1250, 'usd'), usd);
+      expect(formatAmount(l, 1250, 'eur'), eur);
+      expect(formatAmount(l, 5000, 'eur'), '50 €');
+    }
+    expect(formatAmount(en, 905, 'gbp'), '9.05 GBP');
+    expect(currencySymbol('EUR'), '€');
 
     expect(de.commentCount(1), '1 Kommentar');
     expect(fr.commentCount(0), '0 commentaire');

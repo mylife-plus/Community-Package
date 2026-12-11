@@ -703,4 +703,64 @@ void main() {
       }
     }
   });
+
+  group('currency', () {
+    Map<String, dynamic> eurCosts() {
+      final costs = costsJson({2: 5000, 7: 30});
+      return {
+        ...costs,
+        'currency': 'eur',
+        'totalCents': 5030 + 700,
+        'items': [for (final i in costs['items'] as List) {...i as Map<String, dynamic>, 'currency': 'eur'}],
+        'manual': [manualCost(5, '2026-11-01', 'Server', 700)],
+      };
+    }
+
+    testWidgets('a EUR backend: totals, cards, manual costs and tips show €', (tester) async {
+      await start(tester);
+      final now = DateTime.now();
+      await open(
+        tester,
+        costs: eurCosts(),
+        tips: {...tipsJson([tip('☕️ Coffee Tip', 289, now.subtract(const Duration(hours: 1)))]), 'currency': 'eur'},
+      );
+      expect(find.text('57.30 €'), findsOneWidget);
+      expect(find.text('💰 50 €'), findsOneWidget);
+      expect(find.text('7 €'), findsOneWidget);
+      expect(find.textContaining('\$'), findsNothing);
+
+      await tap(tester, find.text('Tips'));
+      expect(find.text('2.89 €'), findsWidgets);
+      expect(find.textContaining('\$'), findsNothing);
+    });
+
+    testWidgets('German with EUR: decimal comma, € after the amount', (tester) async {
+      await start(tester, locale: const Locale('de'));
+      await open(tester, costs: eurCosts(), row: CommunityLocalizations.forLocale(const Locale('de')).costsTips);
+      expect(find.text('57,30 €'), findsOneWidget);
+      expect(find.text('💰 0,30 €'), findsOneWidget);
+    });
+
+    testWidgets('admin add Cost and add Tip show the backend\'s currency', (tester) async {
+      await start(tester, admin: true);
+      await open(tester, costs: eurCosts(), tips: {...tipsJson([]), 'currency': 'eur'});
+      backend.answerAt('GET', '/v1/admin/cost-categories', _categories);
+      await tap(tester, find.byTooltip('add Cost'));
+      expect(find.descendant(of: find.byType(AddCostSheet), matching: find.text('€')), findsOneWidget);
+      await tap(tester, find.text('Cancel'));
+
+      await tap(tester, find.text('Tips'));
+      await tap(tester, find.byTooltip('add Tip'));
+      expect(find.descendant(of: find.byType(AddTipSheet), matching: find.text('€')), findsOneWidget);
+    });
+
+    testWidgets('without a currency in the answer, amounts show \$', (tester) async {
+      await start(tester, admin: true);
+      await open(tester, costs: costsJson({2: 5000}));
+      expect(find.text('50 \$'), findsWidgets);
+      backend.answerAt('GET', '/v1/admin/cost-categories', _categories);
+      await tap(tester, find.byTooltip('add Cost'));
+      expect(find.descendant(of: find.byType(AddCostSheet), matching: find.text('\$')), findsOneWidget);
+    });
+  });
 }

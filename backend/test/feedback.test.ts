@@ -137,6 +137,7 @@ describe('GET /v1/feedback list', () => {
       lang: 'en',
       status: null,
       costCents: null,
+      currency: 'usd',
       githubUrl: null,
       screenPath: 'Inventory > Sell Item > Add Item',
       steps: ['Tap plus', 'Add an item'],

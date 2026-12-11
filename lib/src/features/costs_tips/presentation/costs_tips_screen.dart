@@ -27,7 +27,8 @@ import 'costs_tips_controller.dart';
 
 /// Costs & Tips (Settings-19, -21): the Tip button opens the app's Stripe
 /// Payment Link; the switch shows the costs (feedback with a cost set by
-/// the admin) or the tips by year and month. All amounts in USD.
+/// the admin) or the tips by year and month. All amounts in the backend's
+/// one currency.
 ///
 /// The admin also gets a + next to Total, for a cost that belongs to no
 /// feedback (Settings-20) or a tip given outside Stripe (Settings-22), and
@@ -144,11 +145,12 @@ class CostsTipsScreen extends StatelessWidget {
           (_) =>
               controller.tab == CostsTipsTab.costs
                   ? AddCostSheet(
+                    currency: controller.costs?.currency ?? defaultCurrency,
                     loadCategories: controller.loadCategories,
                     addCategory: controller.addCategory,
                     onSave: controller.addCost,
                   )
-                  : AddTipSheet(onSave: controller.addTip),
+                  : AddTipSheet(currency: controller.tips?.currency ?? defaultCurrency, onSave: controller.addTip),
     );
   }
 
@@ -325,6 +327,7 @@ class _TotalRow extends StatelessWidget {
     final isCosts = controller.tab == CostsTipsTab.costs;
     final totalCents = isCosts ? controller.costs?.totalCents : controller.tips?.totalCents;
     if (totalCents == null) return const SizedBox.shrink();
+    final currency = (isCosts ? controller.costs?.currency : controller.tips?.currency) ?? defaultCurrency;
     final background = theme.scaffoldBackgroundColor;
     final amountColor = RefreshColors.readable(
       isCosts ? colors.cost : colors.tip,
@@ -337,7 +340,7 @@ class _TotalRow extends StatelessWidget {
       children: [
         Text(l.total, style: RefreshTokens.title(context)),
         const SizedBox(width: CostsTipsScreen._totalGap),
-        Text(formatUsd(l, totalCents), style: RefreshTokens.title(context, color: amountColor)),
+        Text(formatAmount(l, totalCents, currency), style: RefreshTokens.title(context, color: amountColor)),
       ],
     );
     if (!controller.isAdmin) return Center(child: total);
@@ -450,6 +453,7 @@ class _CostsBody extends StatelessWidget {
                   ManualCostEntry(:final cost) => ManualCostRow(
                     key: ValueKey('cost-${cost.id}'),
                     cost: cost,
+                    currency: controller.costs?.currency ?? defaultCurrency,
                     onTap: controller.isAdmin ? () => onDelete(cost) : null,
                   ),
                 },
@@ -498,6 +502,7 @@ class _TipsBody extends StatelessWidget {
           child: CommunityMessage(emoji: '🧧', title: l.emptyTipsTitle, body: l.emptyTipsBody),
         );
       case LoadingState.success:
+        final currency = controller.tips?.currency ?? defaultCurrency;
         final rows = <Widget>[];
         for (final year in controller.tipYears) {
           final yearCollapsed = controller.isYearCollapsed(year.year);
@@ -505,6 +510,7 @@ class _TipsBody extends StatelessWidget {
             TipGroupHeader(
               label: '${year.year}',
               totalCents: year.totalCents,
+              currency: currency,
               collapsed: yearCollapsed,
               onTap: () => controller.toggleYear(year.year),
             ),
@@ -516,6 +522,7 @@ class _TipsBody extends StatelessWidget {
               TipGroupHeader(
                 label: l.monthNames[month.month - 1],
                 totalCents: month.totalCents,
+                currency: currency,
                 collapsed: monthCollapsed,
                 onTap: () => controller.toggleMonth(month.year, month.month),
                 nested: true,
@@ -525,7 +532,13 @@ class _TipsBody extends StatelessWidget {
             rows.add(const SizedBox(height: TipGroupHeader.firstRowGap));
             for (final tip in month.tips) {
               rows
-                ..add(TipRow(tip: tip, onTap: controller.isAdmin && tip.manual ? () => onDelete(tip) : null))
+                ..add(
+                  TipRow(
+                    tip: tip,
+                    currency: currency,
+                    onTap: controller.isAdmin && tip.manual ? () => onDelete(tip) : null,
+                  ),
+                )
                 ..add(const SizedBox(height: TipGroupHeader.rowGap));
             }
           }
@@ -556,6 +569,7 @@ class TipGroupHeader extends StatelessWidget {
     super.key,
     required this.label,
     required this.totalCents,
+    required this.currency,
     required this.collapsed,
     required this.onTap,
     this.nested = false,
@@ -570,6 +584,9 @@ class TipGroupHeader extends StatelessWidget {
 
   final String label;
   final int totalCents;
+
+  /// The tips' currency, a lowercase ISO code.
+  final String currency;
   final bool collapsed;
   final VoidCallback onTap;
 
@@ -628,7 +645,7 @@ class TipGroupHeader extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  formatUsd(l, totalCents),
+                  formatAmount(l, totalCents, currency),
                   style: RefreshTokens.body(context, color: green, weight: FontWeight.w600),
                 ),
               ],
@@ -644,9 +661,12 @@ class TipGroupHeader extends StatelessWidget {
 /// Medium, age in the secondary text size, amount 15 SemiBold in green. [onTap] is the admin deleting a manual
 /// tip.
 class TipRow extends StatelessWidget {
-  const TipRow({super.key, required this.tip, this.onTap});
+  const TipRow({super.key, required this.tip, required this.currency, this.onTap});
 
   final Tip tip;
+
+  /// The tip's currency, a lowercase ISO code.
+  final String currency;
   final VoidCallback? onTap;
 
   static const height = 56.0;
@@ -658,6 +678,7 @@ class TipRow extends StatelessWidget {
       label: tip.name,
       age: tip.manual ? formatDayAge(l, tip.localTime) : formatAge(l, tip.createdAt),
       amountCents: tip.amountCents,
+      currency: currency,
       color: CommunityColors.of(context).tip,
       onTap: onTap,
     );
@@ -668,9 +689,12 @@ class TipRow extends StatelessWidget {
 /// (not in Figma) with the category's emoji, the description and the
 /// amount in red. [onTap] is the admin deleting it.
 class ManualCostRow extends StatelessWidget {
-  const ManualCostRow({super.key, required this.cost, this.onTap});
+  const ManualCostRow({super.key, required this.cost, required this.currency, this.onTap});
 
   final ManualCost cost;
+
+  /// The cost's currency, a lowercase ISO code.
+  final String currency;
   final VoidCallback? onTap;
 
   @override
@@ -680,6 +704,7 @@ class ManualCostRow extends StatelessWidget {
       label: '${cost.category.emoji} ${cost.description}',
       age: formatDayAge(l, cost.day),
       amountCents: cost.amountCents,
+      currency: currency,
       color: CommunityColors.of(context).cost,
       onTap: onTap,
       semanticsHint: cost.category.name,
@@ -695,6 +720,7 @@ class AmountRow extends StatelessWidget {
     required this.label,
     required this.age,
     required this.amountCents,
+    required this.currency,
     required this.color,
     this.onTap,
     this.semanticsHint,
@@ -703,6 +729,9 @@ class AmountRow extends StatelessWidget {
   final String label;
   final String age;
   final int amountCents;
+
+  /// The amount's currency, a lowercase ISO code.
+  final String currency;
 
   /// The amount's colour, raised to 4.5:1 on the card when needed.
   final Color color;
@@ -763,7 +792,7 @@ class AmountRow extends StatelessWidget {
                       ),
                       const SizedBox(width: _ageGap),
                       Text(
-                        formatUsd(l, amountCents),
+                        formatAmount(l, amountCents, currency),
                         style: RefreshTokens.body(
                           context,
                           weight: FontWeight.w600,

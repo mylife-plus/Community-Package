@@ -215,6 +215,14 @@ void main() {
     }
   });
 
+  testWidgets('Admin edit sheet: the cost shows the item\'s currency', (tester) async {
+    final eur = FeedbackItem.fromJson({...feedbackJson(3, costCents: 5000), 'currency': 'eur'});
+    await pumpLocalized(tester, _opener((_) => AdminEditFeedbackSheet(item: eur)), locale: 'de');
+    await _open(tester);
+    expect(find.text('€'), findsOneWidget);
+    expect(find.text('\$'), findsNothing);
+  });
+
   group('Edit Feedback sheet', () {
     final item = FeedbackItem.fromJson(feedbackJson(3, type: 'idea', isMine: true));
     for (final MapEntry(key: name, value: theme) in hostThemes.entries) {

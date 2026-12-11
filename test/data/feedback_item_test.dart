@@ -1,3 +1,4 @@
+import 'package:community_package/src/data/models/costs_tips.dart';
 import 'package:community_package/src/data/models/feedback_item.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,5 +39,20 @@ void main() {
 
     expect(FeedbackPage.fromJson(page.toJson()), page);
     expect(page.items.map((i) => i.number), [3, 2, 1]);
+  });
+
+  test('reads the currency, usd when the backend leaves it out', () {
+    expect(FeedbackItem.fromJson(feedbackJson(1, costCents: 500)).currency, 'usd');
+    expect(FeedbackItem.fromJson({...feedbackJson(1, costCents: 500), 'currency': 'eur'}).currency, 'eur');
+  });
+
+  test('costs and tips read their currency, usd when left out', () {
+    expect(CostsSummary.fromJson({'totalCents': 0}).currency, 'usd');
+    expect(CostsSummary.fromJson({'totalCents': 0, 'currency': 'eur'}).currency, 'eur');
+    expect(TipsSummary.fromJson({'totalCents': 0}).currency, 'usd');
+    final tips = TipsSummary.fromJson({'totalCents': 0, 'currency': 'eur'});
+    expect(tips.currency, 'eur');
+    // Saved and read back (offline cache) keeps it.
+    expect(TipsSummary.fromJson(tips.toJson()).currency, 'eur');
   });
 }

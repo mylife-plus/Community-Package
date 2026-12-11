@@ -16,7 +16,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CostsSummary {
 
- int get totalCents; List<FeedbackItem> get items;/// Costs that belong to no feedback.
+ int get totalCents;/// The currency of every amount here, the backend's one currency.
+ String get currency; List<FeedbackItem> get items;/// Costs that belong to no feedback.
  List<ManualCost> get manual;
 /// Create a copy of CostsSummary
 /// with the given fields replaced by the non-null parameter values.
@@ -31,20 +32,20 @@ $CostsSummaryCopyWith<CostsSummary> get copyWith => _$CostsSummaryCopyWithImpl<C
 @override
 bool operator ==(Object other) {
   final _this = this as CostsSummary;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CostsSummary&&(identical(other.totalCents, _this.totalCents) || other.totalCents == _this.totalCents)&&const DeepCollectionEquality().equals(other.items, _this.items)&&const DeepCollectionEquality().equals(other.manual, _this.manual));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CostsSummary&&(identical(other.totalCents, _this.totalCents) || other.totalCents == _this.totalCents)&&(identical(other.currency, _this.currency) || other.currency == _this.currency)&&const DeepCollectionEquality().equals(other.items, _this.items)&&const DeepCollectionEquality().equals(other.manual, _this.manual));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as CostsSummary;
-  return Object.hash(runtimeType,_this.totalCents,const DeepCollectionEquality().hash(_this.items),const DeepCollectionEquality().hash(_this.manual));
+  return Object.hash(runtimeType,_this.totalCents,_this.currency,const DeepCollectionEquality().hash(_this.items),const DeepCollectionEquality().hash(_this.manual));
 }
 
 @override
 String toString() {
   final _this = this as CostsSummary;
-  return 'CostsSummary(totalCents: ${_this.totalCents}, items: ${_this.items}, manual: ${_this.manual})';
+  return 'CostsSummary(totalCents: ${_this.totalCents}, currency: ${_this.currency}, items: ${_this.items}, manual: ${_this.manual})';
 }
 
 
@@ -55,7 +56,7 @@ abstract mixin class $CostsSummaryCopyWith<$Res>  {
   factory $CostsSummaryCopyWith(CostsSummary value, $Res Function(CostsSummary) _then) = _$CostsSummaryCopyWithImpl;
 @useResult
 $Res call({
- int totalCents, List<FeedbackItem> items, List<ManualCost> manual
+ int totalCents, String currency, List<FeedbackItem> items, List<ManualCost> manual
 });
 
 
@@ -72,10 +73,11 @@ class _$CostsSummaryCopyWithImpl<$Res>
 
 /// Create a copy of CostsSummary
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? totalCents = null,Object? items = null,Object? manual = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? totalCents = null,Object? currency = null,Object? items = null,Object? manual = null,}) {
   return _then(CostsSummary(
 totalCents: null == totalCents ? _self.totalCents : totalCents // ignore: cast_nullable_to_non_nullable
-as int,items: null == items ? _self.items : items // ignore: cast_nullable_to_non_nullable
+as int,currency: null == currency ? _self.currency : currency // ignore: cast_nullable_to_non_nullable
+as String,items: null == items ? _self.items : items // ignore: cast_nullable_to_non_nullable
 as List<FeedbackItem>,manual: null == manual ? _self.manual : manual // ignore: cast_nullable_to_non_nullable
 as List<ManualCost>,
   ));
@@ -162,10 +164,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int totalCents,  List<FeedbackItem> items,  List<ManualCost> manual)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int totalCents,  String currency,  List<FeedbackItem> items,  List<ManualCost> manual)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CostsSummary() when $default != null:
-return $default(_that.totalCents,_that.items,_that.manual);case _:
+return $default(_that.totalCents,_that.currency,_that.items,_that.manual);case _:
   return orElse();
 
 }
@@ -183,10 +185,10 @@ return $default(_that.totalCents,_that.items,_that.manual);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int totalCents,  List<FeedbackItem> items,  List<ManualCost> manual)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int totalCents,  String currency,  List<FeedbackItem> items,  List<ManualCost> manual)  $default,) {final _that = this;
 switch (_that) {
 case _CostsSummary():
-return $default(_that.totalCents,_that.items,_that.manual);case _:
+return $default(_that.totalCents,_that.currency,_that.items,_that.manual);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -203,10 +205,10 @@ return $default(_that.totalCents,_that.items,_that.manual);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int totalCents,  List<FeedbackItem> items,  List<ManualCost> manual)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int totalCents,  String currency,  List<FeedbackItem> items,  List<ManualCost> manual)?  $default,) {final _that = this;
 switch (_that) {
 case _CostsSummary() when $default != null:
-return $default(_that.totalCents,_that.items,_that.manual);case _:
+return $default(_that.totalCents,_that.currency,_that.items,_that.manual);case _:
   return null;
 
 }
@@ -218,10 +220,12 @@ return $default(_that.totalCents,_that.items,_that.manual);case _:
 @JsonSerializable()
 
 class _CostsSummary extends CostsSummary {
-  const _CostsSummary({required this.totalCents,  List<FeedbackItem> items = const <FeedbackItem>[],  List<ManualCost> manual = const <ManualCost>[]}): _items = items,_manual = manual,super._();
+  const _CostsSummary({required this.totalCents, this.currency = defaultCurrency,  List<FeedbackItem> items = const <FeedbackItem>[],  List<ManualCost> manual = const <ManualCost>[]}): _items = items,_manual = manual,super._();
   factory _CostsSummary.fromJson(Map<String, dynamic> json) => _$CostsSummaryFromJson(json);
 
 @override final  int totalCents;
+/// The currency of every amount here, the backend's one currency.
+@override@JsonKey() final  String currency;
  final  List<FeedbackItem> _items;
 @override@JsonKey() List<FeedbackItem> get items {
   if (_items is EqualUnmodifiableListView) return _items;
@@ -252,18 +256,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CostsSummary&&(identical(other.totalCents, totalCents) || other.totalCents == totalCents)&&const DeepCollectionEquality().equals(other.items, _items)&&const DeepCollectionEquality().equals(other.manual, _manual));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CostsSummary&&(identical(other.totalCents, totalCents) || other.totalCents == totalCents)&&(identical(other.currency, currency) || other.currency == currency)&&const DeepCollectionEquality().equals(other.items, _items)&&const DeepCollectionEquality().equals(other.manual, _manual));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,totalCents,const DeepCollectionEquality().hash(_items),const DeepCollectionEquality().hash(_manual));
+    return Object.hash(runtimeType,totalCents,currency,const DeepCollectionEquality().hash(_items),const DeepCollectionEquality().hash(_manual));
 }
 
 @override
 String toString() {
-    return 'CostsSummary(totalCents: $totalCents, items: $items, manual: $manual)';
+    return 'CostsSummary(totalCents: $totalCents, currency: $currency, items: $items, manual: $manual)';
 }
 
 
@@ -274,7 +278,7 @@ abstract mixin class _$CostsSummaryCopyWith<$Res> implements $CostsSummaryCopyWi
   factory _$CostsSummaryCopyWith(_CostsSummary value, $Res Function(_CostsSummary) _then) = __$CostsSummaryCopyWithImpl;
 @override @useResult
 $Res call({
- int totalCents, List<FeedbackItem> items, List<ManualCost> manual
+ int totalCents, String currency, List<FeedbackItem> items, List<ManualCost> manual
 });
 
 
@@ -291,10 +295,11 @@ class __$CostsSummaryCopyWithImpl<$Res>
 
 /// Create a copy of CostsSummary
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? totalCents = null,Object? items = null,Object? manual = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? totalCents = null,Object? currency = null,Object? items = null,Object? manual = null,}) {
   return _then(_CostsSummary(
 totalCents: null == totalCents ? _self.totalCents : totalCents // ignore: cast_nullable_to_non_nullable
-as int,items: null == items ? _self._items : items // ignore: cast_nullable_to_non_nullable
+as int,currency: null == currency ? _self.currency : currency // ignore: cast_nullable_to_non_nullable
+as String,items: null == items ? _self._items : items // ignore: cast_nullable_to_non_nullable
 as List<FeedbackItem>,manual: null == manual ? _self._manual : manual // ignore: cast_nullable_to_non_nullable
 as List<ManualCost>,
   ));
@@ -1178,7 +1183,8 @@ as String?,
 /// @nodoc
 mixin _$TipsSummary {
 
- int get totalCents; List<Tip> get items;/// When the backend last read Stripe for this app.
+ int get totalCents;/// The currency of every amount here, the backend's one currency.
+ String get currency; List<Tip> get items;/// When the backend last read Stripe for this app.
  DateTime? get checkedAt;/// Only on a pull-to-refresh answer; never saved.
 @JsonKey(includeToJson: false, unknownEnumValue: JsonKey.nullForUndefinedEnumValue) TipsRefresh? get refresh;
 /// Create a copy of TipsSummary
@@ -1194,20 +1200,20 @@ $TipsSummaryCopyWith<TipsSummary> get copyWith => _$TipsSummaryCopyWithImpl<Tips
 @override
 bool operator ==(Object other) {
   final _this = this as TipsSummary;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TipsSummary&&(identical(other.totalCents, _this.totalCents) || other.totalCents == _this.totalCents)&&const DeepCollectionEquality().equals(other.items, _this.items)&&(identical(other.checkedAt, _this.checkedAt) || other.checkedAt == _this.checkedAt)&&(identical(other.refresh, _this.refresh) || other.refresh == _this.refresh));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TipsSummary&&(identical(other.totalCents, _this.totalCents) || other.totalCents == _this.totalCents)&&(identical(other.currency, _this.currency) || other.currency == _this.currency)&&const DeepCollectionEquality().equals(other.items, _this.items)&&(identical(other.checkedAt, _this.checkedAt) || other.checkedAt == _this.checkedAt)&&(identical(other.refresh, _this.refresh) || other.refresh == _this.refresh));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as TipsSummary;
-  return Object.hash(runtimeType,_this.totalCents,const DeepCollectionEquality().hash(_this.items),_this.checkedAt,_this.refresh);
+  return Object.hash(runtimeType,_this.totalCents,_this.currency,const DeepCollectionEquality().hash(_this.items),_this.checkedAt,_this.refresh);
 }
 
 @override
 String toString() {
   final _this = this as TipsSummary;
-  return 'TipsSummary(totalCents: ${_this.totalCents}, items: ${_this.items}, checkedAt: ${_this.checkedAt}, refresh: ${_this.refresh})';
+  return 'TipsSummary(totalCents: ${_this.totalCents}, currency: ${_this.currency}, items: ${_this.items}, checkedAt: ${_this.checkedAt}, refresh: ${_this.refresh})';
 }
 
 
@@ -1218,7 +1224,7 @@ abstract mixin class $TipsSummaryCopyWith<$Res>  {
   factory $TipsSummaryCopyWith(TipsSummary value, $Res Function(TipsSummary) _then) = _$TipsSummaryCopyWithImpl;
 @useResult
 $Res call({
- int totalCents, List<Tip> items, DateTime? checkedAt,@JsonKey(includeToJson: false, unknownEnumValue: JsonKey.nullForUndefinedEnumValue) TipsRefresh? refresh
+ int totalCents, String currency, List<Tip> items, DateTime? checkedAt,@JsonKey(includeToJson: false, unknownEnumValue: JsonKey.nullForUndefinedEnumValue) TipsRefresh? refresh
 });
 
 
@@ -1235,10 +1241,11 @@ class _$TipsSummaryCopyWithImpl<$Res>
 
 /// Create a copy of TipsSummary
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? totalCents = null,Object? items = null,Object? checkedAt = freezed,Object? refresh = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? totalCents = null,Object? currency = null,Object? items = null,Object? checkedAt = freezed,Object? refresh = freezed,}) {
   return _then(TipsSummary(
 totalCents: null == totalCents ? _self.totalCents : totalCents // ignore: cast_nullable_to_non_nullable
-as int,items: null == items ? _self.items : items // ignore: cast_nullable_to_non_nullable
+as int,currency: null == currency ? _self.currency : currency // ignore: cast_nullable_to_non_nullable
+as String,items: null == items ? _self.items : items // ignore: cast_nullable_to_non_nullable
 as List<Tip>,checkedAt: freezed == checkedAt ? _self.checkedAt : checkedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,refresh: freezed == refresh ? _self.refresh : refresh // ignore: cast_nullable_to_non_nullable
 as TipsRefresh?,
@@ -1326,10 +1333,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int totalCents,  List<Tip> items,  DateTime? checkedAt, @JsonKey(includeToJson: false, unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  TipsRefresh? refresh)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int totalCents,  String currency,  List<Tip> items,  DateTime? checkedAt, @JsonKey(includeToJson: false, unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  TipsRefresh? refresh)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _TipsSummary() when $default != null:
-return $default(_that.totalCents,_that.items,_that.checkedAt,_that.refresh);case _:
+return $default(_that.totalCents,_that.currency,_that.items,_that.checkedAt,_that.refresh);case _:
   return orElse();
 
 }
@@ -1347,10 +1354,10 @@ return $default(_that.totalCents,_that.items,_that.checkedAt,_that.refresh);case
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int totalCents,  List<Tip> items,  DateTime? checkedAt, @JsonKey(includeToJson: false, unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  TipsRefresh? refresh)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int totalCents,  String currency,  List<Tip> items,  DateTime? checkedAt, @JsonKey(includeToJson: false, unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  TipsRefresh? refresh)  $default,) {final _that = this;
 switch (_that) {
 case _TipsSummary():
-return $default(_that.totalCents,_that.items,_that.checkedAt,_that.refresh);case _:
+return $default(_that.totalCents,_that.currency,_that.items,_that.checkedAt,_that.refresh);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1367,10 +1374,10 @@ return $default(_that.totalCents,_that.items,_that.checkedAt,_that.refresh);case
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int totalCents,  List<Tip> items,  DateTime? checkedAt, @JsonKey(includeToJson: false, unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  TipsRefresh? refresh)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int totalCents,  String currency,  List<Tip> items,  DateTime? checkedAt, @JsonKey(includeToJson: false, unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  TipsRefresh? refresh)?  $default,) {final _that = this;
 switch (_that) {
 case _TipsSummary() when $default != null:
-return $default(_that.totalCents,_that.items,_that.checkedAt,_that.refresh);case _:
+return $default(_that.totalCents,_that.currency,_that.items,_that.checkedAt,_that.refresh);case _:
   return null;
 
 }
@@ -1382,10 +1389,12 @@ return $default(_that.totalCents,_that.items,_that.checkedAt,_that.refresh);case
 @JsonSerializable()
 
 class _TipsSummary implements TipsSummary {
-  const _TipsSummary({required this.totalCents,  List<Tip> items = const <Tip>[], this.checkedAt, @JsonKey(includeToJson: false, unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.refresh}): _items = items;
+  const _TipsSummary({required this.totalCents, this.currency = defaultCurrency,  List<Tip> items = const <Tip>[], this.checkedAt, @JsonKey(includeToJson: false, unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.refresh}): _items = items;
   factory _TipsSummary.fromJson(Map<String, dynamic> json) => _$TipsSummaryFromJson(json);
 
 @override final  int totalCents;
+/// The currency of every amount here, the backend's one currency.
+@override@JsonKey() final  String currency;
  final  List<Tip> _items;
 @override@JsonKey() List<Tip> get items {
   if (_items is EqualUnmodifiableListView) return _items;
@@ -1411,18 +1420,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TipsSummary&&(identical(other.totalCents, totalCents) || other.totalCents == totalCents)&&const DeepCollectionEquality().equals(other.items, _items)&&(identical(other.checkedAt, checkedAt) || other.checkedAt == checkedAt)&&(identical(other.refresh, refresh) || other.refresh == refresh));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TipsSummary&&(identical(other.totalCents, totalCents) || other.totalCents == totalCents)&&(identical(other.currency, currency) || other.currency == currency)&&const DeepCollectionEquality().equals(other.items, _items)&&(identical(other.checkedAt, checkedAt) || other.checkedAt == checkedAt)&&(identical(other.refresh, refresh) || other.refresh == refresh));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,totalCents,const DeepCollectionEquality().hash(_items),checkedAt,refresh);
+    return Object.hash(runtimeType,totalCents,currency,const DeepCollectionEquality().hash(_items),checkedAt,refresh);
 }
 
 @override
 String toString() {
-    return 'TipsSummary(totalCents: $totalCents, items: $items, checkedAt: $checkedAt, refresh: $refresh)';
+    return 'TipsSummary(totalCents: $totalCents, currency: $currency, items: $items, checkedAt: $checkedAt, refresh: $refresh)';
 }
 
 
@@ -1433,7 +1442,7 @@ abstract mixin class _$TipsSummaryCopyWith<$Res> implements $TipsSummaryCopyWith
   factory _$TipsSummaryCopyWith(_TipsSummary value, $Res Function(_TipsSummary) _then) = __$TipsSummaryCopyWithImpl;
 @override @useResult
 $Res call({
- int totalCents, List<Tip> items, DateTime? checkedAt,@JsonKey(includeToJson: false, unknownEnumValue: JsonKey.nullForUndefinedEnumValue) TipsRefresh? refresh
+ int totalCents, String currency, List<Tip> items, DateTime? checkedAt,@JsonKey(includeToJson: false, unknownEnumValue: JsonKey.nullForUndefinedEnumValue) TipsRefresh? refresh
 });
 
 
@@ -1450,10 +1459,11 @@ class __$TipsSummaryCopyWithImpl<$Res>
 
 /// Create a copy of TipsSummary
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? totalCents = null,Object? items = null,Object? checkedAt = freezed,Object? refresh = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? totalCents = null,Object? currency = null,Object? items = null,Object? checkedAt = freezed,Object? refresh = freezed,}) {
   return _then(_TipsSummary(
 totalCents: null == totalCents ? _self.totalCents : totalCents // ignore: cast_nullable_to_non_nullable
-as int,items: null == items ? _self._items : items // ignore: cast_nullable_to_non_nullable
+as int,currency: null == currency ? _self.currency : currency // ignore: cast_nullable_to_non_nullable
+as String,items: null == items ? _self._items : items // ignore: cast_nullable_to_non_nullable
 as List<Tip>,checkedAt: freezed == checkedAt ? _self.checkedAt : checkedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,refresh: freezed == refresh ? _self.refresh : refresh // ignore: cast_nullable_to_non_nullable
 as TipsRefresh?,

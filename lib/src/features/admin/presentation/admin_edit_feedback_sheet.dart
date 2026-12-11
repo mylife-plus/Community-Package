@@ -46,7 +46,7 @@ class BlockAuthorEdit extends AdminEditResult {
   const BlockAuthorEdit();
 }
 
-/// Highest cost the backend accepts: USD 1,000,000.
+/// Highest cost the backend accepts: 1,000,000 in its currency.
 const maxCostCents = 100000000;
 
 /// Longest GitHub link the backend accepts.
@@ -215,7 +215,7 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
                         hint: l.cost,
                         label: l.cost,
                         leading: const EmojiText('💰', size: 20),
-                        suffixText: '\$',
+                        suffixText: currencySymbol(widget.item.currency),
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
                         textInputAction: TextInputAction.next,

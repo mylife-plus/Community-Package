@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
 import type { AppEnv } from './context';
+import { currencyOf } from './currency';
 import { Translator } from './translate';
 
 /**
@@ -69,7 +70,7 @@ export type FeedbackRow = {
 };
 
 /** The JSON shape of a feedback item in API responses. */
-export function toFeedbackJson(row: FeedbackRow) {
+export function toFeedbackJson(row: FeedbackRow, currency: string) {
   return {
     number: row.number,
     type: row.type,
@@ -77,6 +78,7 @@ export function toFeedbackJson(row: FeedbackRow) {
     lang: row.lang,
     status: row.status,
     costCents: row.cost_cents,
+    currency,
     githubUrl: row.github_url,
     screenPath: row.screen_path,
     steps: parseSteps(row),
@@ -105,7 +107,8 @@ export function toFeedbackJson(row: FeedbackRow) {
 export async function feedbackJson(c: Context<AppEnv>, rows: FeedbackRow[], translator = new Translator(c)) {
   for (const row of rows) wantFeedback(translator, row);
   await translator.run();
-  return rows.map((row) => translatedFeedbackJson(translator, row));
+  const currency = currencyOf(c.env);
+  return rows.map((row) => translatedFeedbackJson(translator, row, currency));
 }
 
 /** Asks [translator] for the texts of [row] that a reader sees. */
@@ -126,8 +129,8 @@ export function wantFeedback(translator: Translator, row: FeedbackRow): void {
  * not translated keeps its original, and its `text` is rebuilt from the
  * parts. `translation` is null when no part is translated.
  */
-export function translatedFeedbackJson(translator: Translator, row: FeedbackRow) {
-  const json = toFeedbackJson(row);
+export function translatedFeedbackJson(translator: Translator, row: FeedbackRow, currency: string) {
+  const json = toFeedbackJson(row, currency);
   const steps = json.steps;
   if (row.type === 'problem' && steps !== null) {
     const description = row.description === null ? null : translator.get(row.lang, row.description);

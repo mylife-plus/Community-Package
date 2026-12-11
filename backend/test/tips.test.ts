@@ -16,7 +16,7 @@ type Session = {
   customer_details?: unknown;
   line_items: { data: { description: string | null }[] };
 };
-type Tips = { checkedAt: string | null; refresh?: string; totalCents: number; items: { name: string; amountCents: number; createdAt: string }[] };
+type Tips = { checkedAt: string | null; refresh?: string; currency: string; totalCents: number; items: { name: string; amountCents: number; createdAt: string }[] };
 
 let nextId = 1;
 function session(over: Partial<Session> & { created: number }): Session {
@@ -55,6 +55,23 @@ async function getTips(app = 'inventory', query = ''): Promise<Tips> {
   return (await res.json()) as Tips;
 }
 
+/** The Worker's env with `CURRENCY` set to [currency], or left out when undefined. */
+function envWith(currency: string | undefined): Env {
+  const copy = { ...env } as Partial<Env>;
+  if (currency === undefined) delete copy.CURRENCY;
+  else copy.CURRENCY = currency;
+  return copy as Env;
+}
+
+/** GET /v1/tips on a Worker whose `CURRENCY` is [currency]. */
+async function getTipsIn(currency: string | undefined, app = 'inventory'): Promise<Tips> {
+  const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;
+  const req = new Request(`${BASE}/tips?lang=en`, { headers: { 'X-App-Id': app } });
+  const res = await worker.fetch(req, envWith(currency), ctx);
+  expect(res.status).toBe(200);
+  return (await res.json()) as Tips;
+}
+
 async function resetApp(app: string, link: string | null, syncedAt: number | null) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM tips WHERE app_id = ?').bind(app),
@@ -79,7 +96,7 @@ afterEach(() => {
 });
 
 describe('syncTips', () => {
-  it('keeps only paid USD sessions, with the product name, amount and time', async () => {
+  it('keeps only paid sessions in the currency (usd here), with the product name, amount and time', async () => {
     await resetApp('inventory', LINK, null);
     const t = 1_790_000_000;
     fakeStripe([
@@ -97,6 +114,29 @@ describe('syncTips', () => {
       { session_id: 'cs_noname', app_id: 'inventory', name: 'Tip', amount_cents: 500, created_at: (t + 1) * 1000 },
       { session_id: 'cs_paid', app_id: 'inventory', name: '☕️ Coffee Tip', amount_cents: 289, created_at: t * 1000 },
     ]);
+  });
+
+  it('with CURRENCY eur, keeps only the EUR sessions', async () => {
+    await resetApp('inventory', LINK, null);
+    const t = 1_790_000_000;
+    fakeStripe([
+      [
+        session({ id: 'cs_eur', created: t, amount_total: 250, currency: 'eur' }),
+        session({ id: 'cs_usd', created: t, amount_total: 500, currency: 'usd' }),
+      ],
+    ]);
+    expect(await syncTips(envWith('eur'), 'inventory', LINK, t * 1000)).toBe(1);
+    const { results } = await env.DB.prepare('SELECT session_id, amount_cents FROM tips WHERE app_id = ?').bind('inventory').all();
+    expect(results).toEqual([{ session_id: 'cs_eur', amount_cents: 250 }]);
+  });
+
+  it('without CURRENCY, keeps only the USD sessions', async () => {
+    await resetApp('inventory', LINK, null);
+    const t = 1_790_000_000;
+    fakeStripe([[session({ id: 'cs_eur', created: t, currency: 'eur' }), session({ id: 'cs_usd', created: t })]]);
+    expect(await syncTips(envWith(undefined), 'inventory', LINK, t * 1000)).toBe(1);
+    const { results } = await env.DB.prepare('SELECT session_id FROM tips WHERE app_id = ?').bind('inventory').all();
+    expect(results).toEqual([{ session_id: 'cs_usd' }]);
   });
 
   it('asks for complete sessions of the Payment Link with line items, all pages', async () => {
@@ -154,6 +194,7 @@ describe('GET /v1/tips', () => {
     expect(Date.parse(body.checkedAt!)).toBeGreaterThanOrEqual(before);
     expect(body).toEqual({
       checkedAt: body.checkedAt,
+      currency: 'usd',
       totalCents: 1289,
       items: [
         { name: '☕️ Coffee Tip', amountCents: 289, createdAt: new Date(2_000_000_000_000).toISOString() },
@@ -162,6 +203,28 @@ describe('GET /v1/tips', () => {
     });
     expect(JSON.stringify(body)).not.toContain('example.com');
     expect(JSON.stringify(body)).not.toContain('cs_');
+  });
+
+  it('says the currency: CURRENCY in lowercase, usd when not set', async () => {
+    await resetApp('money', null, null);
+    expect((await getTipsIn('eur', 'money')).currency).toBe('eur');
+    expect((await getTipsIn('EUR', 'money')).currency).toBe('eur');
+    expect((await getTipsIn(undefined, 'money')).currency).toBe('usd');
+    expect((await getTipsIn('', 'money')).currency).toBe('usd');
+  });
+
+  it('with CURRENCY eur, lists the EUR tips and leaves out the USD ones', async () => {
+    await resetApp('inventory', LINK, null);
+    fakeStripe([
+      [
+        session({ id: 'cs_eur_tip', created: 2_000_000_000, amount_total: 300, currency: 'eur' }),
+        session({ id: 'cs_usd_tip', created: 2_000_000_000, amount_total: 500, currency: 'usd' }),
+      ],
+    ]);
+    const body = await getTipsIn('eur');
+    expect(body.currency).toBe('eur');
+    expect(body.totalCents).toBe(300);
+    expect(body.items).toHaveLength(1);
   });
 
   it('serves the cache without calling Stripe while it is fresh', async () => {
@@ -225,7 +288,7 @@ describe('GET /v1/tips', () => {
   it('never calls Stripe for an app without a Payment Link', async () => {
     await resetApp('money', null, null);
     const { spy } = fakeStripe([[]]);
-    expect(await getTips('money')).toEqual({ checkedAt: null, totalCents: 0, items: [] });
+    expect(await getTips('money')).toEqual({ checkedAt: null, currency: 'usd', totalCents: 0, items: [] });
     expect(spy).not.toHaveBeenCalled();
   });
 

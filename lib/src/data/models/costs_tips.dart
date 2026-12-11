@@ -13,6 +13,9 @@ abstract class CostsSummary with _$CostsSummary {
 
   const factory CostsSummary({
     required int totalCents,
+
+    /// The currency of every amount here, the backend's one currency.
+    @Default(defaultCurrency) String currency,
     @Default(<FeedbackItem>[]) List<FeedbackItem> items,
 
     /// Costs that belong to no feedback.
@@ -112,6 +115,9 @@ enum TipsRefresh {
 abstract class TipsSummary with _$TipsSummary {
   const factory TipsSummary({
     required int totalCents,
+
+    /// The currency of every amount here, the backend's one currency.
+    @Default(defaultCurrency) String currency,
     @Default(<Tip>[]) List<Tip> items,
 
     /// When the backend last read Stripe for this app.

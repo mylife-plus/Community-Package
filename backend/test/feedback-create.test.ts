@@ -57,6 +57,7 @@ describe('POST /v1/feedback', () => {
       lang: 'de',
       status: null,
       costCents: null,
+      currency: 'usd',
       githubUrl: null,
       screenPath: null,
       steps: null,

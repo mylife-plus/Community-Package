@@ -41,6 +41,7 @@ const pickableEmoji = [
 class AddCostSheet extends StatefulWidget {
   const AddCostSheet({
     super.key,
+    required this.currency,
     required this.loadCategories,
     required this.addCategory,
     required this.onSave,
@@ -50,6 +51,9 @@ class AddCostSheet extends StatefulWidget {
   final Future<List<CostCategory>> Function() loadCategories;
   final Future<CostCategory> Function({required String emoji, required String name}) addCategory;
   final Future<AppError?> Function(NewCost cost) onSave;
+
+  /// The backend's currency, a lowercase ISO code; its symbol follows the amount.
+  final String currency;
 
   /// For tests.
   final DateTime? today;
@@ -248,6 +252,7 @@ class _AddCostSheetState extends State<AddCostSheet> {
                 width: AddCostSheet.amountWidth,
                 child: AmountField(
                   controller: _amount,
+                  currency: widget.currency,
                   label: l.cost,
                   color: colors.cost,
                   errorText: _showErrors && _cents == null ? l.invalidCost : null,
@@ -279,9 +284,12 @@ class _CategoryChoice {
 /// "add Tip" (Settings-22, refreshed look): Date, an emoji box and the
 /// Title, and the Tip amount, then Cancel and Save. [onSave] runs like [AddCostSheet.onSave].
 class AddTipSheet extends StatefulWidget {
-  const AddTipSheet({super.key, required this.onSave, this.today});
+  const AddTipSheet({super.key, required this.currency, required this.onSave, this.today});
 
   final Future<AppError?> Function(NewTip tip) onSave;
+
+  /// The backend's currency, a lowercase ISO code; its symbol follows the amount.
+  final String currency;
 
   /// For tests.
   final DateTime? today;
@@ -388,6 +396,7 @@ class _AddTipSheetState extends State<AddTipSheet> {
                   width: AddTipSheet.amountWidth,
                   child: AmountField(
                     controller: _amount,
+                    currency: widget.currency,
                     label: l.tipAmount,
                     color: CommunityColors.of(context).tip,
                     errorText: _showErrors && _cents == null ? l.invalidCost : null,
@@ -672,11 +681,21 @@ Future<String?> showEmojiGrid(BuildContext anchor, {String? selected}) {
 /// One cell of the emoji grid: 44, so six fit across a 320 px phone.
 const _emojiCell = 44.0;
 
-/// An amount in USD with 💰, in [color] (red costs, green tips).
+/// An amount in [currency] with 💰, in [color] (red costs, green tips).
 class AmountField extends StatelessWidget {
-  const AmountField({super.key, required this.controller, required this.label, required this.color, this.errorText});
+  const AmountField({
+    super.key,
+    required this.controller,
+    required this.currency,
+    required this.label,
+    required this.color,
+    this.errorText,
+  });
 
   final TextEditingController controller;
+
+  /// A lowercase ISO code; its symbol follows the amount.
+  final String currency;
   final String label;
   final Color color;
   final String? errorText;
@@ -701,7 +720,7 @@ class AmountField extends StatelessWidget {
         hint: label,
         label: label,
         leading: const EmojiText('💰', size: 20),
-        suffixText: '\$',
+        suffixText: currencySymbol(currency),
         errorText: errorText,
       ).copyWith(suffixStyle: CommunityTextField.textStyle(context)?.copyWith(color: color)),
     );

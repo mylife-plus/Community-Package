@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../lib/context';
+import { currencyOf } from '../lib/currency';
 import { type ManualTipRow, toManualTipJson } from '../lib/manual';
 import { syncTips, TIPS_MIN_REFRESH_MS, TIPS_STALE_MS } from '../lib/stripe';
 
@@ -66,6 +67,7 @@ tips.get('/', async (c) => {
     // When Stripe was last read for this app; null before the first read.
     checkedAt: checkedAt === null ? null : new Date(checkedAt).toISOString(),
     ...(refresh && outcome ? { refresh: outcome } : {}),
+    currency: currencyOf(c.env),
     totalCents,
     items,
   });
