@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -36,11 +37,12 @@ class CommunityNavigator extends StatefulWidget {
   final String initialRoute;
 
   /// Opens the community flow full screen, above the host's bottom bars.
-  /// When it closes, the unread state is asked again, so the host's dots
+  /// Like every package screen, it slides in from the right and back out to
+  /// the right, on iOS and Android alike. When it closes, the unread state is asked again, so the host's dots
   /// match what the user just read.
   static Future<void> open(BuildContext context, {required String initialRoute}) {
     return Navigator.of(context, rootNavigator: true)
-        .push(MaterialPageRoute<void>(builder: (_) => CommunityNavigator(initialRoute: initialRoute)))
+        .push(CupertinoPageRoute<void>(builder: (_) => CommunityNavigator(initialRoute: initialRoute)))
         .whenComplete(() => unawaited(CommunityDependencies.meRepository.refresh()));
   }
 
@@ -154,49 +156,52 @@ class _CommunityNavigatorState extends State<CommunityNavigator> {
     );
   }
 
+  /// Every screen slides in from the right and back out to the right
+  /// ([CupertinoPageRoute]), on Android too, where the host's theme would
+  /// otherwise fade or zoom.
   static Route<void> _route(RouteSettings settings) {
     switch (settings.name) {
       case CommunityRoutes.feedbackList:
-        return MaterialPageRoute<void>(
+        return CupertinoPageRoute<void>(
           settings: settings,
           builder: (_) => const FeedbackListScreen(),
         );
       case CommunityRoutes.myHistory:
-        return MaterialPageRoute<void>(
+        return CupertinoPageRoute<void>(
           settings: settings,
           builder: (_) => const FeedbackListScreen(scope: FeedbackScope.mine),
         );
       case CommunityRoutes.progress:
-        return MaterialPageRoute<void>(
+        return CupertinoPageRoute<void>(
           settings: settings,
           builder: (_) => const FeedbackListScreen(scope: FeedbackScope.progress),
         );
       case CommunityRoutes.costsTips:
-        return MaterialPageRoute<void>(
+        return CupertinoPageRoute<void>(
           settings: settings,
           builder: (_) => const CostsTipsScreen(),
         );
       case CommunityRoutes.newFeedback:
-        return MaterialPageRoute<void>(
+        return CupertinoPageRoute<void>(
           settings: settings,
           builder: (_) => const NewFeedbackScreen(),
         );
       case CommunityRoutes.feedbackDetail:
         final number = settings.arguments;
         if (number is int) {
-          return MaterialPageRoute<void>(
+          return CupertinoPageRoute<void>(
             settings: settings,
             builder: (_) => FeedbackDetailScreen(number: number),
           );
         }
         // Opened without a number: All Feedback instead of a broken screen.
-        return MaterialPageRoute<void>(
+        return CupertinoPageRoute<void>(
           settings: settings,
           builder: (_) => const FeedbackListScreen(),
         );
       case CommunityRoutes.home:
       default:
-        return MaterialPageRoute<void>(
+        return CupertinoPageRoute<void>(
           settings: settings,
           builder: (_) => const CommunityHomeScreen(),
         );
