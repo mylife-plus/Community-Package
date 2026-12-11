@@ -285,6 +285,23 @@ void main() {
       expect(progress().height, cost().height);
     });
 
+    // Johannes, M2 test: a status must never need a cost.
+    for (final (label, json) in [('planned', 'planned'), ('in progress', 'in_progress'), ('done', 'done')]) {
+      testWidgets('"$label" saves without a cost', (tester) async {
+        await open(tester, admin: true, item: feedbackJson(3));
+        await tapAndSettle(tester, pencil);
+        await tapAndSettle(tester, find.bySemanticsLabel('Progress'));
+        await tapAndSettle(tester, find.descendant(of: find.byType(Overlay), matching: find.text(label)).last);
+        backend.answerAt('PATCH', _admin, feedbackJson(3, status: json));
+        await tapAndSettle(tester, find.text('Save'));
+
+        expect(find.byType(AdminEditFeedbackSheet), findsNothing);
+        final patch = backend.requests.lastWhere((r) => r.method == 'PATCH');
+        expect(jsonDecode(patch.body), {'status': json, 'costCents': null, 'githubUrl': null});
+        expect(find.widgetWithText(AppBar, label), findsOneWidget);
+      });
+    }
+
     testWidgets('"no status" clears the status', (tester) async {
       await open(tester, admin: true);
       await tapAndSettle(tester, pencil);
