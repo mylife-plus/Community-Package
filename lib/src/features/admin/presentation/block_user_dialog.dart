@@ -115,7 +115,7 @@ class _BlockUserDialogState extends State<BlockUserDialog> {
                     kind: RefreshButtonKind.secondary,
                     onPressed: () => closePopup(context),
                   ),
-                  end: RefreshButton(label: l.delete, kind: RefreshButtonKind.destructive, onPressed: _confirm),
+                  end: RefreshButton(label: l.blockUser, kind: RefreshButtonKind.destructive, onPressed: _confirm),
                 ),
               ],
             ),

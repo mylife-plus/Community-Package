@@ -288,12 +288,12 @@ void main() {
           }
           final person = tester.widget<Icon>(find.byIcon(Icons.person_outline_rounded));
           expect(RefreshColors.contrast(person.color!, fill), greaterThanOrEqualTo(3));
-          // Cancel left, Delete right, or stacked in that order.
+          // Cancel left, Block user right, or stacked in that order.
           final cancel = tester.getRect(find.text(sentenceCase(l.cancel)));
-          final delete = tester.getRect(find.text(sentenceCase(l.delete)));
-          expect(cancel.left < delete.left || cancel.top < delete.top, isTrue);
+          final block = tester.getRect(find.text(sentenceCase(l.blockUser)));
+          expect(cancel.left < block.left || cancel.top < block.top, isTrue);
           // A wrong entry shows the errors and still fits.
-          await tester.tap(find.text(sentenceCase(l.delete)));
+          await tester.tap(find.text(sentenceCase(l.blockUser)));
           await tester.pumpAndSettle();
           expect(find.text(l.pickViolation), findsOneWidget);
           expect(tester.takeException(), isNull);

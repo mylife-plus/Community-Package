@@ -548,7 +548,7 @@ void main() {
       Rect rect(String label) => tester.getRect(find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first);
       final cancel = rect('Cancel');
       final save = rect('Save');
-      final block = rect('Block User');
+      final block = rect('Block user');
       final delete = rect('Delete');
       if (stacked) {
         for (final r in [block, delete]) {

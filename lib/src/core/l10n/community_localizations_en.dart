@@ -177,7 +177,7 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         timelineCreated: 'Feedback created',
         timelineEdited: 'Feedback edited',
         openGithubIssue: 'Open GitHub issue',
-        blockUser: 'block User',
+        blockUser: 'block user',
         violationTitle: 'Violation',
         selectViolation: 'select Violation',
         blockUserFor: 'block User for',
