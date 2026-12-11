@@ -91,6 +91,7 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
         postedAs: _postedAs,
         errorRateLimited: 'Demasiadas publicações. Tente novamente daqui a pouco.',
         selectScreen: 'escolher um ecrã',
+        selectScreenOptional: 'escolher um ecrã (opcional)',
         stepHint: 'Passo para reproduzir o problema',
         problemDescriptionHint: 'O que correu mal?',
         similarFeedback: 'Feedback semelhante',

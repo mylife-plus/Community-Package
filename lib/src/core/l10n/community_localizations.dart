@@ -83,6 +83,7 @@ class CommunityLocalizations {
     required this.postedAs,
     required this.errorRateLimited,
     required this.selectScreen,
+    required this.selectScreenOptional,
     required this.stepHint,
     required this.problemDescriptionHint,
     required this.similarFeedback,
@@ -328,6 +329,7 @@ class CommunityLocalizations {
     String Function(int number)? postedAs,
     String? errorRateLimited,
     String? selectScreen,
+    String? selectScreenOptional,
     String? stepHint,
     String? problemDescriptionHint,
     String? similarFeedback,
@@ -548,6 +550,7 @@ class CommunityLocalizations {
     postedAs: postedAs ?? this.postedAs,
     errorRateLimited: errorRateLimited ?? this.errorRateLimited,
     selectScreen: selectScreen ?? this.selectScreen,
+    selectScreenOptional: selectScreenOptional ?? this.selectScreenOptional,
     stepHint: stepHint ?? this.stepHint,
     problemDescriptionHint: problemDescriptionHint ?? this.problemDescriptionHint,
     similarFeedback: similarFeedback ?? this.similarFeedback,
@@ -805,6 +808,9 @@ class CommunityLocalizations {
   // Problem form.
   /// The screen picker's field before a screen is chosen, and its title.
   final String selectScreen;
+
+  /// The screen picker of an Improvement, where a screen is optional.
+  final String selectScreenOptional;
 
   /// In an empty step field, after the step's number.
   final String stepHint;

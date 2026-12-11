@@ -92,6 +92,7 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
         postedAs: _postedAs,
         errorRateLimited: 'Trop de publications. Réessayez dans un instant.',
         selectScreen: 'choisir un écran',
+        selectScreenOptional: 'choisir un écran (facultatif)',
         stepHint: 'Étape pour reproduire le problème',
         problemDescriptionHint: "Qu'est-ce qui n'a pas marché ?",
         similarFeedback: 'Feedback similaire',

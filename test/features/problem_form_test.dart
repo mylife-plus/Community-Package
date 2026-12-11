@@ -74,6 +74,7 @@ void main() {
     CommunityConfig config = _config,
     DeviceDetails device = FakeDeviceDetailsSource.sample,
     ThemeData? theme,
+    String topic = 'Problem',
   }) async {
     if (agreed) {
       SharedPreferences.setMockInitialValues({IdentityRepository.rulesAgreedKey: true});
@@ -98,7 +99,7 @@ void main() {
     );
     unawaited(CommunityPackage.openNewFeedback(hostContext));
     await tester.pumpAndSettle();
-    await tapAndSettle(tester, find.text('Problem'));
+    await tapAndSettle(tester, find.text(topic));
   }
 
   Future<void> pickScreen(WidgetTester tester, String name) async {
@@ -553,4 +554,39 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('Improvement screen', () {
+    testWidgets('is optional: Submit works without it, and a picked one is sent', (tester) async {
+      await openProblem(tester, topic: 'Improvement');
+      expect(find.text('Select a screen (optional)'), findsOneWidget);
+      expect(find.byType(ProblemStepField), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'Bigger totals');
+      await tester.pump();
+      expect(tester.widget<RefreshButton>(submit).onPressed, isNotNull);
+
+      await pickScreen(tester, 'Sell Items');
+      expect(find.text('Inventory → Sell Items'), findsOneWidget);
+      backend.answer({...feedbackJson(26, type: 'improvement'), 'screenPath': 'Inventory > Sell Items'}, status: 201);
+      backend.answer(pageJson([26]));
+      await tapAndSettle(tester, submit);
+
+      final post = backend.requests.firstWhere((r) => r.method == 'POST' && r.url.path == '/v1/feedback');
+      expect(jsonDecode(post.body), {'type': 'improvement', 'text': 'Bigger totals', 'screenPath': 'Inventory > Sell Items'});
+    });
+
+    testWidgets('an Idea has no screen picker', (tester) async {
+      await openProblem(tester, topic: 'Idea');
+      expect(find.byType(ScreenPickerField), findsNothing);
+    });
+
+    testWidgets('an app without screens asks none', (tester) async {
+      await openProblem(
+        tester,
+        topic: 'Improvement',
+        config: const CommunityConfig(backendUrl: 'https://example.com', appId: 'inventory'),
+      );
+      expect(find.byType(ScreenPickerField), findsNothing);
+    });
+  });
 }

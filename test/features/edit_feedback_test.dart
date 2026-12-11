@@ -289,6 +289,34 @@ void main() {
       expect(sheet, findsNothing);
     });
 
+    testWidgets('changes an Improvement\'s optional screen; an Idea has no picker', (tester) async {
+      await open(
+        tester,
+        item: {...feedbackJson(3, type: 'improvement', isMine: true), 'screenPath': 'Inventory > Sell Items'},
+        screens: const [
+          ScreenNode('Inventory', children: [ScreenNode('Sell Items'), ScreenNode('Edit Item')]),
+        ],
+        size: const Size(390, 1000),
+      );
+      await tapAndSettle(tester, pencil);
+      expect(find.descendant(of: sheet, matching: find.text('Inventory → Sell Items')), findsOneWidget);
+
+      await tapAndSettle(tester, find.descendant(of: sheet, matching: find.byType(ScreenPickerField)));
+      await tapAndSettle(tester, find.descendant(of: find.byType(ScreenPickerSheet), matching: find.text('Edit Item')));
+      backend.answerAt('PATCH', _item, {...feedbackJson(3, type: 'improvement', isMine: true), 'screenPath': 'Inventory > Edit Item'});
+      await tapAndSettle(tester, saveButton);
+      expect(jsonDecode(backend.requests.lastWhere((r) => r.method == 'PATCH').body), {'screenPath': 'Inventory > Edit Item'});
+
+      // As an Idea, the picker goes.
+      await tapAndSettle(tester, pencil);
+      await tapAndSettle(tester, find.bySemanticsLabel('Type'));
+      await tapAndSettle(
+        tester,
+        find.descendant(of: find.byType(Overlay), matching: find.text(feedbackTypeLabel(l, FeedbackType.idea))).last,
+      );
+      expect(find.descendant(of: sheet, matching: find.byType(ScreenPickerField)), findsNothing);
+    });
+
     testWidgets('cannot save a Problem without a step', (tester) async {
       await open(tester, item: {...problemJson(), 'steps': ['Tap plus'], 'text': 'It crashes\n\n1. Tap plus'});
       await tapAndSettle(tester, pencil);

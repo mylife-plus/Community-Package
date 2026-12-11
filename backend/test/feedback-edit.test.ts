@@ -101,6 +101,21 @@ describe('PATCH /v1/feedback/:number', () => {
     expect(((await search.json()) as { items: Item[] }).items.map((i) => i.number)).toContain(f.number);
   });
 
+  it('changes an Improvement\'s screen, and drops it when it becomes an Idea', async () => {
+    const f = await seed({ type: 'improvement', text: 'Bigger totals' });
+    const set = await request('PATCH', `/feedback/${f.number}`, { anonId: f.author }, { screenPath: 'Inventory > Sell Items' });
+    expect(await set.json()).toMatchObject({ type: 'improvement', screenPath: 'Inventory > Sell Items' });
+    // Other edits keep it.
+    const text = await request('PATCH', `/feedback/${f.number}`, { anonId: f.author }, { text: 'Much bigger totals' });
+    expect(await text.json()).toMatchObject({ screenPath: 'Inventory > Sell Items' });
+    const idea = await request('PATCH', `/feedback/${f.number}`, { anonId: f.author }, { type: 'idea' });
+    expect(await idea.json()).toMatchObject({ type: 'idea', screenPath: null });
+    // An Idea ignores a screen.
+    const ignored = await request('PATCH', `/feedback/${f.number}`, { anonId: f.author }, { screenPath: 'Inventory' });
+    expect(await ignored.json()).toMatchObject({ screenPath: null });
+    expect(await kinds(f.number)).toEqual(['created', 'edited', 'edited', 'edited']);
+  });
+
   it('saving the same values changes nothing and adds no event', async () => {
     const f = await seed({ type: 'idea', text: 'Same' });
     const res = await request('PATCH', `/feedback/${f.number}`, { anonId: f.author }, { type: 'idea', text: ' Same ' });

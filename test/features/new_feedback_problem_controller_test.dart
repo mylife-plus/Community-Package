@@ -260,7 +260,7 @@ void main() {
     expect(controller.hasInput, isTrue);
   });
 
-  test('switching topic keeps the input, and Improvement sends only its text', () async {
+  test('switching topic keeps the input; an Improvement sends its text and screen', () async {
     final controller = problem();
     type(controller, 0, 'Tap plus');
     controller
@@ -272,7 +272,32 @@ void main() {
     controller.beginSubmit();
     await controller.send();
 
-    expect(jsonDecode(backend.requests.single.body), {'type': 'improvement', 'text': 'Totals'});
+    expect(jsonDecode(backend.requests.single.body), {
+      'type': 'improvement',
+      'text': 'Totals',
+      'screenPath': 'Inventory > Sell Items > Add Items',
+    });
     expect(controller.filledSteps, ['Tap plus']);
+  });
+
+  test('an Improvement needs no screen', () async {
+    final improvement = start()
+      ..chooseType(FeedbackType.improvement)
+      ..textController.text = 'Totals';
+    expect(improvement.canSubmit, isTrue);
+    backend.answer(feedbackJson(26, type: 'improvement'), status: 201);
+    improvement.beginSubmit();
+    await improvement.send();
+    expect(jsonDecode(backend.requests.single.body), {'type': 'improvement', 'text': 'Totals'});
+  });
+
+  test('an Idea never sends a screen', () async {
+    final idea = problem()
+      ..chooseType(FeedbackType.idea)
+      ..textController.text = 'Dark icons';
+    backend.answer(feedbackJson(27), status: 201);
+    idea.beginSubmit();
+    await idea.send();
+    expect(jsonDecode(backend.requests.single.body), {'type': 'idea', 'text': 'Dark icons'});
   });
 }

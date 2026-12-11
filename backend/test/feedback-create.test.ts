@@ -81,6 +81,25 @@ describe('POST /v1/feedback', () => {
     expect(await nextNumber('inventory')).toBe(27);
   });
 
+  it('keeps an Improvement\'s optional screen, never an Idea\'s', async () => {
+    const improvement = await post({ type: 'improvement', text: 'Bigger totals', screenPath: ' Inventory > Sell Items ' });
+    expect(improvement.status).toBe(201);
+    expect(await improvement.json()).toMatchObject({ type: 'improvement', screenPath: 'Inventory > Sell Items', steps: null });
+
+    const none = await post({ type: 'improvement', text: 'Bigger totals', screenPath: '  ' });
+    expect(await none.json()).toMatchObject({ screenPath: null });
+
+    const idea = await post({ type: 'idea', text: 'Dark icons', screenPath: 'Inventory > Sell Items' });
+    expect(await idea.json()).toMatchObject({ type: 'idea', screenPath: null });
+
+    const tooLong = await post({ type: 'improvement', text: 'Bigger totals', screenPath: 'x'.repeat(301) });
+    expect(tooLong.status).toBe(400);
+    expect(((await tooLong.json()) as { error: { details: unknown } }).error.details).toEqual({
+      field: 'screenPath',
+      maxLength: 300,
+    });
+  });
+
   it('keeps the author ID in the database, never in the response', async () => {
     const anonId = newAnonId();
     const res = await post({ type: 'idea', text: 'Dark app icon' }, { anonId });

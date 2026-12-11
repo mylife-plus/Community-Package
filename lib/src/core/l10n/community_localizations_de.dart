@@ -91,6 +91,7 @@ class CommunityLocalizationsDe extends CommunityLocalizations {
         postedAs: _postedAs,
         errorRateLimited: 'Zu viele Beiträge. Versuche es gleich noch einmal.',
         selectScreen: 'Bildschirm wählen',
+        selectScreenOptional: 'Bildschirm wählen (optional)',
         stepHint: 'Schritt, um das Problem nachzustellen',
         problemDescriptionHint: 'Was ist schiefgelaufen?',
         similarFeedback: 'ähnliches Feedback',

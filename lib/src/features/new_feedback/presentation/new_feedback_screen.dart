@@ -128,13 +128,23 @@ class _Form extends StatelessWidget {
                             ),
                             if (type == FeedbackType.problem)
                               ..._problemFields(context, l)
-                            else
+                            else ...[
                               CommunityTextField(
                                 controller: controller.textController,
                                 hint: _hint(l, type),
                                 maxLength: NewFeedbackController.maxTextLength,
                                 enabled: !submitting,
                               ),
+                              // An Improvement may say which screen it is about.
+                              if (type == FeedbackType.improvement && controller.asksScreen) ...[
+                                const SizedBox(height: _problemFieldGap),
+                                ScreenPickerField(
+                                  screen: controller.screen,
+                                  optional: true,
+                                  onTap: submitting ? null : () => _pickScreen(context),
+                                ),
+                              ],
+                            ],
                             const SizedBox(height: _fieldToRules),
                             Center(
                               child: _RulesLink(

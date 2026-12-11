@@ -60,7 +60,8 @@ abstract final class EditFeedbackMetrics {
 
 /// "edit Idea", "edit Problem", ... (Settings-11, refreshed look): the
 /// type, then the text in the card, then Cancel and Save, with Delete on its
-/// own row. An Improvement and an Idea can switch to each other. A Problem
+/// own row. An Improvement and an Idea can switch to each other; an
+/// Improvement also has its optional screen. A Problem
 /// keeps its type and edits the fields of New Feedback instead of the card:
 /// "What went wrong?" (required), the screen and the steps; its device
 /// details show read-only. Delete shows only with [canDelete] and asks
@@ -80,7 +81,8 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
   late FeedbackType _type = widget.item.type;
   late final _text = TextEditingController(text: _isProblem ? widget.item.description ?? '' : widget.item.text);
 
-  // A Problem's steps and screen, as in New Feedback.
+  // A Problem's steps, and a Problem's or an Improvement's screen, as in
+  // New Feedback.
   late final _steps = ProblemSteps(max: NewFeedbackController.maxSteps, initial: widget.item.steps ?? const []);
   List<ScreenChoice> _screens = const [];
   ScreenChoice? _screen;
@@ -179,10 +181,17 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
     }
     final typeChanged = _type != item.type;
     final textChanged = text != item.text;
+    // An Improvement's screen; an Idea loses it on the server.
+    final screenPath = _type == FeedbackType.improvement ? _screen?.savedPath : null;
+    final screenChanged = screenPath != null && screenPath != item.screenPath;
     closePopup(
       context,
-      typeChanged || textChanged
-          ? SaveFeedbackEdit(type: typeChanged ? _type : null, text: textChanged ? text : null)
+      typeChanged || textChanged || screenChanged
+          ? SaveFeedbackEdit(
+              type: typeChanged ? _type : null,
+              text: textChanged ? text : null,
+              screenPath: screenChanged ? screenPath : null,
+            )
           : null,
     );
   }
@@ -263,7 +272,7 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
                     const SizedBox(height: EditFeedbackMetrics.refreshedTypeToCard),
                     if (_isProblem)
                       ..._problemFields(context, l)
-                    else
+                    else ...[
                       _TextCard(
                         type: _type,
                         number: widget.item.number,
@@ -271,6 +280,11 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
                         hint: l.topicHint,
                         maxLength: widget.maxLength,
                       ),
+                      if (_type == FeedbackType.improvement && _screens.isNotEmpty) ...[
+                        const SizedBox(height: EditFeedbackMetrics.problemFieldGap),
+                        ScreenPickerField(screen: _screen, optional: true, onTap: _pickScreen),
+                      ],
+                    ],
                     const SizedBox(height: RefreshTokens.sheetPadding),
                     CommunityFormActions(
                       cancelLabel: l.cancel,

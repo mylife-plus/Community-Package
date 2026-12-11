@@ -110,7 +110,8 @@ feedback.get('/:number/timeline', async (c) => {
 });
 
 // Edit: the author or the admin changes the type and the text.
-// Improvements and Ideas switch between each other. A Problem stays a
+// Improvements and Ideas switch between each other; an Improvement's
+// screen can change too, and an Idea loses it. A Problem stays a
 // Problem; its description, steps and screen change with the same checks
 // as on create (its text is rebuilt from the description and the steps),
 // and its device details stay as posted. A change adds an "edited" timeline
@@ -224,7 +225,14 @@ function readEdit(row: EditableRow, fields: Record<string, unknown>): Edit {
     throw new ApiError('bad_request', 'Invalid type', 400, { field: 'type' });
   }
   const text = fields.text === undefined ? row.text : readText(fields.text);
-  return { type, text, description: null, stepsJson: null, screenPath: row.screen_path };
+  // An Improvement keeps its screen unless a new one is sent; an Idea has none.
+  const screenPath =
+    type !== 'improvement'
+      ? null
+      : 'screenPath' in fields
+        ? readOptional(fields.screenPath, 'screenPath', MAX_SCREEN_PATH_LENGTH)
+        : row.screen_path;
+  return { type, text, description: null, stepsJson: null, screenPath };
 }
 
 function storedSteps(row: EditableRow): string[] {
@@ -402,7 +410,8 @@ async function readCreateBody(request: Request): Promise<NewFeedback> {
   return {
     type,
     text: readText(fields.text),
-    screenPath: null,
+    // Improvements may name a screen too; Ideas never have one.
+    screenPath: type === 'improvement' ? readOptional(fields.screenPath, 'screenPath', MAX_SCREEN_PATH_LENGTH) : null,
     steps: null,
     description: null,
     osVersion: null,

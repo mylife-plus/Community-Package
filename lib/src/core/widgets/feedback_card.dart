@@ -25,7 +25,8 @@ String feedbackTypeEmoji(FeedbackType type) {
 
 /// One feedback item in a list: type, number, age, text, status, cost,
 /// comment count and hearts. A Problem shows its screen path, description,
-/// steps and device details instead of the text.
+/// steps and device details instead of the text; an Improvement its screen
+/// path under the text, when it has one.
 ///
 /// The texts show in the reader's language when the server translated
 /// them. With [onToggleOriginal] (the detail card), a "Show original" link
@@ -133,8 +134,14 @@ class FeedbackCard extends StatelessWidget {
                   children: [
                     if (_hasProblemDetails(shown))
                       _ProblemDetails(item: shown, style: body)
-                    else
+                    else ...[
                       Text(shown.text, style: body),
+                      // An Improvement's optional screen, as on a Problem.
+                      if (shown.type == FeedbackType.improvement && shown.screenPath != null) ...[
+                        const SizedBox(height: _ProblemDetails._descriptionGap),
+                        _ScreenPath(path: shown.screenPath!, style: body),
+                      ],
+                    ],
                     if (hasToggle)
                       TranslationToggle(showingOriginal: showOriginal, onTap: onToggleOriginal)
                     else
@@ -252,10 +259,6 @@ class _ProblemDetails extends StatelessWidget {
       item.deviceModel,
     ].whereType<String>().join('  ');
 
-    // Saved in English; shown in the app's language where the tree knows it.
-    final screens = CommunityScreens.of(context);
-    List<String> labels(List<String> names) => screenPathLabels(context, names, screens);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -283,15 +286,7 @@ class _ProblemDetails extends StatelessWidget {
           const SizedBox(height: _descriptionGap),
         ],
         if (path != null) ...[
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: '📲', style: emojiStyle(16)),
-                TextSpan(text: ' ${formatScreenPath(path, labels: labels)}'),
-              ],
-            ),
-            style: style,
-          ),
+          _ScreenPath(path: path, style: style),
           const SizedBox(height: _pathGap),
         ],
         Text.rich(
@@ -317,6 +312,32 @@ class _ProblemDetails extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// "📲 Inventory → Sell Item": the screen a Problem happens on, or an
+/// Improvement is about.
+class _ScreenPath extends StatelessWidget {
+  const _ScreenPath({required this.path, required this.style});
+
+  /// As saved, for example `Inventory > Sell Item`.
+  final String path;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    // Saved in English; shown in the app's language where the tree knows it.
+    final screens = CommunityScreens.of(context);
+    List<String> labels(List<String> names) => screenPathLabels(context, names, screens);
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: '📲', style: emojiStyle(16)),
+          TextSpan(text: ' ${formatScreenPath(path, labels: labels)}'),
+        ],
+      ),
+      style: style,
     );
   }
 }

@@ -89,6 +89,7 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         postedAs: _postedAs,
         errorRateLimited: 'Too many posts. Try again soon.',
         selectScreen: 'select a screen',
+        selectScreenOptional: 'select a screen (optional)',
         stepHint: 'Step to reproduce the Problem',
         problemDescriptionHint: 'What went wrong?',
         similarFeedback: 'similar Feedback',

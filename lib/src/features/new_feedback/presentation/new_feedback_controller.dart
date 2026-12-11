@@ -77,7 +77,8 @@ class NewFeedbackController extends GetxController {
   /// Every screen the picker offers. Empty: the form asks no screen.
   final List<ScreenChoice> screens;
 
-  /// The screen the Problem happens on.
+  /// The screen the Problem happens on, or the Improvement is about
+  /// (optional there). Ideas have none.
   ScreenChoice? screen;
 
   /// The step fields: the filled ones, then one empty field for the next
@@ -220,7 +221,11 @@ class NewFeedbackController extends GetxController {
     try {
       final item = chosen == FeedbackType.problem
           ? await _sendProblem()
-          : await _feedback.createFeedback(type: chosen, text: textController.text.trim());
+          : await _feedback.createFeedback(
+              type: chosen,
+              text: textController.text.trim(),
+              screenPath: chosen == FeedbackType.improvement ? screen?.savedPath : null,
+            );
       if (!_closed) {
         submitState = LoadingState.success;
         _refresh(force: true);
