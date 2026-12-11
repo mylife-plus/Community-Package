@@ -7,6 +7,8 @@
  * API: https://docs.stripe.com/api/checkout/sessions/list
  */
 
+import { currencyOf } from './currency';
+
 const STRIPE_API = 'https://api.stripe.com/v1';
 
 /** Tips older than this are read again from Stripe before GET /v1/tips answers. */
@@ -47,8 +49,9 @@ type SessionPage = { data: CheckoutSession[]; has_more: boolean };
 export type TipRow = { session_id: string; app_id: string; name: string; amount_cents: number; created_at: number };
 
 /**
- * Reads new completed, paid USD sessions of one app's Payment Link from
- * Stripe and adds them to `tips`. Only the product name, amount and time
+ * Reads new completed, paid sessions of one app's Payment Link from
+ * Stripe, in the backend's currency (lib/currency.ts), and adds them to
+ * `tips`. Only the product name, amount and time
  * are kept: nothing about the person tipping.
  */
 export async function syncTips(env: Env, appId: string, paymentLinkId: string, now = Date.now()): Promise<number> {
@@ -57,12 +60,13 @@ export async function syncTips(env: Env, appId: string, paymentLinkId: string, n
     .first<{ synced_at: number }>();
   const since = last ? Math.floor((last.synced_at - LATE_COMPLETION_MS) / 1000) : null;
 
+  const currency = currencyOf(env);
   const rows: TipRow[] = [];
   let startingAfter: string | null = null;
   do {
     const page = await listSessions(env.STRIPE_SECRET_KEY, paymentLinkId, since, startingAfter);
     for (const session of page.data) {
-      const row = toTipRow(appId, session);
+      const row = toTipRow(appId, currency, session);
       if (row) rows.push(row);
     }
     startingAfter = page.has_more ? (page.data.at(-1)?.id ?? null) : null;
@@ -98,11 +102,11 @@ export async function syncAllTips(env: Env): Promise<void> {
   }
 }
 
-function toTipRow(appId: string, session: CheckoutSession): TipRow | null {
+function toTipRow(appId: string, currency: string, session: CheckoutSession): TipRow | null {
   // "complete" can still mean the payment is processing; only paid ones count.
   if (session.payment_status !== 'paid') return null;
-  // All amounts are shown in USD.
-  if (session.currency !== 'usd' || !session.amount_total) return null;
+  // All amounts are in one currency; a payment in another can't be added up.
+  if (session.currency !== currency || !session.amount_total) return null;
   const name = session.line_items?.data[0]?.description?.trim() || FALLBACK_NAME;
   return {
     session_id: session.id,

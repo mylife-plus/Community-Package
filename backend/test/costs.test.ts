@@ -1,9 +1,14 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
+import worker from '../src/index';
 
 const BASE = 'https://example.com/v1';
 
-type Costs = { totalCents: number; items: { number: number; costCents: number | null; isMine: boolean }[] };
+type Costs = {
+  currency: string;
+  totalCents: number;
+  items: { number: number; costCents: number | null; currency: string; isMine: boolean }[];
+};
 
 async function getCosts(app: string, anonId?: string): Promise<Costs> {
   const headers: Record<string, string> = { 'X-App-Id': app };
@@ -34,7 +39,7 @@ beforeAll(async () => {
 
 describe('GET /v1/costs', () => {
   it('is empty with a zero total when nothing has a cost', async () => {
-    expect(await getCosts('money')).toEqual({ totalCents: 0, items: [], manual: [] });
+    expect(await getCosts('money')).toEqual({ currency: 'usd', totalCents: 0, items: [], manual: [] });
   });
 
   it('lists only this app’s feedback with a cost, newest first, with the total', async () => {
@@ -50,6 +55,20 @@ describe('GET /v1/costs', () => {
     expect(body.items.map((i) => i.costCents)).toEqual([30, 5000]);
     expect(body.items[0]!.isMine).toBe(true);
     expect(body.totalCents).toBe(5030);
+    expect(body.currency).toBe('usd');
+    expect(body.items.map((i) => i.currency)).toEqual(['usd', 'usd']);
+  });
+
+  it('says the currency from CURRENCY, on the list and on each item', async () => {
+    await seed('money', 1250, 5000);
+    const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;
+    const req = new Request(`${BASE}/costs?lang=en`, { headers: { 'X-App-Id': 'money' } });
+    const res = await worker.fetch(req, { ...env, CURRENCY: 'eur' }, ctx);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Costs;
+    expect(body.currency).toBe('eur');
+    expect(body.items.length).toBeGreaterThan(0);
+    expect(new Set(body.items.map((i) => i.currency))).toEqual(new Set(['eur']));
   });
 
   it('needs X-App-Id', async () => {

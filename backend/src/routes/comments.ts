@@ -2,6 +2,7 @@ import { type Context, Hono } from 'hono';
 import { refuseBlocked } from '../lib/blocks';
 import { type AppEnv, requireAnonIdOrAdmin } from '../lib/context';
 import { type Cursor, decodeCursor, encodeCursor } from '../lib/cursor';
+import { currencyOf } from '../lib/currency';
 import { ApiError } from '../lib/errors';
 import { FEEDBACK_SELECT, type FeedbackRow, feedbackJson, translatedFeedbackJson, wantFeedback } from '../lib/feedback';
 import { readSearchMatch } from '../lib/listQuery';
@@ -260,7 +261,7 @@ export async function createComment(c: Context<AppEnv>, number: number) {
   wantFeedback(translator, item);
   await translator.run();
   return c.json(
-    { comment: toCommentJson(translator, row, []), feedback: translatedFeedbackJson(translator, item) },
+    { comment: toCommentJson(translator, row, []), feedback: translatedFeedbackJson(translator, item, currencyOf(c.env)) },
     201,
   );
 }

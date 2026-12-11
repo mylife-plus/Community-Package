@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../lib/context';
+import { currencyOf } from '../lib/currency';
 import { FEEDBACK_SELECT, type FeedbackRow, feedbackJson } from '../lib/feedback';
 import { MANUAL_COST_SELECT, type ManualCostRow, toManualCostJson } from '../lib/manual';
 
@@ -32,5 +33,10 @@ costs.get('/', async (c) => {
   const rows = (list?.results ?? []) as FeedbackRow[];
   const totalCents = (total?.results[0] as { total: number } | undefined)?.total ?? 0;
   const manualRows = (manual?.results ?? []) as ManualCostRow[];
-  return c.json({ totalCents, items: await feedbackJson(c, rows), manual: manualRows.map(toManualCostJson) });
+  return c.json({
+    currency: currencyOf(c.env),
+    totalCents,
+    items: await feedbackJson(c, rows),
+    manual: manualRows.map(toManualCostJson),
+  });
 });
