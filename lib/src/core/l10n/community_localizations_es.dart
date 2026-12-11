@@ -30,7 +30,7 @@ class CommunityLocalizationsEs extends CommunityLocalizations {
         communityIntro:
             'Esta app es un proyecto 100 % de código abierto e impulsado por la comunidad. '
             'Intentamos ser lo más transparentes posible con todo lo que ocurre.',
-        allFeedback: 'todas las Sugerencias',
+        allFeedback: 'Sugerencias',
         privacyNotice: 'Aviso de privacidad',
         privacyIntro:
             'Cuando envías tu primera publicación, generamos un identificador único (UUID) '
@@ -148,7 +148,7 @@ class CommunityLocalizationsEs extends CommunityLocalizations {
         offlineShowingSaved: 'Sin conexión. Mostrando sugerencias guardadas.',
         loadMoreCommentsFailed: 'No se pudieron cargar más comentarios.',
         screenCommunity: 'Comunidad',
-        screenAllFeedback: 'Todas las sugerencias',
+        screenAllFeedback: 'Sugerencias',
         screenFeedbackDetail: 'Detalle de sugerencia',
         screenNewFeedback: 'Nueva sugerencia',
         adminLoginTitle: 'Acceso de administrador',
@@ -203,8 +203,8 @@ class CommunityLocalizationsEs extends CommunityLocalizations {
         unlinked: 'Tu ID ya no está vinculado a tus sugerencias y comentarios anteriores.',
         emptyHistoryTitle: 'Aún no has publicado nada',
         emptyHistoryBody: 'Aquí aparecerán las sugerencias que publiques.',
-        followProgress: 'seguir el Progreso',
-        screenProgress: 'Seguir el progreso',
+        followProgress: 'Progreso',
+        screenProgress: 'Progreso',
         emptyProgressTitle: 'Aún no hay nada planificado',
         emptyProgressBody: 'Las sugerencias aparecen aquí cuando se planifican.',
         costsTips: 'Costes y propinas',

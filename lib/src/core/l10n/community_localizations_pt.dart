@@ -31,7 +31,7 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
         communityIntro:
             'Esta app é um projeto 100% open source e feito pela comunidade. '
             'Tentamos ser o mais transparentes possível em tudo o que acontece.',
-        allFeedback: 'todo o Feedback',
+        allFeedback: 'Feedback',
         privacyNotice: 'Aviso de Privacidade',
         privacyIntro:
             'Quando envia a sua primeira publicação, geramos um identificador único (UUID), '
@@ -148,7 +148,7 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
         offlineShowingSaved: 'Sem ligação. A mostrar feedback guardado.',
         loadMoreCommentsFailed: 'Não foi possível carregar mais comentários.',
         screenCommunity: 'Comunidade',
-        screenAllFeedback: 'Todo o feedback',
+        screenAllFeedback: 'Feedback',
         screenFeedbackDetail: 'Detalhe do feedback',
         screenNewFeedback: 'Novo feedback',
         adminLoginTitle: 'Início de sessão de administrador',
@@ -203,8 +203,8 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
         unlinked: 'O seu ID foi desassociado do seu feedback e comentários anteriores.',
         emptyHistoryTitle: 'Ainda não publicou nada',
         emptyHistoryBody: 'O feedback que publicar vai aparecer aqui.',
-        followProgress: 'acompanhar o Progresso',
-        screenProgress: 'Acompanhar o progresso',
+        followProgress: 'Progresso',
+        screenProgress: 'Progresso',
         emptyProgressTitle: 'Ainda nada planeado',
         emptyProgressBody: 'O feedback aparece aqui quando for planeado.',
         costsTips: 'Custos e gorjetas',

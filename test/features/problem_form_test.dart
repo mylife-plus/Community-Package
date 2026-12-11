@@ -251,11 +251,11 @@ void main() {
       'Settings',
       'Community',
       'Community App',
-      'All Feedback',
+      'Feedback',
       'Feedback Detail',
       'New Feedback',
       'My History',
-      'Follow the Progress',
+      'Progress',
       'Costs & Tips',
     ]);
     double left(String name) => tester.getTopLeft(find.descendant(of: picker, matching: find.text(name))).dx;

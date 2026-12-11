@@ -147,7 +147,7 @@ void main() {
   group('Community App rows', () {
     testWidgets('Costs & Tips and give a Tip follow follow the Progress; give a Tip opens the link', (tester) async {
       await start(tester);
-      final labels = ['All Feedback', 'Follow the Progress', 'Costs & Tips', 'Give a Tip'];
+      final labels = ['Feedback', 'Progress', 'Costs & Tips', 'Give a Tip'];
       final ys = [for (final l in labels) tester.getTopLeft(find.text(l)).dy];
       expect(ys, [...ys]..sort());
       expect(find.text('🤑'), findsOneWidget);

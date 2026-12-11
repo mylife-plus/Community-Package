@@ -30,7 +30,7 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         communityIntro:
             'This app is a 100% open source and community driven project. '
             'We try to be as transparent as possible with everything going on.',
-        allFeedback: 'all Feedback',
+        allFeedback: 'Feedback',
         privacyNotice: 'Privacy Notice',
         privacyIntro:
             'When you submit your first post, we generate one unique identifier (UUID) '
@@ -146,7 +146,7 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         offlineShowingSaved: 'Offline. Showing saved feedback.',
         loadMoreCommentsFailed: 'Could not load more comments.',
         screenCommunity: 'Community',
-        screenAllFeedback: 'All Feedback',
+        screenAllFeedback: 'Feedback',
         screenFeedbackDetail: 'Feedback Detail',
         screenNewFeedback: 'New Feedback',
         adminLoginTitle: 'Admin login',
@@ -201,8 +201,8 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         unlinked: 'Your ID is unlinked from your past feedback and comments.',
         emptyHistoryTitle: 'Nothing posted yet',
         emptyHistoryBody: 'Feedback you post shows here.',
-        followProgress: 'follow the Progress',
-        screenProgress: 'Follow the Progress',
+        followProgress: 'Progress',
+        screenProgress: 'Progress',
         emptyProgressTitle: 'Nothing planned yet',
         emptyProgressBody: 'Feedback shows here once it is planned.',
         costsTips: 'Costs & Tips',

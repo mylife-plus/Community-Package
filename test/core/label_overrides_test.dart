@@ -77,14 +77,14 @@ void main() {
     expect(find.text('Our Community'), findsOneWidget);
     expect(find.text('Community App'), findsNothing);
     // Labels that were not overridden stay as they are.
-    expect(find.text('All Feedback'), findsOneWidget);
+    expect(find.text('Feedback'), findsOneWidget);
   });
 
   testWidgets('an override shows with the delegate too', (tester) async {
     await openCommunity(tester, _ourTitle, locale: const Locale('de'), withDelegate: true);
 
     expect(find.text('Our Community'), findsOneWidget);
-    expect(find.text('Alles Feedback'), findsOneWidget);
+    expect(find.text('Feedback'), findsOneWidget);
   });
 
   testWidgets('an override can change one language only', (tester) async {

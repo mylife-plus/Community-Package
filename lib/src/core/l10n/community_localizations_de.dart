@@ -30,7 +30,7 @@ class CommunityLocalizationsDe extends CommunityLocalizations {
         communityIntro:
             'Diese App ist ein zu 100 % quelloffenes, von der Community getragenes Projekt. '
             'Wir versuchen, bei allem, was passiert, so transparent wie möglich zu sein.',
-        allFeedback: 'alles Feedback',
+        allFeedback: 'Feedback',
         privacyNotice: 'Datenschutzhinweis',
         privacyIntro:
             'Wenn du deinen ersten Beitrag sendest, erzeugen wir eine eindeutige Kennung (UUID), '
@@ -148,7 +148,7 @@ class CommunityLocalizationsDe extends CommunityLocalizations {
         offlineShowingSaved: 'Offline. Gespeichertes Feedback wird angezeigt.',
         loadMoreCommentsFailed: 'Weitere Kommentare konnten nicht geladen werden.',
         screenCommunity: 'Community',
-        screenAllFeedback: 'Alles Feedback',
+        screenAllFeedback: 'Feedback',
         screenFeedbackDetail: 'Feedback-Details',
         screenNewFeedback: 'Neues Feedback',
         adminLoginTitle: 'Admin-Anmeldung',
@@ -203,8 +203,8 @@ class CommunityLocalizationsDe extends CommunityLocalizations {
         unlinked: 'Deine ID ist von deinem bisherigen Feedback und deinen Kommentaren getrennt.',
         emptyHistoryTitle: 'Noch nichts gepostet',
         emptyHistoryBody: 'Feedback, das du postest, erscheint hier.',
-        followProgress: 'den Fortschritt verfolgen',
-        screenProgress: 'Fortschritt verfolgen',
+        followProgress: 'Fortschritt',
+        screenProgress: 'Fortschritt',
         emptyProgressTitle: 'Noch nichts geplant',
         emptyProgressBody: 'Feedback erscheint hier, sobald es geplant ist.',
         costsTips: 'Kosten & Trinkgeld',
