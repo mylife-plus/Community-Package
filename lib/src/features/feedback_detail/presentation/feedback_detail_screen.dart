@@ -11,7 +11,6 @@ import '../../../core/theme/community_icons.dart';
 import '../../../core/theme/community_tokens.dart';
 import '../../../core/theme/refresh_style.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../core/widgets/blocked_popup.dart';
 import '../../../core/widgets/comment_query_menus.dart';
 import '../../../core/widgets/community_app_bar.dart';
 import '../../../core/widgets/community_list_toolbar.dart';
@@ -21,11 +20,13 @@ import '../../../core/widgets/community_popups.dart';
 import '../../../core/widgets/controller_scope.dart';
 import '../../../core/widgets/feedback_card.dart';
 import '../../../core/widgets/feedback_card_skeleton.dart';
+import '../../../core/widgets/notice_popup.dart';
 import '../../../core/widgets/refresh_buttons.dart';
+import '../../../core/widgets/scroll_to_top.dart';
 import '../../../data/models/comment_query.dart';
 import '../../../data/models/feedback_comment.dart';
+import '../../../data/models/moderation_notice.dart';
 import '../../admin/presentation/admin_edit_feedback_sheet.dart';
-import '../../admin/presentation/block_user_dialog.dart';
 import '../../privacy/presentation/post_gate.dart';
 import 'comment_field.dart';
 import 'comment_thread.dart';
@@ -102,14 +103,16 @@ class FeedbackDetailScreen extends StatelessWidget {
               onAction: () => _retry(context, controller),
             ),
             Expanded(
-              child: _Body(
-                controller: controller,
-                onReact: () => _react(context, controller),
-                onSendComment: () => _sendComment(context, controller),
-                onSendReply: (thread) => _sendReply(context, controller, thread),
-                onEdit: (comment) => _edit(context, controller, comment),
-                onAdminEdit: () => _editAsAdmin(context, controller),
-                onEditOwn: () => _editContent(context, controller),
+              child: ScrollToTop(
+                child: _Body(
+                  controller: controller,
+                  onReact: () => _react(context, controller),
+                  onSendComment: () => _sendComment(context, controller),
+                  onSendReply: (thread) => _sendReply(context, controller, thread),
+                  onEdit: (comment) => _edit(context, controller, comment),
+                  onAdminEdit: () => _editAsAdmin(context, controller),
+                  onEditOwn: () => _editContent(context, controller),
+                ),
               ),
             ),
           ],
@@ -188,13 +191,16 @@ class FeedbackDetailScreen extends StatelessWidget {
     );
   }
 
-  /// The admin's ✏️: status, cost, GitHub link, delete, or block the author.
+  /// The admin's ✏️: status, cost, GitHub link, or delete.
   Future<void> _editAsAdmin(BuildContext context, FeedbackDetailController controller) async {
     final item = controller.item;
     if (item == null) return;
+    // Until the sheet is gone: the edit sheet opens after it, not on top
+    // of it.
     final result = await showCommunitySheet<AdminEditResult>(
       context,
       barrierColor: CommunityTokens.sheetScrim,
+      untilGone: true,
       builder: (_) => AdminEditFeedbackSheet(item: item),
     );
     if (result == null || !context.mounted) return;
@@ -206,23 +212,10 @@ class FeedbackDetailScreen extends StatelessWidget {
             context,
             () => controller.saveAdminFields(status: status, costCents: costCents, githubUrl: githubUrl),
           );
-        case DeleteFeedbackEdit():
-          await runWithLoading(context, controller.deleteFeedback);
-          if (!context.mounted) return;
-          showCommunitySnackBar(context, l.feedbackDeleted);
-          CommunityNavigator.back(context);
+        case DeleteFeedbackEdit(:final moderation):
+          await _deleteFeedback(context, controller, moderation);
         case EditContentEdit():
           await _editContent(context, controller);
-        case BlockAuthorEdit():
-          final choice = await showBlockUserDialog(context);
-          if (choice == null || !context.mounted) return;
-          await runWithLoading(
-            context,
-            () => controller.blockFeedbackAuthor(reason: choice.reason, days: choice.days),
-          );
-          if (!context.mounted) return;
-          showCommunitySnackBar(context, l.userBlocked);
-          CommunityNavigator.back(context);
       }
     } on AppError catch (e) {
       if (!context.mounted) return;
@@ -243,6 +236,7 @@ class FeedbackDetailScreen extends StatelessWidget {
         item: item,
         maxLength: FeedbackDetailController.maxFeedbackLength,
         canDelete: controller.isAdmin || item.status == null,
+        moderate: controller.isAdmin && !item.isMine && !item.isAdmin,
       ),
     );
     if (result == null || !context.mounted) return;
@@ -260,25 +254,47 @@ class FeedbackDetailScreen extends StatelessWidget {
               screenPath: screenPath,
             ),
           );
-        case DeleteFeedbackFromEdit():
-          await runWithLoading(context, controller.deleteFeedback);
-          if (!context.mounted) return;
-          showCommunitySnackBar(context, l.feedbackDeleted);
-          CommunityNavigator.back(context);
+        case DeleteFeedbackFromEdit(:final moderation):
+          await _deleteFeedback(context, controller, moderation);
       }
     } on AppError catch (e) {
-      if (!context.mounted || await showBlockedPopupFor(context, e) || !context.mounted) return;
+      if (!context.mounted || await showBlockedNoticeFor(context, e) || !context.mounted) return;
       showCommunitySnackBar(context, e.type == AppErrorType.notFound ? l.feedbackNotFound : errorMessage(l, e));
       // The admin set a status meanwhile: show it, and the 🗑 goes.
       if (e.type == AppErrorType.forbidden) controller.refreshAll();
     }
   }
 
-  /// A heart needs the privacy notice once, not the rules.
+  /// Deletes the feedback and closes the screen. With [moderation] (the
+  /// admin, on someone else's feedback) its author gets a notice and, with
+  /// days, a block. Throws [AppError].
+  static Future<void> _deleteFeedback(
+    BuildContext context,
+    FeedbackDetailController controller,
+    ModerationChoice? moderation,
+  ) async {
+    final notified = await runWithLoading(context, () async {
+      if (moderation == null) {
+        await controller.deleteFeedback();
+        return true;
+      }
+      return controller.removeFeedbackForRule(moderation);
+    });
+    if (!context.mounted) return;
+    final l = CommunityLocalizations.of(context);
+    showCommunitySnackBar(
+      context,
+      !notified ? l.deletedNoNotice : (moderation?.days != null ? l.userBlocked : l.feedbackDeleted),
+    );
+    CommunityNavigator.back(context);
+  }
+
+  /// A heart needs the privacy notice once, not the rules. A blocked user
+  /// sees the notice of their block.
   Future<void> _react(BuildContext context, FeedbackDetailController controller) async {
     if (!await _gate.ensureIdentity(context)) return;
     final error = await controller.toggleReaction();
-    if (error == null || !context.mounted) return;
+    if (error == null || !context.mounted || await showBlockedNoticeFor(context, error) || !context.mounted) return;
     final l = CommunityLocalizations.of(context);
     showCommunitySnackBar(
       context,
@@ -303,37 +319,36 @@ class FeedbackDetailScreen extends StatelessWidget {
     if (error != null && context.mounted) await _report(context, error);
   }
 
-  /// The ✏️ on a comment: edit or delete it; the admin can also block the
-  /// author of someone else's comment.
+  /// The ✏️ on a comment: edit or delete it. The admin's Delete on someone
+  /// else's comment tells its author why, and may block them.
   Future<void> _edit(BuildContext context, FeedbackDetailController controller, FeedbackComment comment) async {
+    // Until the sheet is gone: the loading and the message come after it.
     final result = await showCommunitySheet<EditCommentResult>(
       context,
+      untilGone: true,
       builder: (_) => EditCommentSheet(
         comment: comment,
         maxLength: FeedbackDetailController.maxCommentLength,
-        canBlock: controller.isAdmin && !comment.isAdmin && !comment.isMine,
+        moderate: controller.isAdmin && !comment.isAdmin && !comment.isMine,
       ),
     );
     if (result == null || !context.mounted) return;
-    BlockChoice? block;
-    if (result is BlockCommentAuthorEdit) {
-      block = await showBlockUserDialog(context);
-      if (block == null || !context.mounted) return;
-    }
+    final l = CommunityLocalizations.of(context);
     try {
-      await runWithLoading(context, () async {
+      final message = await runWithLoading(context, () async {
         switch (result) {
           case SaveCommentEdit(:final text):
             await controller.editComment(comment, text);
-          case DeleteCommentEdit():
+          case DeleteCommentEdit(moderation: null):
             await controller.deleteComment(comment);
-          case BlockCommentAuthorEdit():
-            await controller.blockCommentAuthor(comment, reason: block!.reason, days: block.days);
+          case DeleteCommentEdit(:final moderation?):
+            final notified = await controller.removeCommentForRule(comment, moderation);
+            if (!notified) return l.deletedNoNotice;
+            if (moderation.days != null) return l.userBlocked;
         }
+        return null;
       });
-      if (block != null && context.mounted) {
-        showCommunitySnackBar(context, CommunityLocalizations.of(context).userBlocked);
-      }
+      if (message != null && context.mounted) showCommunitySnackBar(context, message);
     } on AppError catch (e) {
       if (!context.mounted) return;
       await _report(context, e);
@@ -342,9 +357,10 @@ class FeedbackDetailScreen extends StatelessWidget {
     }
   }
 
-  /// The blocked popup when the user is blocked, otherwise a snackbar.
+  /// The notice of the block when the user is blocked, otherwise a
+  /// snackbar.
   static Future<void> _report(BuildContext context, AppError error) async {
-    if (await showBlockedPopupFor(context, error)) return;
+    if (await showBlockedNoticeFor(context, error)) return;
     if (context.mounted) _showError(context, error);
   }
 

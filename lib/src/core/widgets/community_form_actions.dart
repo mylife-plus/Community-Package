@@ -8,9 +8,8 @@ import 'refresh_buttons.dart';
 
 /// The buttons at the bottom of a form: Cancel (outlined) and Save (filled,
 /// with a check) side by side, stacked when a label doesn't fit half the
-/// width; an optional Delete, and for the admin an
-/// optional Block (the author), on their own row below, in the error
-/// colour, away from Save, on the same two-column grid.
+/// width; an optional Delete on its own row below, full width, in the
+/// error colour, away from Save.
 /// A null [onSubmit] shows Save disabled and ignores taps.
 class CommunityFormActions extends StatelessWidget {
   const CommunityFormActions({
@@ -21,8 +20,6 @@ class CommunityFormActions extends StatelessWidget {
     required this.onSubmit,
     this.deleteLabel,
     this.onDelete,
-    this.blockLabel,
-    this.onBlock,
   });
 
   /// How far a snackbar must rise to clear these buttons, on a form that
@@ -44,14 +41,9 @@ class CommunityFormActions extends StatelessWidget {
   final String? deleteLabel;
   final VoidCallback? onDelete;
 
-  /// Block, before Delete (admin). Hidden when null.
-  final String? blockLabel;
-  final VoidCallback? onBlock;
-
   @override
   Widget build(BuildContext context) {
     final onDelete = this.onDelete;
-    final onBlock = this.onBlock;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -86,46 +78,13 @@ class CommunityFormActions extends StatelessWidget {
             );
           },
         ),
-        if (onDelete != null || onBlock != null) ...[
+        if (onDelete != null) ...[
           const SizedBox(height: 16),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final buttons = [
-                if (onBlock != null)
-                  (blockLabel ?? '', onBlock, Icons.block_rounded),
-                if (onDelete != null)
-                  (deleteLabel ?? '', onDelete, Icons.delete_outline_rounded),
-              ];
-              Widget button((String, VoidCallback, IconData) b) => RefreshButton(
-                label: b.$1,
-                onPressed: b.$2,
-                kind: RefreshButtonKind.destructive,
-                icon: b.$3,
-              );
-              // On the same grid as Cancel and Save: two halves, or full
-              // width when there is one button or a label doesn't fit half.
-              final half = (constraints.maxWidth - _gridGap) / 2;
-              final fits = buttons.length == 2 &&
-                  buttons.every((b) => RefreshButton.contentWidth(context, b.$1, hasIcon: true) <= half);
-              if (fits) {
-                return Row(
-                  children: [
-                    Expanded(child: button(buttons[0])),
-                    const SizedBox(width: _gridGap),
-                    Expanded(child: button(buttons[1])),
-                  ],
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < buttons.length; i++) ...[
-                    if (i > 0) const SizedBox(height: _gridGap),
-                    button(buttons[i]),
-                  ],
-                ],
-              );
-            },
+          RefreshButton(
+            label: deleteLabel ?? '',
+            onPressed: onDelete,
+            kind: RefreshButtonKind.destructive,
+            icon: Icons.delete_outline_rounded,
           ),
         ],
       ],

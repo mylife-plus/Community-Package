@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:community_package/community_package.dart';
 import 'package:community_package/src/core/di/community_dependencies.dart';
 import 'package:community_package/src/core/identity/admin_token_store.dart';
-import 'package:community_package/src/core/widgets/blocked_popup.dart';
+import 'package:community_package/src/core/widgets/notice_popup.dart';
 import 'package:community_package/src/core/widgets/feedback_type_picker.dart';
 import 'package:community_package/src/data/repositories/identity_repository.dart';
 import 'package:community_package/src/features/feedback_list/presentation/feedback_list_screen.dart';
@@ -266,8 +266,8 @@ void main() {
     expect(find.text('Thanks! Posted as #6'), findsOneWidget);
     final cards = tester.widgetList<Text>(find.textContaining('Feedback ')).map((t) => t.data);
     expect(cards.first, 'Feedback 6');
-    // The unread dots are asked for apart from the list.
-    final listAndPost = backend.requests.where((r) => r.url.path != '/v1/me/unread');
+    // The unread dots and the admin's notices are asked for apart from the list.
+    final listAndPost = backend.requests.where((r) => !['/v1/me/unread', '/v1/me/notices'].contains(r.url.path));
     expect(listAndPost.map((r) => r.method), ['GET', 'POST']);
   });
 
@@ -320,13 +320,13 @@ void main() {
 
     await tapAndSettle(tester, submit);
 
-    expect(find.byType(BlockedPopup), findsOneWidget);
+    expect(find.byType(NoticePopup), findsOneWidget);
     expect(find.text('Unrelated content'), findsOneWidget);
     expect(find.text('Your feedback #7'), findsOneWidget);
     expect(find.text('Buy my stuff'), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
 
-    await tapAndSettle(tester, find.text('Close'));
+    await tapAndSettle(tester, find.text('OK'));
     expect(formScreens, findsOneWidget);
     expect(find.text('Totals'), findsOneWidget);
     expect(submitEnabled(tester), isTrue);

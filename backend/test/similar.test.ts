@@ -1,6 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { SIMILAR_MIN_SCORE, SIMILAR_TOP_K } from '../src/lib/similar';
+import { SIMILAR_MIN_SCORE, SIMILAR_QUERY_K, SIMILAR_TOP_K } from '../src/lib/similar';
 import { RATE_LIMIT_TEST_TIMEOUT, awaitFreshWindow } from './rate-limit-window';
 
 // AI and VECTORIZE are the fakes in test/fakes/ai-vectorize-worker.js.
@@ -18,7 +18,7 @@ type Item = Record<string, unknown> & { number: number };
 
 function search(
   text: unknown,
-  { app = 'inventory', anonId, ip }: { app?: string; anonId?: string; ip?: string } = {},
+  { app = 'inventory', anonId, ip, type }: { app?: string; anonId?: string; ip?: string; type?: unknown } = {},
 ) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json', 'X-App-Id': app };
   if (anonId) headers['X-Anon-Id'] = anonId;
@@ -26,7 +26,7 @@ function search(
   return exports.default.fetch(`${BASE}/similar?lang=en`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ text }),
+    body: JSON.stringify(type === undefined ? { text } : { text, type }),
   });
 }
 
@@ -152,17 +152,52 @@ describe('POST /v1/similar', () => {
     expect(await numbers(await search('nothing in common whatsoever here', { app }))).toEqual([]);
   });
 
-  it(`finds a match scoring 0.6 and drops one scoring 0.57 (the line is ${SIMILAR_MIN_SCORE})`, async () => {
-    expect(SIMILAR_MIN_SCORE).toBe(0.58);
+  it(`finds a match scoring 0.667 and drops one scoring 0.625 (the line is ${SIMILAR_MIN_SCORE})`, async () => {
+    expect(SIMILAR_MIN_SCORE).toBe(0.65);
     const app = 'money';
-    // The fake model scores shared words / sqrt(words × words): 3 of 5 and
-    // 5 is 0.6; 4 of 7 and 7 is about 0.571.
-    const near = await create({ type: 'idea', text: 'alpha bravo charlie delta echo' }, { app });
-    const far = await create({ type: 'idea', text: 'hotel india juliet kilo lima mike november' }, { app });
+    // The fake model scores shared words / sqrt(words × words): 2 of 3 and
+    // 3 is about 0.667; 5 of 8 and 8 is 0.625.
+    const near = await create({ type: 'idea', text: 'alpha bravo charlie' }, { app });
+    const far = await create({ type: 'idea', text: 'hotel india juliet kilo lima mike november sierra' }, { app });
     await waitForVector(app, await idOf(app, near.number));
     await waitForVector(app, await idOf(app, far.number));
-    expect(await numbers(await search('alpha bravo charlie foxtrot golf', { app }))).toEqual([near.number]);
-    expect(await numbers(await search('hotel india juliet kilo oscar papa quebec', { app }))).toEqual([]);
+    expect(await numbers(await search('alpha bravo foxtrot', { app }))).toEqual([near.number]);
+    expect(await numbers(await search('hotel india juliet kilo lima oscar papa quebec', { app }))).toEqual([]);
+  });
+
+  it('with a type, finds only feedback of that type', async () => {
+    const app = 'spacetime';
+    const idea = await create({ type: 'idea', text: 'Share a timeline as a picture with friends' }, { app });
+    const improvement = await create({ type: 'improvement', text: 'Share a timeline as a picture with friends' }, { app });
+    await waitForVector(app, await idOf(app, idea.number));
+    await waitForVector(app, await idOf(app, improvement.number));
+    const query = 'share a timeline as a picture with friends';
+    expect(await numbers(await search(query, { app, type: 'idea' }))).toEqual([idea.number]);
+    expect(await numbers(await search(query, { app, type: 'improvement' }))).toEqual([improvement.number]);
+    expect(await numbers(await search(query, { app, type: 'problem' }))).toEqual([]);
+    // Without a type (apps before round 3), any type.
+    expect((await numbers(await search(query, { app }))).sort()).toEqual([idea.number, improvement.number].sort());
+  });
+
+  it(`with a type, reads ${SIMILAR_QUERY_K} matches, so closer posts of other types don't hide one`, async () => {
+    const app = 'inventory';
+    for (let i = 0; i < SIMILAR_TOP_K + 3; i++) {
+      const item = await create({ type: 'improvement', text: `Tag stock items with colour labels ${i}` }, { app });
+      await waitForVector(app, await idOf(app, item.number));
+    }
+    const idea = await create({ type: 'idea', text: 'Tag stock items with colour labels and icons' }, { app });
+    await waitForVector(app, await idOf(app, idea.number));
+    const query = 'tag stock items with colour labels';
+    expect(await numbers(await search(query, { app }))).not.toContain(idea.number);
+    expect(await numbers(await search(query, { app, type: 'idea' }))).toEqual([idea.number]);
+    const improvements = await numbers(await search(query, { app, type: 'improvement' }));
+    expect(improvements).toHaveLength(SIMILAR_TOP_K);
+  });
+
+  it.each([['unknown', 'bug'], ['not a string', 3]])('rejects a type that is %s', async (_, type) => {
+    const res = await search('a long enough text to search for', { type });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: { code: 'bad_request', details: { field: 'type' } } });
   });
 
   it('skips vectors whose feedback is gone', async () => {

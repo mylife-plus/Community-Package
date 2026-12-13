@@ -50,14 +50,16 @@ class FeedbackCard extends StatelessWidget {
   /// unread card has no age there (Settings-17), so the dot follows it.
   static const _unreadDotGap = 6.0;
 
-  /// Between the status and the cost.
-  static const _costGap = 8.0;
+  /// Between the status and the cost (Johannes, round 3: a bit more room;
+  /// "in progress" and a cost still fit one line at 320 in all languages).
+  static const _costGap = 12.0;
 
   /// At least this much between the cost (or status) and the counts.
   static const _countsGap = 8.0;
 
-  /// Between the comment count and the heart.
-  static const _heartGap = 4.0;
+  /// Between the comment count and the heart (Johannes, round 3: a bit more
+  /// room).
+  static const _heartGap = 12.0;
 
   final FeedbackItem item;
 

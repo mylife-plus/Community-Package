@@ -43,24 +43,29 @@ void main() {
       if (r.url.path == '/v1/similar') jsonDecode(r.body)['text'] as String,
   ];
 
+  List<String> searchedTypes() => [
+    for (final r in backend.requests)
+      if (r.url.path == '/v1/similar') jsonDecode(r.body)['type'] as String,
+  ];
+
   group('FeedbackRepository.findSimilar', () {
-    test('posts the text and returns the cards, best first', () async {
+    test('posts the text and the type, and returns the cards, best first', () async {
       final repository = backend.repository();
       backend.answerAt('POST', '/v1/similar', _similarJson([feedbackJson(22), feedbackJson(3)]));
 
-      final items = await repository.findSimilar(_text);
+      final items = await repository.findSimilar(_text, type: FeedbackType.idea);
 
       expect(items.map((i) => i.number), [22, 3]);
       final request = backend.requests.single;
       expect(request.method, 'POST');
-      expect(jsonDecode(request.body), {'text': _text});
+      expect(jsonDecode(request.body), {'text': _text, 'type': 'idea'});
     });
 
     test('a response it cannot read becomes an AppError', () async {
       final repository = backend.repository();
       backend.answerAt('POST', '/v1/similar', {'items': 'nope'});
 
-      expect(repository.findSimilar(_text), throwsA(isA<AppError>()));
+      expect(repository.findSimilar(_text, type: FeedbackType.improvement), throwsA(isA<AppError>()));
     });
 
     test('a heart on feedback that is in no list still reaches itemStream', () async {
@@ -281,6 +286,25 @@ void main() {
       await tester.pump(NewFeedbackController.similarDelay);
       await tester.pump();
       expect(searched(), [_text, _text]);
+      expect(searchedTypes(), ['improvement', 'idea']);
+    });
+
+    // Johannes, round 3: only posts of the type being written.
+    testWidgets('the same text under another type searches again, for that type', (tester) async {
+      final controller = start()..chooseType(FeedbackType.improvement);
+      backend.answerAt('POST', '/v1/similar', _similarJson([feedbackJson(22)]));
+      controller.textController.text = _text;
+      await tester.pump(NewFeedbackController.similarDelay);
+      await tester.pump();
+      expect(searchedTypes(), ['improvement']);
+      expect(controller.similar.map((i) => i.number), [22]);
+
+      backend.answerAt('POST', '/v1/similar', _similarJson([]));
+      controller.chooseType(FeedbackType.idea);
+      await tester.pump(NewFeedbackController.similarDelay);
+      await tester.pump();
+      expect(searchedTypes(), ['improvement', 'idea']);
+      expect(controller.similar, isEmpty);
     });
 
     testWidgets('a heart from any screen updates the card in the list', (tester) async {

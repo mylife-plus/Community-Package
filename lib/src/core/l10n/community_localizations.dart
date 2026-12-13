@@ -171,7 +171,6 @@ class CommunityLocalizations {
     required this.timelineCreated,
     required this.timelineEdited,
     required this.openGithubIssue,
-    required this.blockUser,
     required this.violationTitle,
     required this.selectViolation,
     required this.blockUserFor,
@@ -241,6 +240,12 @@ class CommunityLocalizations {
     required this.deleteCostTitle,
     required this.deleteTipTitle,
     required this.monthNames,
+    required this.moderationNote,
+    required this.deletedNoNotice,
+    required this.noticeTitle,
+    required this.noticeNote,
+    required this.ok,
+    required this.backToTop,
   });
 
   /// Add to the host app's `localizationsDelegates`.
@@ -425,7 +430,6 @@ class CommunityLocalizations {
     String? timelineCreated,
     String? timelineEdited,
     String? openGithubIssue,
-    String? blockUser,
     String? violationTitle,
     String? selectViolation,
     String? blockUserFor,
@@ -495,6 +499,12 @@ class CommunityLocalizations {
     String? deleteCostTitle,
     String? deleteTipTitle,
     List<String>? monthNames,
+    String? moderationNote,
+    String? deletedNoNotice,
+    String? noticeTitle,
+    String? noticeNote,
+    String? ok,
+    String? backToTop,
   }) => CommunityLocalizations(
     feedbackTitle: feedbackTitle ?? this.feedbackTitle,
     back: back ?? this.back,
@@ -654,7 +664,6 @@ class CommunityLocalizations {
     timelineCreated: timelineCreated ?? this.timelineCreated,
     timelineEdited: timelineEdited ?? this.timelineEdited,
     openGithubIssue: openGithubIssue ?? this.openGithubIssue,
-    blockUser: blockUser ?? this.blockUser,
     violationTitle: violationTitle ?? this.violationTitle,
     selectViolation: selectViolation ?? this.selectViolation,
     blockUserFor: blockUserFor ?? this.blockUserFor,
@@ -724,6 +733,12 @@ class CommunityLocalizations {
     deleteCostTitle: deleteCostTitle ?? this.deleteCostTitle,
     deleteTipTitle: deleteTipTitle ?? this.deleteTipTitle,
     monthNames: monthNames ?? this.monthNames,
+    moderationNote: moderationNote ?? this.moderationNote,
+    deletedNoNotice: deletedNoNotice ?? this.deletedNoNotice,
+    noticeTitle: noticeTitle ?? this.noticeTitle,
+    noticeNote: noticeNote ?? this.noticeNote,
+    ok: ok ?? this.ok,
+    backToTop: backToTop ?? this.backToTop,
   );
 
   final String feedbackTitle;
@@ -938,7 +953,7 @@ class CommunityLocalizations {
   /// For screen readers, on the replies chip.
   final String Function(int count) showReplies;
 
-  /// The replies chip: "1 reply", "2 replies".
+  /// The replies chip: "1 Reply", "2 Replies".
   final String Function(int count) replyCount;
   final String hideReplies;
 
@@ -995,7 +1010,8 @@ class CommunityLocalizations {
   /// Tooltip of the ✏️ on the detail card (admin).
   final String editFeedback;
 
-  /// Titles of the Edit sheet, by the feedback's type.
+  /// Titles of the Edit sheet, by the feedback's type, shown as written:
+  /// English starts with a lowercase "edit" (Figma's "edit Problem").
   final String editProblemTitle;
   final String editImprovementTitle;
   final String editIdeaTitle;
@@ -1014,8 +1030,7 @@ class CommunityLocalizations {
   final String timelineEdited;
   final String openGithubIssue;
 
-  /// Admin: the 🚫 in the edit sheets, and the Violation popup (Settings-10).
-  final String blockUser;
+  /// Admin: the Violation popup (Settings-10).
   final String violationTitle;
   final String selectViolation;
   final String blockUserFor;
@@ -1031,11 +1046,14 @@ class CommunityLocalizations {
   final String pickViolation;
   final String userBlocked;
 
-  /// The admin tried to block content without an author (unlinked).
+  /// The older block route refused content without an author (unlinked).
   final String blockNoAuthor;
 
-  /// The popup a blocked user sees when posting.
+  /// A blocked user's message when the block's details can't be read.
   final String blockedTitle;
+
+  /// The notice popup's rows: the broken rule, the end of the block, and
+  /// the deleted feedback or comment.
   final String blockedReason;
   final String blockedUntil;
   final String Function(int number) blockedFeedback;
@@ -1140,6 +1158,24 @@ class CommunityLocalizations {
 
   /// January to December, for the month headers of the Tips tab.
   final List<String> monthNames;
+
+  /// Admin: the hint of the optional note to the author in the Violation popup.
+  final String moderationNote;
+
+  /// Admin: deleted content had no author (unlinked), so no notice or block was left.
+  final String deletedNoNotice;
+
+  /// The notice popup an author sees after the admin deleted their feedback or comment.
+  final String noticeTitle;
+
+  /// The notice popup: the label above the admin's note.
+  final String noticeNote;
+
+  /// The button that closes the notice popup.
+  final String ok;
+
+  /// Tooltip and screen reader label of the round ↑ button on long lists.
+  final String backToTop;
 }
 
 class _CommunityLocalizationsDelegate extends LocalizationsDelegate<CommunityLocalizations> {

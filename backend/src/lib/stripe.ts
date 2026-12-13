@@ -35,13 +35,21 @@ const PAGE_LIMIT = 100;
 /** Name of a tip whose session has no line item description. */
 const FALLBACK_NAME = 'Tip';
 
+/**
+ * Name of a tip of more than one item (several products, or a quantity
+ * above 1): no single product name fits it.
+ */
+export const SEVERAL_ITEMS_NAME = '🧧 Tip';
+
 type CheckoutSession = {
   id: string;
   created: number; // Unix seconds
   amount_total: number | null;
   currency: string | null;
   payment_status: 'paid' | 'unpaid' | 'no_payment_required';
-  line_items?: { data: { description: string | null }[] };
+  // Expanded, the first items only (https://docs.stripe.com/expand): enough
+  // to tell one item from several.
+  line_items?: { data: { description: string | null; quantity: number | null }[] };
 };
 
 type SessionPage = { data: CheckoutSession[]; has_more: boolean };
@@ -107,7 +115,9 @@ function toTipRow(appId: string, currency: string, session: CheckoutSession): Ti
   if (session.payment_status !== 'paid') return null;
   // All amounts are in one currency; a payment in another can't be added up.
   if (session.currency !== currency || !session.amount_total) return null;
-  const name = session.line_items?.data[0]?.description?.trim() || FALLBACK_NAME;
+  const items = session.line_items?.data ?? [];
+  const several = items.length > 1 || (items[0]?.quantity ?? 1) > 1;
+  const name = several ? SEVERAL_ITEMS_NAME : items[0]?.description?.trim() || FALLBACK_NAME;
   return {
     session_id: session.id,
     app_id: appId,

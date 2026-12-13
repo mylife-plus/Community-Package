@@ -20,8 +20,11 @@ enum CostsTipsTab { costs, tips }
 sealed class CostEntry {
   const CostEntry();
 
-  /// For the order, newest first.
+  /// For the order, newest first, and the month it is listed under.
   DateTime get time;
+
+  /// The amount, for the month's and the year's totals.
+  int get cents;
 }
 
 class FeedbackCostEntry extends CostEntry {
@@ -29,8 +32,13 @@ class FeedbackCostEntry extends CostEntry {
 
   final FeedbackItem item;
 
+  /// The backend keeps no date for when the cost was set, so the
+  /// feedback's own date.
   @override
   DateTime get time => item.createdAt.toLocal();
+
+  @override
+  int get cents => item.costCents ?? 0;
 }
 
 class ManualCostEntry extends CostEntry {
@@ -40,6 +48,9 @@ class ManualCostEntry extends CostEntry {
 
   @override
   DateTime get time => cost.day;
+
+  @override
+  int get cents => cost.amountCents;
 }
 
 /// What the admin entered in the add Cost sheet.
@@ -63,25 +74,25 @@ class NewTip {
   final int amountCents;
 }
 
-/// Tips of one month, newest first, in the phone's time zone.
-class TipMonth {
-  const TipMonth({required this.year, required this.month, required this.totalCents, required this.tips});
+/// Tips or costs of one month, newest first, in the phone's time zone.
+class MonthGroup<T> {
+  const MonthGroup({required this.year, required this.month, required this.totalCents, required this.rows});
 
   final int year;
 
   /// 1 for January.
   final int month;
   final int totalCents;
-  final List<Tip> tips;
+  final List<T> rows;
 }
 
-/// Tips of one year, newest month first.
-class TipYear {
-  const TipYear({required this.year, required this.totalCents, required this.months});
+/// Tips or costs of one year, newest month first.
+class YearGroup<T> {
+  const YearGroup({required this.year, required this.totalCents, required this.months});
 
   final int year;
   final int totalCents;
-  final List<TipMonth> months;
+  final List<MonthGroup<T>> months;
 }
 
 /// State of Costs & Tips (Settings-19, -21): both tabs load when the screen
@@ -115,17 +126,18 @@ class CostsTipsController extends GetxController {
   TipsSummary? tips;
   AppError? tipsError;
 
-  /// [costs]' feedback and manual costs together, newest first.
-  List<CostEntry> costEntries = const [];
+  /// [costs]' feedback and manual costs together, by year and month.
+  List<YearGroup<CostEntry>> costYears = const [];
 
   /// [tips] by year and month.
-  List<TipYear> tipYears = const [];
+  List<YearGroup<Tip>> tipYears = const [];
 
   /// Signed in as admin: the + next to Total, and manual rows can be
   /// deleted.
   bool isAdmin = false;
 
-  /// Collapsed years (`2026`) and months (`2026-12`).
+  /// Collapsed years (`tips:2026`) and months (`tips:2026-12`), each tab
+  /// its own.
   final Set<String> _collapsed = {};
 
   /// The backend could not be reached.
@@ -300,13 +312,13 @@ class CostsTipsController extends GetxController {
     }
   }
 
-  bool isYearCollapsed(int year) => _collapsed.contains('$year');
+  bool isYearCollapsed(CostsTipsTab tab, int year) => _collapsed.contains('${tab.name}:$year');
 
-  bool isMonthCollapsed(int year, int month) => _collapsed.contains('$year-$month');
+  bool isMonthCollapsed(CostsTipsTab tab, int year, int month) => _collapsed.contains('${tab.name}:$year-$month');
 
-  void toggleYear(int year) => _toggle('$year');
+  void toggleYear(CostsTipsTab tab, int year) => _toggle('${tab.name}:$year');
 
-  void toggleMonth(int year, int month) => _toggle('$year-$month');
+  void toggleMonth(CostsTipsTab tab, int year, int month) => _toggle('${tab.name}:$year-$month');
 
   void _toggle(String key) {
     if (!_collapsed.remove(key)) _collapsed.add(key);
@@ -316,7 +328,7 @@ class CostsTipsController extends GetxController {
   void _onCosts(CostsSummary next) {
     if (_closed) return;
     costs = next;
-    costEntries = mergeCosts(next);
+    costYears = groupByMonth(mergeCosts(next), time: (e) => e.time, cents: (e) => e.cents);
     costsError = null;
     costsState = next.isEmpty ? LoadingState.empty : LoadingState.success;
     update();
@@ -356,28 +368,39 @@ class CostsTipsController extends GetxController {
   }
 
   /// [tips] by year and month in the phone's time zone, newest first.
-  static List<TipYear> groupTips(List<Tip> tips) {
-    final byMonth = <(int, int), List<Tip>>{};
-    for (final tip in tips) {
-      final local = tip.localTime;
-      byMonth.putIfAbsent((local.year, local.month), () => []).add(tip);
+  static List<YearGroup<Tip>> groupTips(List<Tip> tips) =>
+      groupByMonth(tips, time: (t) => t.localTime, cents: (t) => t.amountCents);
+
+  /// [rows] by the year and month of their local [time], newest first; in
+  /// a month, newest first, and in their given order at the same time.
+  static List<YearGroup<T>> groupByMonth<T>(
+    List<T> rows, {
+    required DateTime Function(T row) time,
+    required int Function(T row) cents,
+  }) {
+    final byMonth = <(int, int), List<T>>{};
+    for (final row in rows) {
+      final local = time(row);
+      byMonth.putIfAbsent((local.year, local.month), () => []).add(row);
     }
     final keys = byMonth.keys.toList()..sort((a, b) => a.$1 != b.$1 ? b.$1 - a.$1 : b.$2 - a.$2);
-    final years = <TipYear>[];
+    final years = <YearGroup<T>>[];
     for (final (year, month) in keys) {
-      final monthTips = byMonth[(year, month)]!;
-      mergeSort(monthTips, compare: (a, b) => b.localTime.compareTo(a.localTime));
-      final entry = TipMonth(
+      final monthRows = byMonth[(year, month)]!;
+      mergeSort(monthRows, compare: (a, b) => time(b).compareTo(time(a)));
+      final entry = MonthGroup<T>(
         year: year,
         month: month,
-        totalCents: monthTips.fold(0, (sum, t) => sum + t.amountCents),
-        tips: monthTips,
+        totalCents: monthRows.fold(0, (sum, row) => sum + cents(row)),
+        rows: monthRows,
       );
       if (years.isNotEmpty && years.last.year == year) {
         final last = years.removeLast();
-        years.add(TipYear(year: year, totalCents: last.totalCents + entry.totalCents, months: [...last.months, entry]));
+        years.add(
+          YearGroup<T>(year: year, totalCents: last.totalCents + entry.totalCents, months: [...last.months, entry]),
+        );
       } else {
-        years.add(TipYear(year: year, totalCents: entry.totalCents, months: [entry]));
+        years.add(YearGroup<T>(year: year, totalCents: entry.totalCents, months: [entry]));
       }
     }
     return years;

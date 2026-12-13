@@ -6,7 +6,7 @@ import 'package:community_package/src/core/widgets/translation_toggle.dart';
 import 'package:community_package/src/data/models/feedback_item.dart';
 import 'package:community_package/src/features/admin/presentation/admin_edit_feedback_sheet.dart';
 import 'package:community_package/src/features/admin/presentation/admin_login_popup.dart';
-import 'package:community_package/src/features/admin/presentation/block_user_dialog.dart';
+import 'package:community_package/src/features/admin/presentation/moderation_dialog.dart';
 import 'package:community_package/src/data/models/timeline_event.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/edit_feedback_sheet.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/timeline_sheet.dart';
@@ -200,9 +200,9 @@ void main() {
           final l = CommunityLocalizations.forLocale(Locale(code));
           final sheet = find.byType(AdminEditFeedbackSheet);
           _expectRefreshedPopup(tester, sheet);
-          // Cancel, Save, Block user, Delete.
-          expect(find.descendant(of: sheet, matching: find.byType(RefreshButton)), findsNWidgets(4));
-          final title = find.text(sentenceCase(l.editIdeaTitle));
+          // Cancel, Save and Delete; no Block user.
+          expect(find.descendant(of: sheet, matching: find.byType(RefreshButton)), findsNWidgets(3));
+          final title = find.text(l.editIdeaTitle);
           expect(tester.widget<Text>(title).style?.fontSize, RefreshTokens.titleSize);
           for (final field in tester.widgetList<TextField>(find.descendant(of: sheet, matching: find.byType(TextField)))) {
             expect(field.decoration?.filled, isTrue);
@@ -268,7 +268,7 @@ void main() {
             Builder(
               builder: (context) => Scaffold(
                 body: Center(
-                  child: TextButton(onPressed: () => showBlockUserDialog(context), child: const Text('open')),
+                  child: TextButton(onPressed: () => showModerationDialog(context), child: const Text('open')),
                 ),
               ),
             ),
@@ -279,21 +279,21 @@ void main() {
           await _open(tester);
           expect(tester.takeException(), isNull);
           final l = CommunityLocalizations.forLocale(Locale(code));
-          final popup = find.byType(BlockUserDialog);
+          final popup = find.byType(ModerationDialog);
           _expectRefreshedPopup(tester, popup);
           final fill = RefreshColors.field(tester.element(popup));
-          for (final text in [sentenceCase(l.selectViolation), sentenceCase(l.blockUserFor), l.daysUnit]) {
+          for (final text in [sentenceCase(l.selectViolation), l.moderationNote, sentenceCase(l.blockUserFor), l.daysUnit]) {
             final finder = find.descendant(of: popup, matching: find.text(text));
             expect(RefreshColors.contrast(textColor(tester, finder), fill), greaterThanOrEqualTo(4.5), reason: text);
           }
           final person = tester.widget<Icon>(find.byIcon(Icons.person_outline_rounded));
           expect(RefreshColors.contrast(person.color!, fill), greaterThanOrEqualTo(3));
-          // Cancel left, Block user right, or stacked in that order.
+          // Cancel left, Delete right, or stacked in that order.
           final cancel = tester.getRect(find.text(sentenceCase(l.cancel)));
-          final block = tester.getRect(find.text(sentenceCase(l.blockUser)));
-          expect(cancel.left < block.left || cancel.top < block.top, isTrue);
+          final delete = tester.getRect(find.text(sentenceCase(l.delete)));
+          expect(cancel.left < delete.left || cancel.top < delete.top, isTrue);
           // A wrong entry shows the errors and still fits.
-          await tester.tap(find.text(sentenceCase(l.blockUser)));
+          await tester.tap(find.text(sentenceCase(l.delete)));
           await tester.pumpAndSettle();
           expect(find.text(l.pickViolation), findsOneWidget);
           expect(tester.takeException(), isNull);

@@ -12,8 +12,9 @@ import '../../../core/widgets/community_popups.dart';
 import '../../../core/widgets/community_text_field.dart';
 import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/feedback_card.dart';
-import '../../../core/widgets/refresh_buttons.dart';
 import '../../../data/models/feedback_item.dart';
+import '../../../data/models/moderation_notice.dart';
+import '../../admin/presentation/moderation_dialog.dart';
 import '../../new_feedback/domain/problem_steps.dart';
 import '../../new_feedback/domain/screen_tree.dart';
 import '../../new_feedback/presentation/new_feedback_controller.dart';
@@ -41,9 +42,13 @@ class SaveFeedbackEdit extends EditFeedbackResult {
   final String? screenPath;
 }
 
-/// Delete the feedback; the user already confirmed.
+/// Delete the feedback; the user already confirmed. When the admin deletes
+/// someone else's feedback, [moderation] holds the broken rule, the note
+/// and the block for its author.
 class DeleteFeedbackFromEdit extends EditFeedbackResult {
-  const DeleteFeedbackFromEdit();
+  const DeleteFeedbackFromEdit({this.moderation});
+
+  final ModerationChoice? moderation;
 }
 
 /// Sizes of the "edit Feedback" sheet (Settings-11's layout, on the
@@ -65,13 +70,22 @@ abstract final class EditFeedbackMetrics {
 /// keeps its type and edits the fields of New Feedback instead of the card:
 /// "What went wrong?" (required), the screen and the steps; its device
 /// details show read-only. Delete shows only with [canDelete] and asks
-/// first.
+/// first; with [moderate] (the admin, on someone else's feedback) it asks
+/// for the broken rule, a note and a block for the author (Violation
+/// popup).
 class EditFeedbackSheet extends StatefulWidget {
-  const EditFeedbackSheet({super.key, required this.item, required this.maxLength, required this.canDelete});
+  const EditFeedbackSheet({
+    super.key,
+    required this.item,
+    required this.maxLength,
+    required this.canDelete,
+    this.moderate = false,
+  });
 
   final FeedbackItem item;
   final int maxLength;
   final bool canDelete;
+  final bool moderate;
 
   @override
   State<EditFeedbackSheet> createState() => _EditFeedbackSheetState();
@@ -147,6 +161,11 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
   }
 
   Future<void> _delete() async {
+    if (widget.moderate) {
+      final choice = await showModerationDialog(context);
+      if (choice != null && mounted) closePopup(context, DeleteFeedbackFromEdit(moderation: choice));
+      return;
+    }
     final l = CommunityLocalizations.of(context);
     final confirmed = await showCommunityConfirm(
       context,
@@ -259,7 +278,7 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      sentenceCase(editFeedbackTitle(l, _type)),
+                      editFeedbackTitle(l, _type),
                       textAlign: TextAlign.center,
                       style: RefreshTokens.title(context),
                     ),

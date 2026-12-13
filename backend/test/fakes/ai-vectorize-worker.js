@@ -32,10 +32,19 @@ function cosine(a, b) {
   return dot;
 }
 
-/** Every translation asked for: { text, source_lang, target_lang }. */
+/** Every translation asked for: { text, source_lang, target_lang, model }, one per text. */
 const translations = [];
+/** Every request to the chat model, as sent. */
+const modelInputs = [];
 let failNextTranslations = 0;
 let translateDelayMs = 0;
+/** Answers the chat model gives next instead of translating, in order. */
+const scriptedAnswers = [];
+
+const CHAT_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+const LANGUAGE_CODES = new Map(
+  ['en', 'de', 'es', 'fr', 'pt', 'it', 'nl'].map((code) => [new Intl.DisplayNames(['en'], { type: 'language' }).of(code), code]),
+);
 
 // "[de] text": shows which language a text was translated into. A text
 // starting with "same:" comes back unchanged, like a name or a number; one
@@ -52,6 +61,7 @@ function fakeTranslation(input) {
 export class FakeAi extends WorkerEntrypoint {
   async run(model, input) {
     if (model === '@cf/meta/m2m100-1.2b') return this.translate(input);
+    if (model === CHAT_MODEL) return this.chat(input);
     if (model !== '@cf/baai/bge-m3') throw new Error(`Unexpected model ${model}`);
     const texts = Array.isArray(input.text) ? input.text : [input.text];
     embedded.push(...texts);
@@ -64,7 +74,7 @@ export class FakeAi extends WorkerEntrypoint {
   }
 
   async translate(input) {
-    translations.push({ text: input.text, source_lang: input.source_lang, target_lang: input.target_lang });
+    translations.push({ text: input.text, source_lang: input.source_lang, target_lang: input.target_lang, model: '@cf/meta/m2m100-1.2b' });
     if (translateDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, translateDelayMs));
     if (failNextTranslations > 0) {
       failNextTranslations--;
@@ -73,11 +83,44 @@ export class FakeAi extends WorkerEntrypoint {
     return { translated_text: fakeTranslation(input) };
   }
 
+  // The chat model: a JSON array of texts in, the same array translated
+  // the way fakeTranslation does it out, in the shape Workers AI answers.
+  async chat(input) {
+    modelInputs.push(input);
+    const [, from, to] = input.messages[0].content.match(/Translate from (.+?) to (.+?)\./) ?? [];
+    const source_lang = LANGUAGE_CODES.get(from) ?? from;
+    const target_lang = LANGUAGE_CODES.get(to) ?? to;
+    const parts = JSON.parse(input.messages[1].content);
+    for (const text of parts) translations.push({ text, source_lang, target_lang, model: CHAT_MODEL });
+    if (translateDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, translateDelayMs));
+    if (failNextTranslations > 0) {
+      failNextTranslations--;
+      throw new Error('Translation failed');
+    }
+    const content =
+      scriptedAnswers.length > 0
+        ? scriptedAnswers.shift()
+        : JSON.stringify(parts.map((text) => fakeTranslation({ text, target_lang })));
+    return {
+      object: 'chat.completion',
+      choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 },
+    };
+  }
+
   // Test controls, not part of the real binding.
   translatedInputs() {
     return [...translations];
   }
-  /** The next [count] translations throw. */
+  /** The requests the chat model got. */
+  modelInputs() {
+    return [...modelInputs];
+  }
+  /** The chat model's next answers, as raw text, instead of translating. */
+  scriptAnswers(...answers) {
+    scriptedAnswers.push(...answers);
+  }
+  /** The next [count] translation requests (of either model) throw. */
   failNextTranslations(count = 1) {
     failNextTranslations = count;
   }

@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { pruneNotices } from './lib/blocks';
 import { appContext } from './lib/context';
 import { ApiError, errorResponse } from './lib/errors';
 import { syncAllTips } from './lib/stripe';
@@ -45,8 +46,12 @@ app.onError((err, c) => {
 
 export default {
   fetch: app.fetch,
-  // Cron trigger (wrangler config): reads new tips from Stripe.
+  // Cron trigger (wrangler config): reads new tips from Stripe, and deletes
+  // the notices that are no longer needed.
   async scheduled(_controller, env, ctx) {
     ctx.waitUntil(syncAllTips(env));
+    ctx.waitUntil(
+      pruneNotices(env.DB).catch((err) => console.error('notices: pruning failed', { err: String(err) })),
+    );
   },
 } satisfies ExportedHandler<Env>;

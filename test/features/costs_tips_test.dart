@@ -6,6 +6,7 @@ import 'package:community_package/src/core/di/community_dependencies.dart';
 import 'package:community_package/src/core/identity/admin_token_store.dart';
 import 'package:community_package/src/core/utils/formatters.dart';
 import 'package:community_package/src/core/widgets/feedback_card.dart';
+import 'package:community_package/src/core/widgets/scroll_to_top.dart';
 import 'package:community_package/src/data/models/costs_tips.dart';
 import 'package:community_package/src/data/repositories/identity_repository.dart';
 import 'package:community_package/src/features/costs_tips/presentation/add_cost_tip_sheets.dart';
@@ -13,6 +14,7 @@ import 'package:community_package/src/features/costs_tips/presentation/costs_tip
 import 'package:community_package/src/features/costs_tips/presentation/costs_tips_screen.dart';
 import 'package:community_package/src/features/costs_tips/presentation/emoji_picker_sheet.dart';
 import 'package:community_package/src/core/widgets/refresh_buttons.dart';
+import 'package:community_package/src/core/theme/community_tokens.dart';
 import 'package:community_package/src/core/theme/refresh_style.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/material.dart';
@@ -67,6 +69,12 @@ const _categories = {
 };
 
 String _today() => formatDay(DateTime.now());
+
+/// [amount] as the tab's Total, not a year's or a month's.
+Finder _total(String amount, {String label = 'Total'}) => find.descendant(
+  of: find.ancestor(of: find.text(label), matching: find.byType(Row)).first,
+  matching: find.text(amount),
+);
 
 Map<String, dynamic> tipsJson(List<Map<String, dynamic>> items) => {
   'totalCents': items.fold<int>(0, (a, t) => a + (t['amountCents'] as int)),
@@ -172,9 +180,10 @@ void main() {
 
     expect(find.text('Costs & Tips'), findsOneWidget);
     expect(find.text('Total'), findsOneWidget);
-    expect(find.text('50.30 \$'), findsOneWidget);
+    expect(_total('50.30 \$'), findsOneWidget);
     expect(find.byType(FeedbackCard), findsNWidgets(2));
     expect(backend.requests.any((r) => r.url.path == '/v1/tips'), isTrue);
+    expect(find.ancestor(of: find.byType(FeedbackCard).first, matching: find.byType(ScrollToTop)), findsOneWidget);
 
     backend.answerAt('GET', '/v1/feedback/2', feedbackJson(2, costCents: 5000, status: 'done'));
     backend.answerAt('GET', '/v1/feedback/2/comments', {'items': <Object>[]});
@@ -218,25 +227,146 @@ void main() {
 
     // Refreshed look: header totals end 32 from the right edge (16 screen
     // + 16 row padding), like the labels start 32 in; a tip card's amount
-    // starts 32 in under its name; months sit indented under their year.
+    // starts 32 in under its name; months start where their year starts.
     final width = tester.getSize(find.byType(CostsTipsScreen)).width;
     final totals = find.text('12.89 \$');
     expect(tester.getTopRight(totals.at(0)).dx, closeTo(width - 32, 0.5));
     expect(tester.getTopRight(totals.at(1)).dx, closeTo(width - 32, 0.5));
     expect(tester.getTopLeft(find.text('2.89 \$')).dx, closeTo(32, 0.5));
     expect(tester.getTopLeft(find.text('${now.year}')).dx, closeTo(32, 0.5));
-    expect(tester.getTopLeft(find.text(monthName)).dx, closeTo(32 + TipGroupHeader.nestedIndent, 0.5));
+    expect(tester.getTopLeft(find.text(monthName)).dx, closeTo(32, 0.5));
     expect(tester.getTopLeft(find.text('🍰 Cake Tip')).dx, closeTo(32, 0.5));
 
     // A month collapses its tips; the year collapses its months.
     await tap(tester, find.text(otherName));
     expect(find.text('🍰 Cake Tip'), findsNothing);
     expect(find.text(otherName), findsOneWidget);
+
+    // Johannes, round 3: a month header is spaced like a year header.
+    // Both are 48 high and follow a tip card 12 below it.
+    final headers = find.byType(AmountGroupHeader);
+    final rects = [for (var i = 0; i < 4; i++) tester.getRect(headers.at(i))];
+    expect([for (final r in rects) r.height], [48, 48, 48, 48]);
+    expect(rects[1].top, rects[0].bottom, reason: 'month right under its year');
+    expect(rects[3].top, rects[2].bottom, reason: 'collapsed month right under its year');
+    final lastThisYear = tester.getRect(find.byType(TipRow).last);
+    expect(rects[2].top - lastThisYear.bottom, 12, reason: 'year after a tip card');
+    final firstTip = tester.getRect(find.byType(TipRow).first);
+    expect(tester.getRect(find.byType(TipRow).at(1)).top - firstTip.bottom, 12);
     await tap(tester, find.text('${now.year}'));
     expect(find.text(monthName), findsNothing);
     expect(find.byType(TipRow), findsNothing);
     await tap(tester, find.text('${now.year}'));
     expect(find.byType(TipRow), findsNWidgets(2));
+  });
+
+  // Johannes, round 3: the year's header stays at the top while its year
+  // scrolls under it, and the next year's header pushes it away.
+  testWidgets('Tips: the year header stays pinned, and the next year pushes it away', (tester) async {
+    await start(tester);
+    final now = DateTime.now();
+    await open(
+      tester,
+      tips: tipsJson([
+        for (var i = 0; i < 12; i++) tip('☕️ Coffee Tip $i', 100, DateTime(now.year, now.month, 1, 12).subtract(Duration(hours: i))),
+        for (var i = 0; i < 12; i++) tip('🍰 Cake Tip $i', 100, DateTime(now.year - 1, 6, 5, 12).subtract(Duration(hours: i))),
+      ]),
+    );
+    await tap(tester, find.text('Tips'));
+    final list = find.byType(CustomScrollView);
+    final top = tester.getTopLeft(list).dy;
+    final position = tester.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable))).position;
+    Rect header(int year) => tester.getRect(
+      find.ancestor(of: find.text('$year'), matching: find.byType(AmountGroupHeader)),
+    );
+
+    // Halfway through this year: its header sits at the top, over the tips.
+    position.jumpTo(600);
+    await tester.pumpAndSettle();
+    expect(header(now.year).top, top);
+    expect(tester.getRect(find.byType(TipRow).first).top, lessThan(top), reason: 'tips scroll under it');
+    final background = tester.widget<Material>(
+      find.ancestor(of: find.byType(AmountGroupHeader).first, matching: find.byType(Material)).first,
+    );
+    expect(background.color, Theme.of(tester.element(list)).scaffoldBackgroundColor);
+
+    // Last year's header arrives and pushes this year's up.
+    final lastYear = find.text('${now.year - 1}');
+    while (lastYear.evaluate().isEmpty || header(now.year - 1).top > top + 200) {
+      position.jumpTo(position.pixels + 100);
+      await tester.pumpAndSettle();
+    }
+    expect(header(now.year).top, top, reason: 'still pinned while its year is on screen');
+    final lastYearAt = header(now.year - 1).top;
+    position.jumpTo(position.pixels + (lastYearAt - top) - 20);
+    await tester.pumpAndSettle();
+    expect(header(now.year - 1).top, top + 20);
+    expect(header(now.year).bottom, top + 20, reason: 'pushed up by the next header');
+
+    // Past it: last year's header is pinned.
+    position.jumpTo(position.pixels + 200);
+    await tester.pumpAndSettle();
+    expect(header(now.year - 1).top, top);
+    expect(find.text('${now.year}'), findsNothing);
+  });
+
+  // Johannes, round 3: Costs grouped like Tips. A feedback's cost counts
+  // in the month the feedback was posted (no date is kept for the cost);
+  // a manual cost in the month of its day.
+  testWidgets('Costs tab: years and months with red totals; they collapse apart from Tips', (tester) async {
+    await start(tester);
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await open(
+      tester,
+      costs: {
+        'totalCents': 5000 + 700 + 300,
+        'items': [
+          feedbackJson(2, costCents: 5000, status: 'done'), // 3 Nov 2026
+          {...feedbackJson(4, costCents: 300, status: 'done'), 'createdAt': '2025-06-10T10:00:00.000Z'},
+        ],
+        'manual': [manualCost(5, '2026-10-01', 'Server', 700)],
+      },
+      tips: tipsJson([tip('☕️ Coffee Tip', 100, DateTime(2026, 11, 2, 12))]),
+    );
+
+    final header = find.byType(AmountGroupHeader);
+    String label(int i) => tester.widgetList<Text>(find.descendant(of: header.at(i), matching: find.byType(Text))).first.data!;
+    String amount(int i) => tester.widgetList<Text>(find.descendant(of: header.at(i), matching: find.byType(Text))).last.data!;
+    expect([for (var i = 0; i < 5; i++) (label(i), amount(i))], [
+      ('2026', '57 \$'),
+      ('November', '50 \$'),
+      ('October', '7 \$'),
+      ('2025', '3 \$'),
+      ('June', '3 \$'),
+    ]);
+    // Each row under its month: #2 in November, Server in October.
+    double top(Finder f) => tester.getTopLeft(f).dy;
+    expect(top(find.text('Feedback 2')), inExclusiveRange(top(find.text('November')), top(find.text('October'))));
+    expect(top(find.text('Server')), inExclusiveRange(top(find.text('October')), top(find.text('2025'))));
+    expect(top(find.text('Feedback 4')), greaterThan(top(find.text('June'))));
+
+    // Totals in the costs' red, at 4.5:1, like the Total.
+    final context = tester.element(header.first);
+    final background = Theme.of(context).scaffoldBackgroundColor;
+    final red = tester.widget<Text>(find.descendant(of: header.first, matching: find.text('57 \$'))).style!.color!;
+    expect(red, RefreshColors.readable(CommunityColors.of(context).cost, Theme.of(context).colorScheme.onSurface, background, 4.5));
+    expect(RefreshColors.contrast(red, background), greaterThanOrEqualTo(4.5));
+
+    // A month and a year collapse.
+    await tap(tester, find.text('October'));
+    expect(find.text('Server'), findsNothing);
+    await tap(tester, find.text('2026'));
+    expect(find.text('November'), findsNothing);
+    expect(find.text('Feedback 2'), findsNothing);
+    expect(find.text('Feedback 4'), findsOneWidget);
+
+    // Tips keep their own: 2026 is still open there.
+    await tap(tester, find.text('Tips'));
+    expect(find.text('☕️ Coffee Tip'), findsOneWidget);
+    await tap(tester, find.text('Costs'));
+    expect(find.text('Feedback 2'), findsNothing);
   });
 
   testWidgets('the Tip header button opens the Payment Link; without one it is gone', (tester) async {
@@ -249,7 +379,7 @@ void main() {
   group('pull-to-refresh on Tips', () {
     Future<void> pull(WidgetTester tester, Map<String, dynamic> answer) async {
       backend.answerAt('GET', '/v1/tips', answer);
-      await tester.fling(find.byType(ListView).last, const Offset(0, 400), 1000);
+      await tester.fling(find.byType(CustomScrollView).last, const Offset(0, 400), 1000);
       await tester.pumpAndSettle();
     }
 
@@ -363,6 +493,10 @@ void main() {
 
     testWidgets('manual costs mix with the feedback by date, in red, and count in the total', (tester) async {
       await start(tester, admin: true);
+      // Room for all four rows under the year and month headers.
+      tester.view.physicalSize = const Size(390, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final costs = costsJson({2: 5000, 7: 30}); // 3 Nov and 8 Nov
       await open(
         tester,
@@ -372,7 +506,7 @@ void main() {
           'manual': [manualCost(6, '2026-11-05', 'Domain', 100), manualCost(5, '2026-11-01', 'Server', 700)],
         },
       );
-      expect(find.text('58.30 \$'), findsOneWidget);
+      expect(_total('58.30 \$'), findsOneWidget);
       final ys = [
         for (final f in [
           find.text('Feedback 7'),
@@ -437,7 +571,7 @@ void main() {
       expect(find.byType(AddCostSheet), findsNothing);
       expect(find.text('Apple developer fee'), findsOneWidget);
       expect(find.text('today'), findsOneWidget);
-      expect(find.text('149.50 \$'), findsOneWidget);
+      expect(_total('149.50 \$'), findsOneWidget);
     });
 
     // Settings-20's 80% scrim; the refreshed sheet: filled fields, the date
@@ -541,7 +675,7 @@ void main() {
       );
       await tap(tester, find.text('Server'));
       expect(find.byType(AddCostSheet), findsOneWidget);
-      expect(find.text('Edit Cost'), findsOneWidget);
+      expect(find.text('edit Cost'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Server'), findsOneWidget);
       expect(find.widgetWithText(TextField, '7'), findsOneWidget);
       expect(find.descendant(of: find.byType(AddCostSheet), matching: find.text('Maintenance')), findsOneWidget);
@@ -659,7 +793,7 @@ void main() {
       expect(find.byType(AddTipSheet), findsNothing);
 
       await tap(tester, find.text('🍕 Pizza'));
-      expect(find.text('Edit Tip'), findsOneWidget);
+      expect(find.text('edit Tip'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Pizza'), findsOneWidget);
       expect(find.widgetWithText(TextField, '20'), findsOneWidget);
       expect(find.descendant(of: find.byType(EmojiBox), matching: find.text('🍕')), findsOneWidget);
@@ -701,6 +835,25 @@ void main() {
     expect(order, ['#7', 'a', '#2', 'b']);
   });
 
+  test('costs group by month: a feedback by its date, a manual cost by its day', () {
+    final costs = CostsSummary.fromJson({
+      'totalCents': 0,
+      'items': [
+        feedbackJson(7, costCents: 30), // 8 Nov 2026
+        {...feedbackJson(2, costCents: 5000), 'createdAt': '2025-12-31T10:00:00.000Z'},
+      ],
+      'manual': [manualCost(1, '2026-11-08', 'a', 100), manualCost(2, '2026-01-01', 'b', 700)],
+    });
+    final years = CostsTipsController.groupByMonth(
+      CostsTipsController.mergeCosts(costs),
+      time: (e) => e.time,
+      cents: (e) => e.cents,
+    );
+    expect(years.map((y) => (y.year, y.totalCents)), [(2026, 830), (2025, 5000)]);
+    expect(years.first.months.map((m) => (m.month, m.totalCents)), [(11, 130), (1, 700)]);
+    expect(years.first.months.first.rows.map((e) => e.cents), [30, 100], reason: 'feedback before a manual cost of its day');
+  });
+
   test('a manual tip keeps its day in every time zone', () {
     final tip = Tip.fromJson(manualTip(1, '2026-01-01', '🍕', 'x', 1));
     expect(tip.localTime, DateTime(2026, 1, 1));
@@ -724,7 +877,7 @@ void main() {
     ]);
     expect(years.map((y) => (y.year, y.totalCents)), [(2026, 800), (2025, 200)]);
     expect(years.first.months.map((m) => (m.month, m.totalCents)), [(3, 400), (1, 400)]);
-    expect(years.first.months.first.tips.map((t) => t.name), ['c', 'a']);
+    expect(years.first.months.first.rows.map((t) => t.name), ['c', 'a']);
   });
 
   group('5 languages at 320 px, light and dark', () {
@@ -751,6 +904,12 @@ void main() {
             ]),
           );
           expect(find.byType(FeedbackCard), findsNWidgets(2));
+          // January's cost is further down, under its own month.
+          await tester.scrollUntilVisible(
+            find.byType(ManualCostRow),
+            200,
+            scrollable: find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first,
+          );
           expect(find.byType(ManualCostRow), findsOneWidget);
           expect(tester.takeException(), isNull);
 
@@ -813,7 +972,7 @@ void main() {
         costs: eurCosts(),
         tips: {...tipsJson([tip('☕️ Coffee Tip', 289, now.subtract(const Duration(hours: 1)))]), 'currency': 'eur'},
       );
-      expect(find.text('57.30 €'), findsOneWidget);
+      expect(_total('57.30 €'), findsOneWidget);
       expect(find.text('💰 50 €'), findsOneWidget);
       expect(find.text('💰 7 €'), findsOneWidget);
       expect(find.textContaining('\$'), findsNothing);
@@ -826,7 +985,7 @@ void main() {
     testWidgets('German with EUR: decimal comma, € after the amount', (tester) async {
       await start(tester, locale: const Locale('de'));
       await open(tester, costs: eurCosts(), row: CommunityLocalizations.forLocale(const Locale('de')).costsTips);
-      expect(find.text('57,30 €'), findsOneWidget);
+      expect(_total('57,30 €', label: CommunityLocalizations.forLocale(const Locale('de')).total), findsOneWidget);
       expect(find.text('💰 0,30 €'), findsOneWidget);
     });
 

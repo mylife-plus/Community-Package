@@ -1,7 +1,7 @@
 import 'package:community_package/src/core/errors/app_error.dart';
 import 'package:community_package/src/core/l10n/community_localizations.dart';
 import 'package:community_package/src/core/theme/refresh_style.dart';
-import 'package:community_package/src/core/widgets/blocked_popup.dart';
+import 'package:community_package/src/core/widgets/notice_popup.dart';
 import 'package:community_package/src/core/widgets/community_menu.dart';
 import 'package:community_package/src/core/widgets/community_popups.dart';
 import 'package:community_package/src/core/widgets/feedback_query_menus.dart';
@@ -204,13 +204,13 @@ void main() {
       },
     );
 
-    testWidgets('24 inside, the item in a card, Close full width and 48 high', (tester) async {
+    testWidgets('24 inside, the item in a card, OK full width and 48 high', (tester) async {
       final context = await _pump(tester);
-      showBlockedPopupFor(context, error);
+      showBlockedNoticeFor(context, error);
       await tester.pumpAndSettle();
 
-      final popup = tester.getRect(find.byType(BlockedPopup));
-      final close = tester.getRect(find.widgetWithText(RefreshButton, 'Close'));
+      final popup = tester.getRect(find.byType(NoticePopup));
+      final close = tester.getRect(find.widgetWithText(RefreshButton, 'OK'));
       expect(close.height, 48);
       expect(close.left - popup.left, 24);
       expect(popup.right - close.right, 24);
@@ -226,12 +226,12 @@ void main() {
       for (final code in _languages) {
         testWidgets('$name, $code at 320 px: fits, labels read at 4.5:1', (tester) async {
           final context = await _pump(tester, theme: theme, locale: code, size: const Size(320, 568));
-          showBlockedPopupFor(context, error);
+          showBlockedNoticeFor(context, error);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
 
           final l = CommunityLocalizations.of(context);
-          final popupContext = tester.element(find.byType(BlockedPopup));
+          final popupContext = tester.element(find.byType(NoticePopup));
           final sheet = RefreshColors.sheet(popupContext);
           final label = tester.widget<Text>(find.text(l.blockedUntil));
           expect(RefreshColors.contrast(label.style!.color!, sheet), greaterThanOrEqualTo(4.5));

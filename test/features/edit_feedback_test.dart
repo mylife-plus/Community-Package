@@ -4,7 +4,7 @@ import 'package:community_package/src/config/screen_node.dart';
 import 'package:community_package/src/core/l10n/community_localizations.dart';
 import 'package:community_package/src/core/navigation/community_screens.dart';
 import 'package:community_package/src/core/utils/formatters.dart';
-import 'package:community_package/src/core/widgets/blocked_popup.dart';
+import 'package:community_package/src/core/widgets/notice_popup.dart';
 import 'package:community_package/src/core/widgets/feedback_card.dart';
 import 'package:community_package/src/data/models/feedback_item.dart';
 import 'package:community_package/src/data/repositories/identity_repository.dart';
@@ -24,7 +24,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../helpers/fake_anon_id_source.dart';
 import '../helpers/fake_backend.dart';
 import '../helpers/feedback_json.dart';
-import 'blocks_test.dart' show blockedDetails;
+import 'moderation_test.dart' show blockedDetails;
 
 const _item = '/v1/feedback/3';
 const _comments = '/v1/feedback/3/comments';
@@ -131,7 +131,7 @@ void main() {
       await tapAndSettle(tester, pencil);
       expect(sheet, findsOneWidget);
       // The title follows the type.
-      expect(find.descendant(of: sheet, matching: find.text('Edit Idea')), findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.text('edit Idea')), findsOneWidget);
       expect(find.descendant(of: sheet, matching: find.text('#3')), findsOneWidget);
       expect(tester.widget<TextField>(sheetField).controller!.text, 'Feedback 3');
 
@@ -143,8 +143,8 @@ void main() {
         tester,
         find.descendant(of: menu, matching: find.text(feedbackTypeLabel(l, FeedbackType.improvement))).last,
       );
-      expect(find.descendant(of: sheet, matching: find.text('Edit Improvement')), findsOneWidget);
-      expect(find.descendant(of: sheet, matching: find.text('Edit Idea')), findsNothing);
+      expect(find.descendant(of: sheet, matching: find.text('edit Improvement')), findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.text('edit Idea')), findsNothing);
       await tester.enterText(sheetField, '  Scan QR codes too ');
       backend.answerAt('PATCH', _item, {
         ...feedbackJson(3, type: 'improvement', isMine: true),
@@ -213,7 +213,7 @@ void main() {
     testWidgets('edits "What went wrong?" of a Problem; its type stays', (tester) async {
       await open(tester, item: problemJson());
       await tapAndSettle(tester, pencil);
-      expect(find.descendant(of: sheet, matching: find.text('Edit Problem')), findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.text('edit Problem')), findsOneWidget);
       expect(tester.widget<TextField>(descriptionField).controller!.text, 'It crashes');
 
       // The Type box opens nothing.
@@ -271,7 +271,7 @@ void main() {
       expect(find.byType(ProblemStepField), findsNWidgets(4));
       await tester.enterText(stepField(0), '');
       await tester.pump();
-      await tester.tap(find.descendant(of: sheet, matching: find.text('Edit Problem')));
+      await tester.tap(find.descendant(of: sheet, matching: find.text('edit Problem')));
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       expect(find.byType(ProblemStepField), findsNWidgets(3));
@@ -358,13 +358,13 @@ void main() {
       expect(saveEnabled(tester), isTrue);
     });
 
-    testWidgets('sees the blocked popup when blocked', (tester) async {
+    testWidgets('sees the notice of the block when blocked', (tester) async {
       await open(tester);
       await tapAndSettle(tester, pencil);
       await tester.enterText(sheetField, 'Edited');
       backend.failAt('PATCH', _item, status: 403, code: 'blocked', details: blockedDetails());
       await tapAndSettle(tester, saveButton);
-      expect(find.byType(BlockedPopup), findsOneWidget);
+      expect(find.byType(NoticePopup), findsOneWidget);
       expect(find.text('Feedback 3'), findsOneWidget);
     });
   });

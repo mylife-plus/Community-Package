@@ -332,8 +332,9 @@ void main() {
       expect(backend.requests.where((r) => r.method == 'PATCH'), isEmpty);
     });
 
-    testWidgets('delete asks first, then deletes and leaves the screen', (tester) async {
-      await open(tester, admin: true);
+    // Someone else's feedback asks for the rule instead (moderation_test.dart).
+    testWidgets('delete on the admin\'s own feedback asks first, then deletes and leaves the screen', (tester) async {
+      await open(tester, admin: true, item: feedbackJson(3, isMine: true));
       await tapAndSettle(tester, pencil);
       await tapAndSettle(tester, find.text('Delete'));
       expect(find.text('Delete this feedback and all its comments?'), findsOneWidget);

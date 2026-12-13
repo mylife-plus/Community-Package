@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:community_package/src/core/navigation/community_navigator.dart';
 import 'package:community_package/src/core/widgets/comment_query_menus.dart';
 import 'package:community_package/src/core/widgets/feedback_card.dart';
+import 'package:community_package/src/core/widgets/scroll_to_top.dart';
 import 'package:community_package/src/data/repositories/identity_repository.dart';
 import 'package:community_package/src/core/theme/refresh_style.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/comment_thread.dart';
@@ -127,6 +128,8 @@ void main() {
       expect(tester.getCenter(find.byTooltip('Sort')).dy - card.bottom, 32);
       expect(tester.getSize(find.byTooltip('Sort')), const Size(48, 48));
       expect(tester.getRect(threads.at(1)).top - thread.bottom, 12);
+      // The card and its comments scroll under the ↑ button.
+      expect(find.ancestor(of: threads.first, matching: find.byType(ScrollToTop)), findsOneWidget);
     });
 
     // Johannes read filter_list as a second sort icon: filter is a funnel.
@@ -205,7 +208,7 @@ void main() {
         final comments = tester.getRect(find.descendant(of: card, matching: find.text('💬')));
         if (status != null) {
           final statusRight = tester.getRect(find.descendant(of: card, matching: find.text('planned'))).right;
-          expect(cost.left - statusRight, closeTo(8, 0.5));
+          expect(cost.left - statusRight, closeTo(12, 0.5));
         } else {
           expect(cost.left - cardRect.left, lessThan(30));
         }
@@ -350,7 +353,7 @@ void main() {
     expect(material.color, isNot(const Color(0xFF000000)));
     final shape = material.shape! as RoundedRectangleBorder;
     expect(shape.borderRadius, BorderRadius.circular(16));
-    expect(find.descendant(of: showReplies, matching: find.text('2 replies')), findsOneWidget);
+    expect(find.descendant(of: showReplies, matching: find.text('2 Replies')), findsOneWidget);
 
     await tapAndSettle(tester, showReplies);
     final divider = tester.widgetList<Divider>(find.byType(Divider)).first;
@@ -462,7 +465,7 @@ void main() {
 
     await tapAndSettle(tester, editButton);
     expect(find.byType(EditCommentSheet), findsOneWidget);
-    expect(find.text('Edit comment'), findsOneWidget);
+    expect(find.text('edit Comment'), findsOneWidget);
     await tester.enterText(
       find.descendant(of: find.byType(EditCommentSheet), matching: find.byType(TextField)),
       'Any news?',
@@ -536,8 +539,8 @@ void main() {
     expect(rect('Save').left - rect('Cancel').right, 12);
   });
 
-  for (final (name, size, stacked) in [('a wide phone', const Size(800, 900), false), ('a 320 px phone', const Size(320, 640), true)]) {
-    testWidgets('Edit Comment for the admin: Block and Delete line up with Cancel and Save on $name', (tester) async {
+  for (final (name, size) in [('a wide phone', const Size(800, 900)), ('a 320 px phone', const Size(320, 640))]) {
+    testWidgets('Edit Comment for the admin: no Block user; Delete is full width under Cancel and Save on $name', (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -546,19 +549,9 @@ void main() {
       await tapAndSettle(tester, find.byTooltip('Edit comment'));
 
       Rect rect(String label) => tester.getRect(find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first);
-      final cancel = rect('Cancel');
-      final save = rect('Save');
-      final block = rect('Block user');
+      expect(find.text('Block user'), findsNothing);
       final delete = rect('Delete');
-      if (stacked) {
-        for (final r in [block, delete]) {
-          expect((r.left, r.right), (cancel.left, save.right));
-        }
-        expect(delete.top - block.bottom, 12);
-      } else {
-        expect((block.left, block.right), (cancel.left, cancel.right));
-        expect((delete.left, delete.right), (save.left, save.right));
-      }
+      expect((delete.left, delete.right), (rect('Cancel').left, rect('Save').right));
       expect(tester.takeException(), isNull);
     });
   }
@@ -598,6 +591,8 @@ void main() {
         ),
       ],
     );
+    // Johannes, round 3: Reply with a capital R in English.
+    expect(find.text('1 Reply'), findsOneWidget);
     await tapAndSettle(tester, _semantics('Show 1 reply'));
 
     final card = tester.getRect(find.byType(CommentThread).first);
@@ -619,7 +614,7 @@ void main() {
     await tester.tapAt(Offset(pill.center.dx, pill.top - 3));
     await tester.pumpAndSettle();
     expect(hideReplies, findsOneWidget);
-    expect(find.descendant(of: hideReplies, matching: find.text('2 replies')), findsOneWidget);
+    expect(find.descendant(of: hideReplies, matching: find.text('2 Replies')), findsOneWidget);
   });
 
   testWidgets('Edit Comment: 🗑 asks first, then leaves a placeholder above the replies', (tester) async {

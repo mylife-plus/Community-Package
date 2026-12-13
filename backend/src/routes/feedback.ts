@@ -287,10 +287,11 @@ async function whyNotDeleted(c: Context<AppEnv>, number: number): Promise<ApiErr
   return new ApiError('forbidden', 'Feedback with a status is kept', 403, { field: 'status' });
 }
 
-// Heart on and off. Both are safe to repeat. The count is recounted from
-// the reactions table, so it can never drift from the rows.
-feedback.put('/:number/reaction', requireAnonId, reactionRateLimit, (c) => setReaction(c, true));
-feedback.delete('/:number/reaction', requireAnonId, reactionRateLimit, (c) => setReaction(c, false));
+// Heart on and off. Both are safe to repeat, and refused while the caller
+// is blocked. The count is recounted from the reactions table, so it can
+// never drift from the rows.
+feedback.put('/:number/reaction', requireAnonId, refuseBlocked, reactionRateLimit, (c) => setReaction(c, true));
+feedback.delete('/:number/reaction', requireAnonId, refuseBlocked, reactionRateLimit, (c) => setReaction(c, false));
 
 async function setReaction(c: Context<AppEnv>, on: boolean) {
   const number = readNumber(c.req.param('number'));

@@ -1,6 +1,7 @@
 import 'package:community_package/src/core/theme/community_theme.dart';
 import 'package:community_package/src/core/widgets/feedback_card.dart';
 import 'package:community_package/src/core/widgets/feedback_card_skeleton.dart';
+import 'package:community_package/src/core/widgets/scroll_to_top.dart';
 import 'package:community_package/src/features/feedback_list/presentation/feedback_list_controller.dart';
 import 'package:community_package/src/features/feedback_list/presentation/feedback_list_screen.dart';
 import 'package:flutter/material.dart';
@@ -45,6 +46,7 @@ void main() {
     expect(find.text('in progress'), findsOneWidget);
     expect(find.text('💰 50 \$'), findsOneWidget);
     expect(find.text('❤️ 5'), findsOneWidget);
+    expect(find.ancestor(of: find.byType(FeedbackCard).first, matching: find.byType(ScrollToTop)), findsOneWidget);
   });
 
   // Settings-15, measured from the title's centre: the toolbar icons 59.5

@@ -1,6 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_BLOCK_DAYS } from '../src/lib/blocks';
+import worker from '../src/index';
+import { MAX_BLOCK_DAYS, MAX_NOTE_LENGTH } from '../src/lib/blocks';
 
 // The admin secrets are test values from vitest.config.ts.
 const EMAIL = 'admin@example.com';
@@ -76,6 +77,15 @@ async function seedComment(
 
 function block(body: unknown, options: Options = {}) {
   return request('POST', '/admin/blocks', { token, ...options }, body);
+}
+
+function remove(body: unknown, options: Options = {}) {
+  return request('POST', '/admin/removals', { token, ...options }, body);
+}
+
+async function noticeRows(author: string) {
+  const { results } = await env.DB.prepare('SELECT * FROM notices WHERE anon_id = ?1 ORDER BY id').bind(author).all();
+  return results as Record<string, unknown>[];
 }
 
 async function blockRows(author: string) {
@@ -278,8 +288,8 @@ describe('a blocked user', () => {
     const feedback = await seedFeedback(BYSTANDER, 'A feedback');
     const comment = await seedComment(feedback.id, 'Rude words', { author });
     expect((await block({ commentId: comment, reason: 'hate', days })).status).toBe(201);
-    const until = (await blockRows(author))[0]!.until_at as number;
-    return { author, feedback, until };
+    const row = (await blockRows(author))[0]!;
+    return { author, feedback, until: row.until_at as number, noticeId: row.notice_id as number };
   }
 
   function expectBlocked(text: string, author: string, details: Record<string, unknown>) {
@@ -290,14 +300,17 @@ describe('a blocked user', () => {
   }
 
   it('cannot post feedback, comments, replies or edit comments in that app', async () => {
-    const { author, feedback, until } = await blockedAuthor();
+    const { author, feedback, until, noticeId } = await blockedAuthor();
     const own = await seedComment(feedback.id, 'Older own comment', { author });
+    expect(noticeId).toBe((await noticeRows(author))[0]!.id);
+    expect((await noticeRows(author))[0]!.seen_at).toBeNull();
     const details = {
       reason: 'hate',
       until: new Date(until).toISOString(),
       targetType: 'comment',
       targetText: 'Rude words',
       feedbackNumber: feedback.number,
+      note: null,
     };
 
     const writes: [string, string, unknown][] = [
@@ -314,13 +327,31 @@ describe('a blocked user', () => {
     }
     const left = await env.DB.prepare('SELECT text FROM comments WHERE id = ?1').bind(own).first<{ text: string }>();
     expect(left!.text).toBe('Older own comment');
+    // The app showed the notice with the first refusal.
+    expect((await noticeRows(author))[0]!.seen_at).not.toBeNull();
   });
 
-  it('can still read, heart and delete their own comments', async () => {
+  it('cannot heart or take a heart back in that app', async () => {
+    const { author, feedback } = await blockedAuthor();
+    await env.DB.prepare('INSERT INTO reactions (feedback_id, anon_id, created_at) VALUES (?1, ?2, ?3)')
+      .bind(feedback.id, author, T0)
+      .run();
+    for (const method of ['PUT', 'DELETE']) {
+      const res = await request(method, `/feedback/${feedback.number}/reaction`, { anonId: author });
+      expect(res.status, method).toBe(403);
+      expect(((await res.json()) as ErrorBody).error.code).toBe('blocked');
+    }
+    const hearts = await env.DB.prepare('SELECT COUNT(*) AS n FROM reactions WHERE feedback_id = ?1 AND anon_id = ?2')
+      .bind(feedback.id, author)
+      .first<{ n: number }>();
+    expect(hearts!.n).toBe(1);
+  });
+
+  it('can still read and delete their own comments', async () => {
     const { author, feedback } = await blockedAuthor();
     const own = await seedComment(feedback.id, 'Own comment', { author });
     expect((await request('GET', '/feedback', { anonId: author })).status).toBe(200);
-    expect((await request('PUT', `/feedback/${feedback.number}/reaction`, { anonId: author })).status).toBe(200);
+    expect((await request('GET', `/feedback/${feedback.number}/comments`, { anonId: author })).status).toBe(200);
     expect((await request('DELETE', `/comments/${own}`, { anonId: author })).status).toBe(200);
   });
 
@@ -349,5 +380,309 @@ describe('a blocked user', () => {
     const { author, feedback } = await blockedAuthor();
     const res = await request('POST', `/feedback/${feedback.number}/comments`, { anonId: author, token }, { text: 'As admin' });
     expect(res.status).toBe(201);
+  });
+});
+
+describe('POST /v1/admin/removals', () => {
+  it('deletes a feedback, leaves its author a notice and blocks them with the note', async () => {
+    const author = newAuthor();
+    const feedback = await seedFeedback(author, 'Hateful words');
+    await fakeVectorize.put('inventory', String(feedback.id), 'Hateful words');
+
+    const before = Date.now();
+    const res = await remove({ feedbackNumber: feedback.number, reason: 'hate', note: '  Please stay kind.  ', days: 7 });
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).not.toContain(author);
+    const body = JSON.parse(text) as { notice: boolean; block: { reason: string; until: string }; feedback: null };
+    expect(body).toMatchObject({ notice: true, block: { reason: 'hate' }, feedback: null });
+    const until = Date.parse(body.block.until);
+    expect(until).toBeGreaterThanOrEqual(before + 7 * DAY);
+    expect(until).toBeLessThanOrEqual(Date.now() + 7 * DAY);
+
+    expect((await request('GET', `/feedback/${feedback.number}`)).status).toBe(404);
+    const notices = await noticeRows(author);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatchObject({
+      app_id: 'inventory',
+      target_type: 'feedback',
+      feedback_number: feedback.number,
+      target_text: 'Hateful words',
+      reason: 'hate',
+      note: 'Please stay kind.',
+      until_at: until,
+      seen_at: null,
+    });
+    expect(await blockRows(author)).toEqual([
+      expect.objectContaining({
+        target_type: 'feedback',
+        target_id: feedback.id,
+        target_text: 'Hateful words',
+        reason: 'hate',
+        until_at: until,
+        note: 'Please stay kind.',
+        notice_id: notices[0]!.id,
+      }),
+    ]);
+
+    const post = await request('POST', '/feedback', { anonId: author }, { type: 'idea', text: 'Again' });
+    expect(post.status).toBe(403);
+    expect(((await post.json()) as ErrorBody).error.details).toMatchObject({ note: 'Please stay kind.' });
+    expect((await noticeRows(author))[0]!.seen_at).not.toBeNull();
+    await vi.waitFor(async () => {
+      if ((await fakeVectorize.stored('inventory')).some((v) => v.id === String(feedback.id))) throw new Error('vector left');
+    });
+  });
+
+  it('deletes a comment with a notice and no block; the author can still post', async () => {
+    const author = newAuthor();
+    const feedback = await seedFeedback(BYSTANDER, 'A feedback');
+    const comment = await seedComment(feedback.id, 'Off topic', { author });
+    await seedComment(feedback.id, 'Another comment', { author: BYSTANDER });
+
+    const res = await remove({ commentId: comment, reason: 'unrelated' });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { notice: boolean; block: null; feedback: { number: number; commentCount: number } };
+    expect(body).toMatchObject({ notice: true, block: null, feedback: { number: feedback.number, commentCount: 1 } });
+    expect(await noticeRows(author)).toEqual([
+      expect.objectContaining({
+        target_type: 'comment',
+        feedback_number: feedback.number,
+        target_text: 'Off topic',
+        reason: 'unrelated',
+        note: null,
+        until_at: null,
+      }),
+    ]);
+    expect(await blockRows(author)).toHaveLength(0);
+    expect((await request('POST', `/feedback/${feedback.number}/comments`, { anonId: author }, { text: 'On topic' })).status).toBe(201);
+  });
+
+  it('keeps a comment with replies as a placeholder', async () => {
+    const author = newAuthor();
+    const feedback = await seedFeedback(BYSTANDER, 'A feedback');
+    const thread = await seedComment(feedback.id, 'My phone number', { author });
+    await seedComment(feedback.id, 'A reply', { author: BYSTANDER, parentId: thread });
+
+    expect((await remove({ commentId: thread, reason: 'private_info', days: 1 })).status).toBe(200);
+    const row = await env.DB.prepare('SELECT text, author_id, deleted_at FROM comments WHERE id = ?1')
+      .bind(thread)
+      .first<{ text: string; author_id: string | null; deleted_at: number | null }>();
+    expect(row).toMatchObject({ text: '', author_id: null });
+    expect(row!.deleted_at).not.toBeNull();
+    expect((await noticeRows(author))[0]).toMatchObject({ target_text: 'My phone number' });
+  });
+
+  it('deletes content without an author with no notice and no block', async () => {
+    const adminDevice = newAuthor();
+    const feedback = await seedFeedback(BYSTANDER, 'A feedback');
+    const adminComment = await seedComment(feedback.id, 'Admin here', { author: adminDevice, isAdmin: 1 });
+    const unlinked = await seedComment(feedback.id, 'Unlinked', { author: null });
+    for (const commentId of [adminComment, unlinked]) {
+      const res = await remove({ commentId, reason: 'hate', note: 'Note', days: 3 });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ notice: false, block: null });
+    }
+    const unlinkedFeedback = await seedFeedback(null, 'No author');
+    const res = await remove({ feedbackNumber: unlinkedFeedback.number, reason: 'hate', days: 3 });
+    expect(await res.json()).toEqual({ notice: false, block: null, feedback: null });
+
+    expect(await noticeRows(adminDevice)).toHaveLength(0);
+    expect(await blockRows(adminDevice)).toHaveLength(0);
+    const left = await env.DB.prepare('SELECT COUNT(*) AS n FROM comments WHERE feedback_id = ?1').bind(feedback.id).first<{ n: number }>();
+    expect(left!.n).toBe(0);
+    expect((await request('GET', `/feedback/${unlinkedFeedback.number}`)).status).toBe(404);
+  });
+
+  it('answers 404 for content of another app or already gone', async () => {
+    const author = newAuthor();
+    const other = await seedFeedback(author, 'SpaceTime feedback', 'spacetime');
+    expect((await remove({ feedbackNumber: other.number, reason: 'hate' })).status).toBe(404);
+    expect((await remove({ commentId: 999_999, reason: 'hate' })).status).toBe(404);
+    expect(await noticeRows(author)).toHaveLength(0);
+  });
+
+  it('needs the admin', async () => {
+    const author = newAuthor();
+    const feedback = await seedFeedback(author, 'Text');
+    const res = await remove({ feedbackNumber: feedback.number, reason: 'hate' }, { token: null, anonId: BYSTANDER });
+    expect(res.status).toBe(401);
+    expect(await noticeRows(author)).toHaveLength(0);
+  });
+
+  it('checks the target, reason, note and days', async () => {
+    const author = newAuthor();
+    const feedback = await seedFeedback(author, 'Text');
+    const target = { feedbackNumber: feedback.number, reason: 'hate' };
+    const cases: [unknown, Record<string, unknown>][] = [
+      [{ reason: 'hate' }, { field: 'target' }],
+      [{ feedbackNumber: feedback.number }, { field: 'reason' }],
+      [{ ...target, reason: 'spam' }, { field: 'reason' }],
+      [{ ...target, note: 5 }, { field: 'note' }],
+      [{ ...target, note: 'x'.repeat(MAX_NOTE_LENGTH + 1) }, { field: 'note', maxLength: MAX_NOTE_LENGTH }],
+      [{ ...target, note: '👍'.repeat(MAX_NOTE_LENGTH + 1) }, { field: 'note', maxLength: MAX_NOTE_LENGTH }],
+      [{ ...target, days: 0 }, { field: 'days' }],
+      [{ ...target, days: MAX_BLOCK_DAYS + 1 }, { field: 'days' }],
+      [{ ...target, days: '3' }, { field: 'days' }],
+    ];
+    for (const [body, details] of cases) {
+      const res = await remove(body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect(((await res.json()) as ErrorBody).error.details, JSON.stringify(body)).toEqual(details);
+    }
+    expect(await noticeRows(author)).toHaveLength(0);
+    expect((await request('GET', `/feedback/${feedback.number}`)).status).toBe(200);
+
+    // A blank note is no note; a null block is no block; emojis count as one character.
+    const res = await remove({ ...target, note: '👍'.repeat(MAX_NOTE_LENGTH), days: null });
+    expect(res.status).toBe(200);
+    expect((await noticeRows(author))[0]).toMatchObject({ note: '👍'.repeat(MAX_NOTE_LENGTH), until_at: null });
+    const other = await seedFeedback(author, 'Other');
+    expect((await remove({ feedbackNumber: other.number, reason: 'hate', note: '   ' })).status).toBe(200);
+    expect((await noticeRows(author))[1]).toMatchObject({ note: null });
+  });
+});
+
+describe('the older POST /v1/admin/blocks', () => {
+  it('leaves a notice too, without a note', async () => {
+    const author = newAuthor();
+    const feedback = await seedFeedback(author, 'Spam');
+    expect((await block({ feedbackNumber: feedback.number, reason: 'unrelated', days: 2 })).status).toBe(201);
+    const notices = await noticeRows(author);
+    expect(notices).toEqual([expect.objectContaining({ target_text: 'Spam', reason: 'unrelated', note: null })]);
+    expect((await blockRows(author))[0]).toMatchObject({ notice_id: notices[0]!.id, note: null });
+  });
+});
+
+describe('/v1/me/notices', () => {
+  type Notice = { id: number; targetType: string; feedbackNumber: number; targetText: string; reason: string; note: string | null; until: string | null; createdAt: string };
+
+  async function notices(anonId: string | null, app = 'inventory') {
+    const res = await request('GET', '/me/notices', { anonId, app });
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    if (anonId) expect(text).not.toContain(anonId);
+    return (JSON.parse(text) as { items: Notice[] }).items;
+  }
+
+  it('lists the caller\'s unseen notices in this app, oldest first, until seen', async () => {
+    const author = newAuthor();
+    const feedback = await seedFeedback(BYSTANDER, 'A feedback');
+    const first = await seedComment(feedback.id, 'First', { author });
+    const second = await seedComment(feedback.id, 'Second', { author });
+    const mine = await seedFeedback(author, 'My feedback');
+    const elsewhere = await seedFeedback(author, 'Elsewhere', 'spacetime');
+    expect((await remove({ commentId: first, reason: 'unrelated', note: 'Stay on topic.' })).status).toBe(200);
+    expect((await remove({ commentId: second, reason: 'hate', days: 3 })).status).toBe(200);
+    expect((await remove({ feedbackNumber: mine.number, reason: 'private_info', days: 1 })).status).toBe(200);
+    expect((await remove({ feedbackNumber: elsewhere.number, reason: 'hate' }, { app: 'spacetime' })).status).toBe(200);
+    // The last block has ended: its notice no longer shows an end date.
+    await env.DB.prepare('UPDATE notices SET until_at = ?2 WHERE anon_id = ?1 AND target_type = ?3')
+      .bind(author, Date.now() - 1, 'feedback')
+      .run();
+
+    const items = await notices(author);
+    expect(items).toHaveLength(3);
+    expect(items[0]).toMatchObject({
+      targetType: 'comment',
+      feedbackNumber: feedback.number,
+      targetText: 'First',
+      reason: 'unrelated',
+      note: 'Stay on topic.',
+      until: null,
+    });
+    expect(items[1]).toMatchObject({ targetText: 'Second', reason: 'hate', note: null });
+    expect(Date.parse(items[1]!.until!)).toBeGreaterThan(Date.now() + 2 * DAY);
+    expect(items[2]).toMatchObject({ targetType: 'feedback', feedbackNumber: mine.number, targetText: 'My feedback', until: null });
+    expect(Number.isNaN(Date.parse(items[2]!.createdAt))).toBe(false);
+    expect(await notices(author, 'spacetime')).toEqual([expect.objectContaining({ targetText: 'Elsewhere' })]);
+    expect(await notices(BYSTANDER)).toEqual([]);
+    expect(await notices(null)).toEqual([]);
+
+    const seen = await request('POST', `/me/notices/${items[0]!.id}/seen`, { anonId: author });
+    expect(seen.status).toBe(200);
+    expect(await seen.json()).toEqual({ id: items[0]!.id });
+    expect((await request('POST', `/me/notices/${items[0]!.id}/seen`, { anonId: author })).status).toBe(200);
+    expect((await notices(author)).map((n) => n.targetText)).toEqual(['Second', 'My feedback']);
+  });
+
+  it('marks only the caller\'s own notices in this app', async () => {
+    const author = newAuthor();
+    const feedback = await seedFeedback(author, 'Rude');
+    expect((await remove({ feedbackNumber: feedback.number, reason: 'hate' })).status).toBe(200);
+    const id = (await notices(author))[0]!.id;
+    expect((await request('POST', `/me/notices/${id}/seen`, { anonId: BYSTANDER })).status).toBe(404);
+    expect((await request('POST', `/me/notices/${id}/seen`, { anonId: author, app: 'spacetime' })).status).toBe(404);
+    expect((await request('POST', `/me/notices/${id}/seen`)).status).toBe(400);
+    expect((await request('POST', '/me/notices/abc/seen', { anonId: author })).status).toBe(400);
+    expect(await notices(author)).toHaveLength(1);
+  });
+});
+
+describe('notices are not kept longer than needed', () => {
+  async function seedNotice(author: string, text: string, { seen, until, app = 'inventory' }: { seen: boolean; until: number | null; app?: string }) {
+    await env.DB.prepare(
+      `INSERT INTO notices (app_id, anon_id, target_type, feedback_number, target_text, reason, note, until_at, created_at, seen_at)
+       VALUES (?1, ?2, 'comment', 1, ?3, 'hate', NULL, ?4, ?5, ?6)`,
+    )
+      .bind(app, author, text, until, T0, seen ? T0 : null)
+      .run();
+  }
+
+  async function runCron() {
+    const waits: Promise<unknown>[] = [];
+    const ctx = { waitUntil: (p: Promise<unknown>) => waits.push(p), passThroughOnException() {}, props: {} };
+    await worker.scheduled!({ cron: '*/15 * * * *', scheduledTime: Date.now(), noRetry() {} } as ScheduledController, env, ctx as unknown as ExecutionContext);
+    await Promise.all(waits);
+  }
+
+  it('the cron deletes seen notices once their block, if any, has ended', async () => {
+    const author = newAuthor();
+    const now = Date.now();
+    await seedNotice(author, 'seen, no block', { seen: true, until: null });
+    await seedNotice(author, 'seen, block ended', { seen: true, until: now - 1 });
+    await seedNotice(author, 'seen, block running', { seen: true, until: now + DAY });
+    await seedNotice(author, 'unseen, no block', { seen: false, until: null });
+    await seedNotice(author, 'unseen, block ended', { seen: false, until: now - 1 });
+
+    await runCron();
+    expect((await noticeRows(author)).map((row) => row.target_text)).toEqual([
+      'seen, block running',
+      'unseen, no block',
+      'unseen, block ended',
+    ]);
+  });
+
+  it('a notice seen through a refused post goes once the block ends', async () => {
+    const author = newAuthor();
+    const feedback = await seedFeedback(BYSTANDER, 'A feedback');
+    const comment = await seedComment(feedback.id, 'Rude words', { author });
+    expect((await remove({ commentId: comment, reason: 'hate', days: 2 })).status).toBe(200);
+    expect((await request('POST', '/feedback', { anonId: author }, { type: 'idea', text: 'Try' })).status).toBe(403);
+
+    await runCron();
+    expect(await noticeRows(author)).toHaveLength(1);
+    await env.DB.prepare('UPDATE notices SET until_at = ?2 WHERE anon_id = ?1').bind(author, Date.now() - 1).run();
+    await runCron();
+    expect(await noticeRows(author)).toHaveLength(0);
+  });
+
+  it('unlinking deletes the caller\'s notices in that app; the block stays', async () => {
+    const author = newAuthor();
+    const feedback = await seedFeedback(BYSTANDER, 'A feedback');
+    const comment = await seedComment(feedback.id, 'Rude words', { author });
+    expect((await remove({ commentId: comment, reason: 'hate', note: 'Be kind.', days: 7 })).status).toBe(200);
+    await seedNotice(author, 'unseen, no block', { seen: false, until: null });
+    await seedNotice(author, 'SpaceTime notice', { seen: false, until: null, app: 'spacetime' });
+    await seedNotice(BYSTANDER, 'someone else', { seen: false, until: null });
+
+    expect((await request('POST', '/me/unlink', { anonId: author }, {})).status).toBe(200);
+    expect((await noticeRows(author)).map((row) => row.target_text)).toEqual(['SpaceTime notice']);
+    expect((await noticeRows(BYSTANDER)).map((row) => row.target_text)).toContain('someone else');
+
+    // The block still refuses, with what the popup needs.
+    const res = await request('POST', '/feedback', { anonId: author }, { type: 'idea', text: 'Again' });
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as ErrorBody).error.details).toMatchObject({ targetText: 'Rude words', note: 'Be kind.' });
   });
 });

@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
-import { syncTips, TIPS_STALE_MS } from '../src/lib/stripe';
+import { SEVERAL_ITEMS_NAME, syncTips, TIPS_STALE_MS } from '../src/lib/stripe';
 
 const BASE = 'https://example.com/v1';
 const LINK = 'plink_test_inventory';
@@ -14,7 +14,7 @@ type Session = {
   currency: string;
   payment_status: string;
   customer_details?: unknown;
-  line_items: { data: { description: string | null }[] };
+  line_items: { data: { description: string | null; quantity?: number | null }[] };
 };
 type Tips = { checkedAt: string | null; refresh?: string; currency: string; totalCents: number; items: { name: string; amountCents: number; createdAt: string }[] };
 
@@ -26,7 +26,7 @@ function session(over: Partial<Session> & { created: number }): Session {
     currency: 'usd',
     payment_status: 'paid',
     customer_details: { email: 'someone@example.com', name: 'Some One' },
-    line_items: { data: [{ description: '☕️ Coffee Tip' }] },
+    line_items: { data: [{ description: '☕️ Coffee Tip', quantity: 1 }] },
     ...over,
   };
 }
@@ -113,6 +113,34 @@ describe('syncTips', () => {
     expect(results).toEqual([
       { session_id: 'cs_noname', app_id: 'inventory', name: 'Tip', amount_cents: 500, created_at: (t + 1) * 1000 },
       { session_id: 'cs_paid', app_id: 'inventory', name: '☕️ Coffee Tip', amount_cents: 289, created_at: t * 1000 },
+    ]);
+  });
+
+  // Johannes, round 3: a tip of more than one item gets one name for all.
+  it(`names a tip of more than one item "${SEVERAL_ITEMS_NAME}"; one item keeps its product name`, async () => {
+    await resetApp('inventory', LINK, null);
+    const t = 1_790_000_000;
+    fakeStripe([
+      [
+        session({
+          id: 'cs_a_two_products',
+          created: t,
+          line_items: { data: [{ description: '☕️ Coffee Tip', quantity: 1 }, { description: '🍰 Cake Tip', quantity: 1 }] },
+        }),
+        session({ id: 'cs_b_three_coffees', created: t, line_items: { data: [{ description: '☕️ Coffee Tip', quantity: 3 }] } }),
+        session({ id: 'cs_c_one_cake', created: t, line_items: { data: [{ description: '🍰 Cake Tip', quantity: 1 }] } }),
+        session({ id: 'cs_d_no_quantity', created: t, line_items: { data: [{ description: '🍕 Pizza Tip', quantity: null }] } }),
+      ],
+    ]);
+    expect(await syncTips(env, 'inventory', LINK, t * 1000)).toBe(4);
+    const { results } = await env.DB.prepare('SELECT session_id, name FROM tips WHERE app_id = ? ORDER BY session_id')
+      .bind('inventory')
+      .all();
+    expect(results).toEqual([
+      { session_id: 'cs_a_two_products', name: '🧧 Tip' },
+      { session_id: 'cs_b_three_coffees', name: '🧧 Tip' },
+      { session_id: 'cs_c_one_cake', name: '🍰 Cake Tip' },
+      { session_id: 'cs_d_no_quantity', name: '🍕 Pizza Tip' },
     ]);
   });
 

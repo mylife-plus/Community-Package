@@ -137,7 +137,7 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         hideReplies: 'Hide replies',
         reply: 'Reply',
         editComment: 'Edit comment',
-        editCommentTitle: 'Edit comment',
+        editCommentTitle: 'edit Comment',
         save: 'save',
         delete: 'delete',
         keep: 'keep',
@@ -177,7 +177,6 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         timelineCreated: 'Feedback created',
         timelineEdited: 'Feedback edited',
         openGithubIssue: 'Open GitHub issue',
-        blockUser: 'block user',
         violationTitle: 'Violation',
         selectViolation: 'select Violation',
         blockUserFor: 'block User for',
@@ -191,7 +190,7 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         blockedReason: 'Broken rule',
         blockedUntil: 'Blocked until',
         daysUnit: 'd',
-        invalidBlockDays: 'Enter 1 to 365 days.',
+        invalidBlockDays: 'Enter 0 to 365 days.',
         blockedFeedback: _blockedFeedback,
         blockedComment: _blockedComment,
         typeFieldLabel: 'Type',
@@ -245,6 +244,12 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         deleteCostTitle: 'Delete this cost?',
         deleteTipTitle: 'Delete this tip?',
         monthNames: const ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+        moderationNote: 'Note to the author (optional)',
+        deletedNoNotice: 'Deleted. It had no author to notify or block.',
+        noticeTitle: 'Deleted by the admin',
+        noticeNote: 'Note from the admin',
+        ok: 'OK',
+        backToTop: 'Back to top',
         unreadCount: _unreadCount,
         unlinkConfirm: _unlinkConfirm,
       );
@@ -261,7 +266,7 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
   static String _postedAs(int n) => 'Thanks! Posted as #$n';
   static String _errorTooLong(int max) => 'Too long. Use at most $max characters.';
   static String _appVersionShort(String version) => 'App $version';
-  static String _replyCount(int n) => n == 1 ? '1 reply' : '$n replies';
+  static String _replyCount(int n) => n == 1 ? '1 Reply' : '$n Replies';
   static String _showReplies(int n) => n == 1 ? 'Show 1 reply' : 'Show $n replies';
   static String _blockedFeedback(int number) => 'Your feedback #$number';
   static String _blockedComment(int number) => 'Your comment on #$number';

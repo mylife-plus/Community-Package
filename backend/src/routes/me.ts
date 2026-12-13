@@ -5,6 +5,7 @@ import { ApiError } from '../lib/errors';
 import { FEEDBACK_SELECT, type FeedbackRow, UNREAD_COMMENTS, UNREAD_STATUS, feedbackJson } from '../lib/feedback';
 import { readSearchMatch } from '../lib/listQuery';
 import { writeRateLimit } from '../lib/rateLimit';
+import { readPathId } from '../lib/text';
 import { PAGE_SIZE } from './feedback';
 
 const MY_COMMENT_SORTS = ['newest', 'oldest'] as const;
@@ -18,7 +19,7 @@ type MyCommentRow = FeedbackRow & {
   c_updated_at: number;
 };
 
-/** The caller's own state in one app: unread marks and unlinking. */
+/** The caller's own state in one app: unread marks, notices and unlinking. */
 export const me = new Hono<AppEnv>();
 
 // Which of the caller's own feedback has news: comments from someone else
@@ -98,11 +99,70 @@ me.get('/comments', async (c) => {
   });
 });
 
+/** Most unseen notices sent at once; the next ones come after these are seen. */
+export const MAX_NOTICES = 20;
+
+type NoticeRow = {
+  id: number;
+  target_type: 'feedback' | 'comment';
+  feedback_number: number;
+  target_text: string;
+  reason: string;
+  note: string | null;
+  until_at: number | null;
+  created_at: number;
+};
+
+// The caller's notices in this app that they haven't seen yet, oldest
+// first: what the admin deleted of theirs, the rule, the admin's note and,
+// while it lasts, the end of the block (null without one or once it has
+// ended). Without an anonymous ID nothing is theirs.
+me.get('/notices', async (c) => {
+  const anonId = c.get('anonId');
+  if (!anonId) return c.json({ items: [] });
+  const { results } = await c.env.DB.prepare(
+    `SELECT id, target_type, feedback_number, target_text, reason, note, until_at, created_at FROM notices
+     WHERE app_id = ?1 AND anon_id = ?2 AND seen_at IS NULL
+     ORDER BY id LIMIT ?3`,
+  )
+    .bind(c.get('appId'), anonId, MAX_NOTICES)
+    .all<NoticeRow>();
+  const now = Date.now();
+  return c.json({
+    items: results.map((row) => ({
+      id: row.id,
+      targetType: row.target_type,
+      feedbackNumber: row.feedback_number,
+      targetText: row.target_text,
+      reason: row.reason,
+      note: row.note,
+      until: row.until_at !== null && row.until_at > now ? new Date(row.until_at).toISOString() : null,
+      createdAt: new Date(row.created_at).toISOString(),
+    })),
+  });
+});
+
+// The author tapped OK on notice :id: it isn't sent again. Safe to repeat.
+// 404 for a notice that isn't the caller's in this app.
+me.post('/notices/:id/seen', requireAnonId, async (c) => {
+  const id = readPathId(c.req.param('id'), 'Invalid id');
+  const db = c.env.DB;
+  const params = [id, c.get('appId'), c.get('anonId')];
+  const [, found] = await db.batch([
+    db.prepare('UPDATE notices SET seen_at = ?4 WHERE id = ?1 AND app_id = ?2 AND anon_id = ?3 AND seen_at IS NULL')
+      .bind(...params, Date.now()),
+    db.prepare('SELECT 1 FROM notices WHERE id = ?1 AND app_id = ?2 AND anon_id = ?3').bind(...params),
+  ]);
+  if (!found?.results.length) throw new ApiError('not_found', 'Notice not found', 404);
+  return c.json({ id });
+});
+
 // Unlink: removes the caller's anonymous ID from everything they wrote or
 // hearted in this app. Feedback and comments stay, without an author.
 // Hearts stay too, under a made-up ID that can never match a real one
 // (real IDs are UUIDs with dashes), so the counts stay right. Read marks
-// go. Block rows are kept: a block holds the ID until it ends. One batch,
+// go, and so do the admin's notices to them, which keep deleted text.
+// Block rows are kept: a block holds the ID until it ends. One batch,
 // so one transaction (https://developers.cloudflare.com/d1/worker-api/d1-database/#batch).
 // The ID itself stays on the phone and links new posts again.
 me.post('/unlink', requireAnonId, writeRateLimit, async (c) => {
@@ -122,6 +182,7 @@ me.post('/unlink', requireAnonId, writeRateLimit, async (c) => {
       .prepare(`UPDATE comments SET author_id = NULL WHERE author_id = ?1 AND feedback_id IN (${inApp})`)
       .bind(anonId, appId),
     db.prepare('UPDATE feedback SET author_id = NULL WHERE author_id = ?1 AND app_id = ?2').bind(anonId, appId),
+    db.prepare('DELETE FROM notices WHERE anon_id = ?1 AND app_id = ?2').bind(anonId, appId),
   ]);
   const changed = (i: number) => results[i]?.meta.changes ?? 0;
   return c.json({ feedback: changed(3), comments: changed(2), reactions: changed(0) });

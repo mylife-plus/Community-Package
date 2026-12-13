@@ -14,6 +14,7 @@ import '../di/community_dependencies.dart';
 import '../l10n/community_localizations.dart';
 import '../theme/community_theme.dart';
 import '../widgets/community_popups.dart';
+import '../widgets/notice_popup.dart';
 import 'community_screens.dart';
 
 /// Route names inside the package's own Navigator.
@@ -31,7 +32,8 @@ abstract final class CommunityRoutes {
 }
 
 /// The package's nested Navigator. Host apps never see these routes; they
-/// open the flow with [CommunityNavigator.open].
+/// open the flow with [CommunityNavigator.open]. Each opening shows the
+/// admin's notices this user hasn't seen yet.
 class CommunityNavigator extends StatefulWidget {
   const CommunityNavigator({super.key, required this.initialRoute});
 
@@ -129,6 +131,25 @@ class CommunityNavigator extends StatefulWidget {
 
 class _CommunityNavigatorState extends State<CommunityNavigator> {
   final _navigatorKey = GlobalKey<NavigatorState>();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_showNotices());
+  }
+
+  /// The admin's unseen notices to this user, over the first screen. Every
+  /// opening asks again, so a notice not seen yet (or not marked seen
+  /// because the phone was offline) comes back.
+  Future<void> _showNotices() async {
+    final me = CommunityDependencies.meRepository;
+    final notices = await me.unseenNotices();
+    // The navigator's own context: under the package theme, so the popups
+    // look like the rest of the package.
+    final context = _navigatorKey.currentContext;
+    if (notices.isEmpty || !mounted || context == null || !context.mounted) return;
+    await showNotices(context, notices, markSeen: me.markNoticeSeen);
+  }
 
   @override
   void didChangeDependencies() {

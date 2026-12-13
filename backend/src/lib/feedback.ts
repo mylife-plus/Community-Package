@@ -115,8 +115,7 @@ export async function feedbackJson(c: Context<AppEnv>, rows: FeedbackRow[], tran
 export function wantFeedback(translator: Translator, row: FeedbackRow): void {
   const steps = parseSteps(row);
   if (row.type === 'problem' && steps !== null) {
-    translator.want(row.lang, row.description);
-    for (const step of steps) translator.want(row.lang, step);
+    translator.wantGroup(row.lang, problemParts(row.description, steps));
   } else {
     translator.want(row.lang, row.text);
   }
@@ -125,26 +124,25 @@ export function wantFeedback(translator: Translator, row: FeedbackRow): void {
 /**
  * [row] as JSON with its translation, once [translator] has run.
  *
- * A Problem's description and steps are translated one by one; any part
- * not translated keeps its original, and its `text` is rebuilt from the
- * parts. `translation` is null when no part is translated.
+ * A Problem's description and steps are translated together, so the
+ * steps have the description as context; any part not translated keeps
+ * its original, and its `text` is rebuilt from the parts. `translation`
+ * is null when no part is translated.
  */
 export function translatedFeedbackJson(translator: Translator, row: FeedbackRow, currency: string) {
   const json = toFeedbackJson(row, currency);
   const steps = json.steps;
   if (row.type === 'problem' && steps !== null) {
-    const description = row.description === null ? null : translator.get(row.lang, row.description);
-    const translatedSteps = steps.map((step) => translator.get(row.lang, step));
-    const parts = description === null ? translatedSteps : [description, ...translatedSteps];
-    const anyText = parts.some((part) => part.text !== null);
-    const newDescription = description === null ? null : (description.text ?? row.description);
-    const newSteps = translatedSteps.map((part, i) => part.text ?? steps[i]!);
+    const translated = translator.getGroup(row.lang, problemParts(row.description, steps));
+    const texts = translated.texts;
+    if (texts === null) return { ...json, translation: null, translationPending: translated.pending };
+    const offset = row.description === null ? 0 : 1;
+    const newDescription = row.description === null ? null : (texts[0] ?? row.description);
+    const newSteps = steps.map((step, i) => texts[i + offset] ?? step);
     return {
       ...json,
-      translation: anyText
-        ? { text: problemText(newDescription, newSteps), description: newDescription, steps: newSteps }
-        : null,
-      translationPending: parts.some((part) => part.pending),
+      translation: { text: problemText(newDescription, newSteps), description: newDescription, steps: newSteps },
+      translationPending: false,
     };
   }
   const text = translator.get(row.lang, row.text);
@@ -153,6 +151,11 @@ export function translatedFeedbackJson(translator: Translator, row: FeedbackRow,
     translation: text.text === null ? null : { text: text.text, description: null, steps: null },
     translationPending: text.pending,
   };
+}
+
+/** A Problem's description (if any) and steps, the parts translated together. */
+function problemParts(description: string | null, steps: string[]): string[] {
+  return description === null ? steps : [description, ...steps];
 }
 
 /**

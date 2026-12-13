@@ -8,6 +8,7 @@ import '../../../core/state/loading_state.dart';
 import '../../../core/theme/refresh_style.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/community_app_bar.dart';
+import '../../../core/widgets/community_list_toolbar.dart';
 import '../../../core/widgets/community_message.dart';
 import '../../../core/widgets/community_offline_banner.dart';
 import '../../../core/widgets/community_popups.dart';
@@ -15,9 +16,10 @@ import '../../../core/widgets/community_segmented_switch.dart';
 import '../../../core/widgets/controller_scope.dart';
 import '../../../core/widgets/feedback_card.dart';
 import '../../../core/widgets/feedback_card_skeleton.dart';
-import '../../../core/widgets/community_list_toolbar.dart';
 import '../../../core/widgets/feedback_query_menus.dart';
+import '../../../core/widgets/notice_popup.dart';
 import '../../../core/widgets/refresh_buttons.dart';
+import '../../../core/widgets/scroll_to_top.dart';
 import '../../../core/widgets/unread_dot.dart';
 import '../../../data/models/feedback_item.dart';
 import '../../../data/models/feedback_query.dart';
@@ -124,9 +126,11 @@ class FeedbackListScreen extends StatelessWidget {
                     ),
             ),
             Expanded(
-              child: controller.showsComments
-                  ? _CommentsBody(controller: controller)
-                  : _Body(controller: controller, onReact: (item) => _react(context, controller, item)),
+              child: ScrollToTop(
+                child: controller.showsComments
+                    ? _CommentsBody(controller: controller)
+                    : _Body(controller: controller, onReact: (item) => _react(context, controller, item)),
+              ),
             ),
           ],
         ),
@@ -242,7 +246,8 @@ class FeedbackListScreen extends StatelessWidget {
         );
     if (!await gate.ensureIdentity(context)) return;
     final error = await controller.toggleReaction(item);
-    if (error == null || !context.mounted) return;
+    // A blocked user sees the notice of their block.
+    if (error == null || !context.mounted || await showBlockedNoticeFor(context, error) || !context.mounted) return;
     final l = CommunityLocalizations.of(context);
     showCommunitySnackBar(
       context,

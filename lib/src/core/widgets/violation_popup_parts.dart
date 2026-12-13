@@ -32,7 +32,8 @@ class ViolationIcon extends StatelessWidget {
 }
 
 /// The octagon and [title] at the refreshed title size, centred, as in the
-/// Violation popup.
+/// Violation popup. A long title (the notice popup in Spanish on a small
+/// phone) wraps to a second line.
 class ViolationTitle extends StatelessWidget {
   const ViolationTitle({super.key, required this.title});
 
@@ -48,7 +49,13 @@ class ViolationTitle extends StatelessWidget {
           const ViolationIcon(),
           const SizedBox(width: ViolationPopupMetrics.titleIconGap),
           Flexible(
-            child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: RefreshTokens.title(context)),
+            child: Text(
+              title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: RefreshTokens.title(context),
+            ),
           ),
         ],
       ),

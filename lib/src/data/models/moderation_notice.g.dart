@@ -1,27 +1,33 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-part of 'block_info.dart';
+part of 'moderation_notice.dart';
 
 // **************************************************************************
 // JsonSerializableGenerator
 // **************************************************************************
 
-_BlockInfo _$BlockInfoFromJson(Map<String, dynamic> json) => _BlockInfo(
+_ModerationNotice _$ModerationNoticeFromJson(
+  Map<String, dynamic> json,
+) => _ModerationNotice(
+  id: (json['id'] as num?)?.toInt(),
   reason: $enumDecodeNullable(
     _$BlockReasonEnumMap,
     json['reason'],
     unknownValue: JsonKey.nullForUndefinedEnumValue,
   ),
-  until: DateTime.parse(json['until'] as String),
+  note: json['note'] as String?,
+  until: json['until'] == null ? null : DateTime.parse(json['until'] as String),
   targetType: $enumDecode(_$BlockTargetEnumMap, json['targetType']),
   targetText: json['targetText'] as String,
   feedbackNumber: (json['feedbackNumber'] as num).toInt(),
 );
 
-Map<String, dynamic> _$BlockInfoToJson(_BlockInfo instance) =>
+Map<String, dynamic> _$ModerationNoticeToJson(_ModerationNotice instance) =>
     <String, dynamic>{
+      'id': instance.id,
       'reason': _$BlockReasonEnumMap[instance.reason],
-      'until': instance.until.toIso8601String(),
+      'note': instance.note,
+      'until': instance.until?.toIso8601String(),
       'targetType': _$BlockTargetEnumMap[instance.targetType]!,
       'targetText': instance.targetText,
       'feedbackNumber': instance.feedbackNumber,
