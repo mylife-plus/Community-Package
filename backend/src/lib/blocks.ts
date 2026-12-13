@@ -38,6 +38,16 @@ export async function pruneNotices(db: D1Database, now = Date.now()): Promise<nu
   return result.meta.changes;
 }
 
+/**
+ * Deletes the blocks that have ended. A block keeps the deleted text and
+ * the admin's note, and an ended one refuses nothing any more. Run by the
+ * cron trigger. Returns how many went.
+ */
+export async function pruneBlocks(db: D1Database, now = Date.now()): Promise<number> {
+  const result = await db.prepare('DELETE FROM blocks WHERE until_at <= ?1').bind(now).run();
+  return result.meta.changes;
+}
+
 /** When a block of [days] days that starts at [now] ends. */
 export function blockUntil(now: number, days: number): number {
   return now + days * DAY_MS;
