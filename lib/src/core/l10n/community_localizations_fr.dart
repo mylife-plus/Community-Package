@@ -248,6 +248,7 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
         deleteCostTitle: 'Supprimer ce coût\u00A0?',
         deleteTipTitle: 'Supprimer ce Tip\u00A0?',
         monthNames: const ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'],
+        backToTop: 'Retour en haut',
         unreadCount: _unreadCount,
         unlinkConfirm: _unlinkConfirm,
       );

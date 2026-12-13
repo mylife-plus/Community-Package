@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:community_package/src/core/navigation/community_navigator.dart';
 import 'package:community_package/src/core/widgets/comment_query_menus.dart';
 import 'package:community_package/src/core/widgets/feedback_card.dart';
+import 'package:community_package/src/core/widgets/scroll_to_top.dart';
 import 'package:community_package/src/data/repositories/identity_repository.dart';
 import 'package:community_package/src/core/theme/refresh_style.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/comment_thread.dart';
@@ -127,6 +128,8 @@ void main() {
       expect(tester.getCenter(find.byTooltip('Sort')).dy - card.bottom, 32);
       expect(tester.getSize(find.byTooltip('Sort')), const Size(48, 48));
       expect(tester.getRect(threads.at(1)).top - thread.bottom, 12);
+      // The card and its comments scroll under the ↑ button.
+      expect(find.ancestor(of: threads.first, matching: find.byType(ScrollToTop)), findsOneWidget);
     });
 
     // Johannes read filter_list as a second sort icon: filter is a funnel.

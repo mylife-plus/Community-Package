@@ -241,6 +241,7 @@ class CommunityLocalizations {
     required this.deleteCostTitle,
     required this.deleteTipTitle,
     required this.monthNames,
+    required this.backToTop,
   });
 
   /// Add to the host app's `localizationsDelegates`.
@@ -495,6 +496,7 @@ class CommunityLocalizations {
     String? deleteCostTitle,
     String? deleteTipTitle,
     List<String>? monthNames,
+    String? backToTop,
   }) => CommunityLocalizations(
     feedbackTitle: feedbackTitle ?? this.feedbackTitle,
     back: back ?? this.back,
@@ -724,6 +726,7 @@ class CommunityLocalizations {
     deleteCostTitle: deleteCostTitle ?? this.deleteCostTitle,
     deleteTipTitle: deleteTipTitle ?? this.deleteTipTitle,
     monthNames: monthNames ?? this.monthNames,
+    backToTop: backToTop ?? this.backToTop,
   );
 
   final String feedbackTitle;
@@ -1141,6 +1144,9 @@ class CommunityLocalizations {
 
   /// January to December, for the month headers of the Tips tab.
   final List<String> monthNames;
+
+  /// Tooltip and screen reader label of the round ↑ button on long lists.
+  final String backToTop;
 }
 
 class _CommunityLocalizationsDelegate extends LocalizationsDelegate<CommunityLocalizations> {

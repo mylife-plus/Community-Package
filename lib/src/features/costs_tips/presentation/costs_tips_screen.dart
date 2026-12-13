@@ -19,6 +19,7 @@ import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/feedback_card.dart';
 import '../../../core/widgets/feedback_card_skeleton.dart';
 import '../../../core/widgets/refresh_buttons.dart';
+import '../../../core/widgets/scroll_to_top.dart';
 import '../../../data/models/costs_tips.dart';
 import '../../../data/models/feedback_item.dart';
 import '../../privacy/presentation/post_gate.dart';
@@ -101,19 +102,21 @@ class CostsTipsScreen extends StatelessWidget {
                     child: _TotalRow(controller: controller, onAdd: () => _add(context, controller)),
                   ),
                   Expanded(
-                    child:
-                        controller.tab == CostsTipsTab.costs
-                            ? _CostsBody(
-                              controller: controller,
-                              onRefresh: () => _refresh(context, controller),
-                              onReact: (item) => _react(context, controller, item),
-                              onEdit: (cost) => _editCost(context, controller, cost),
-                            )
-                            : _TipsBody(
-                              controller: controller,
-                              onRefresh: () => _refresh(context, controller),
-                              onEdit: (tip) => _editTip(context, controller, tip),
-                            ),
+                    child: ScrollToTop(
+                      child:
+                          controller.tab == CostsTipsTab.costs
+                              ? _CostsBody(
+                                controller: controller,
+                                onRefresh: () => _refresh(context, controller),
+                                onReact: (item) => _react(context, controller, item),
+                                onEdit: (cost) => _editCost(context, controller, cost),
+                              )
+                              : _TipsBody(
+                                controller: controller,
+                                onRefresh: () => _refresh(context, controller),
+                                onEdit: (tip) => _editTip(context, controller, tip),
+                              ),
+                    ),
                   ),
                 ],
               ),

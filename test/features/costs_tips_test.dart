@@ -6,6 +6,7 @@ import 'package:community_package/src/core/di/community_dependencies.dart';
 import 'package:community_package/src/core/identity/admin_token_store.dart';
 import 'package:community_package/src/core/utils/formatters.dart';
 import 'package:community_package/src/core/widgets/feedback_card.dart';
+import 'package:community_package/src/core/widgets/scroll_to_top.dart';
 import 'package:community_package/src/data/models/costs_tips.dart';
 import 'package:community_package/src/data/repositories/identity_repository.dart';
 import 'package:community_package/src/features/costs_tips/presentation/add_cost_tip_sheets.dart';
@@ -175,6 +176,7 @@ void main() {
     expect(find.text('50.30 \$'), findsOneWidget);
     expect(find.byType(FeedbackCard), findsNWidgets(2));
     expect(backend.requests.any((r) => r.url.path == '/v1/tips'), isTrue);
+    expect(find.ancestor(of: find.byType(FeedbackCard).first, matching: find.byType(ScrollToTop)), findsOneWidget);
 
     backend.answerAt('GET', '/v1/feedback/2', feedbackJson(2, costCents: 5000, status: 'done'));
     backend.answerAt('GET', '/v1/feedback/2/comments', {'items': <Object>[]});

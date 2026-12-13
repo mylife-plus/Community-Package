@@ -247,6 +247,7 @@ class CommunityLocalizationsEs extends CommunityLocalizations {
         deleteCostTitle: '¿Eliminar este coste?',
         deleteTipTitle: '¿Eliminar este Tip?',
         monthNames: const ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'],
+        backToTop: 'Volver arriba',
         unreadCount: _unreadCount,
         unlinkConfirm: _unlinkConfirm,
       );

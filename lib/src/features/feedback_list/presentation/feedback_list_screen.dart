@@ -18,6 +18,7 @@ import '../../../core/widgets/feedback_card_skeleton.dart';
 import '../../../core/widgets/community_list_toolbar.dart';
 import '../../../core/widgets/feedback_query_menus.dart';
 import '../../../core/widgets/refresh_buttons.dart';
+import '../../../core/widgets/scroll_to_top.dart';
 import '../../../core/widgets/unread_dot.dart';
 import '../../../data/models/feedback_item.dart';
 import '../../../data/models/feedback_query.dart';
@@ -124,9 +125,11 @@ class FeedbackListScreen extends StatelessWidget {
                     ),
             ),
             Expanded(
-              child: controller.showsComments
-                  ? _CommentsBody(controller: controller)
-                  : _Body(controller: controller, onReact: (item) => _react(context, controller, item)),
+              child: ScrollToTop(
+                child: controller.showsComments
+                    ? _CommentsBody(controller: controller)
+                    : _Body(controller: controller, onReact: (item) => _react(context, controller, item)),
+              ),
             ),
           ],
         ),

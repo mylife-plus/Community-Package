@@ -247,6 +247,7 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
         deleteCostTitle: 'Apagar este custo?',
         deleteTipTitle: 'Apagar este Tip?',
         monthNames: const ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'],
+        backToTop: 'Voltar ao topo',
         unreadCount: _unreadCount,
         unlinkConfirm: _unlinkConfirm,
       );

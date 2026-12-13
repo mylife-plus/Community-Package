@@ -22,6 +22,7 @@ import '../../../core/widgets/controller_scope.dart';
 import '../../../core/widgets/feedback_card.dart';
 import '../../../core/widgets/feedback_card_skeleton.dart';
 import '../../../core/widgets/refresh_buttons.dart';
+import '../../../core/widgets/scroll_to_top.dart';
 import '../../../data/models/comment_query.dart';
 import '../../../data/models/feedback_comment.dart';
 import '../../admin/presentation/admin_edit_feedback_sheet.dart';
@@ -102,14 +103,16 @@ class FeedbackDetailScreen extends StatelessWidget {
               onAction: () => _retry(context, controller),
             ),
             Expanded(
-              child: _Body(
-                controller: controller,
-                onReact: () => _react(context, controller),
-                onSendComment: () => _sendComment(context, controller),
-                onSendReply: (thread) => _sendReply(context, controller, thread),
-                onEdit: (comment) => _edit(context, controller, comment),
-                onAdminEdit: () => _editAsAdmin(context, controller),
-                onEditOwn: () => _editContent(context, controller),
+              child: ScrollToTop(
+                child: _Body(
+                  controller: controller,
+                  onReact: () => _react(context, controller),
+                  onSendComment: () => _sendComment(context, controller),
+                  onSendReply: (thread) => _sendReply(context, controller, thread),
+                  onEdit: (comment) => _edit(context, controller, comment),
+                  onAdminEdit: () => _editAsAdmin(context, controller),
+                  onEditOwn: () => _editContent(context, controller),
+                ),
               ),
             ),
           ],
