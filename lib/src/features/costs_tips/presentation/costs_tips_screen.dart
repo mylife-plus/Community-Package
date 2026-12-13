@@ -337,13 +337,6 @@ class _Refreshable extends StatelessWidget {
   }
 }
 
-const _listPadding = EdgeInsets.fromLTRB(
-  RefreshTokens.screenPadding,
-  8,
-  RefreshTokens.screenPadding,
-  RefreshTokens.screenPadding * 2,
-);
-
 class _CostsBody extends StatelessWidget {
   const _CostsBody({required this.controller, required this.onRefresh, required this.onReact, required this.onEdit});
 
@@ -360,10 +353,10 @@ class _CostsBody extends StatelessWidget {
       case LoadingState.loading:
       case LoadingState.loadingMore:
         return ListView.separated(
-          padding: _listPadding,
+          padding: _skeletonPadding,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: 3,
-          separatorBuilder: (_, _) => const SizedBox(height: RefreshTokens.cardGap),
+          separatorBuilder: (_, _) => const SizedBox(height: AmountGroupHeader.rowGap),
           itemBuilder: (_, _) => const FeedbackCardSkeleton(),
         );
       case LoadingState.error:
@@ -379,29 +372,30 @@ class _CostsBody extends StatelessWidget {
           child: CommunityMessage(emoji: '💰', title: l.emptyCostsTitle, body: l.emptyCostsBody),
         );
       case LoadingState.success:
-        final entries = controller.costEntries;
-        return RefreshIndicator(
+        final currency = controller.costs?.currency ?? defaultCurrency;
+        return YearGroupsList(
           onRefresh: onRefresh,
-          child: ListView.separated(
-            padding: _listPadding,
-            physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: entries.length,
-            separatorBuilder: (_, _) => const SizedBox(height: RefreshTokens.cardGap),
-            itemBuilder:
-                (context, index) => switch (entries[index]) {
-                  FeedbackCostEntry(:final item) => FeedbackCard(
-                    key: ValueKey(item.number),
-                    item: item,
-                    onTap: () => CommunityNavigator.openFeedbackDetail(context, item.number),
-                    onReact: () => onReact(item),
-                  ),
-                  ManualCostEntry(:final cost) => ManualCostRow(
-                    key: ValueKey('cost-${cost.id}'),
-                    cost: cost,
-                    currency: controller.costs?.currency ?? defaultCurrency,
-                    onTap: controller.isAdmin ? () => onEdit(cost) : null,
-                  ),
-                },
+          years: _sections(
+            context,
+            controller: controller,
+            tab: CostsTipsTab.costs,
+            years: controller.costYears,
+            color: CommunityColors.of(context).cost,
+            currency: currency,
+            row: (entry) => switch (entry) {
+              FeedbackCostEntry(:final item) => FeedbackCard(
+                key: ValueKey(item.number),
+                item: item,
+                onTap: () => CommunityNavigator.openFeedbackDetail(context, item.number),
+                onReact: () => onReact(item),
+              ),
+              ManualCostEntry(:final cost) => ManualCostRow(
+                key: ValueKey('cost-${cost.id}'),
+                cost: cost,
+                currency: currency,
+                onTap: controller.isAdmin ? () => onEdit(cost) : null,
+              ),
+            },
           ),
         );
     }
@@ -423,15 +417,10 @@ class _TipsBody extends StatelessWidget {
       case LoadingState.loading:
       case LoadingState.loadingMore:
         return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(
-            RefreshTokens.screenPadding,
-            TipGroupHeader.listTop + TipGroupHeader.height * 2 + TipGroupHeader.firstRowGap,
-            RefreshTokens.screenPadding,
-            0,
-          ),
+          padding: _skeletonPadding,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: 3,
-          separatorBuilder: (_, _) => const SizedBox(height: TipGroupHeader.rowGap),
+          separatorBuilder: (_, _) => const SizedBox(height: AmountGroupHeader.rowGap),
           itemBuilder: (_, _) => const _TipRowSkeleton(),
         );
       case LoadingState.error:
@@ -448,56 +437,90 @@ class _TipsBody extends StatelessWidget {
         );
       case LoadingState.success:
         final currency = controller.tips?.currency ?? defaultCurrency;
-        final years = <YearGroup>[];
-        for (final year in controller.tipYears) {
-          final yearCollapsed = controller.isYearCollapsed(year.year);
-          final rows = <Widget>[];
-          years.add((
-            year: year.year,
-            header: TipGroupHeader(
-              label: '${year.year}',
-              totalCents: year.totalCents,
+        return YearGroupsList(
+          onRefresh: onRefresh,
+          years: _sections(
+            context,
+            controller: controller,
+            tab: CostsTipsTab.tips,
+            years: controller.tipYears,
+            color: CommunityColors.of(context).tip,
+            currency: currency,
+            row: (tip) => TipRow(
+              tip: tip,
               currency: currency,
-              collapsed: yearCollapsed,
-              onTap: () => controller.toggleYear(year.year),
+              onTap: controller.isAdmin && tip.manual ? () => onEdit(tip) : null,
             ),
-            rows: rows,
-          ));
-          if (yearCollapsed) continue;
-          for (final month in year.months) {
-            final monthCollapsed = controller.isMonthCollapsed(month.year, month.month);
-            rows.add(
-              TipGroupHeader(
-                label: l.monthNames[month.month - 1],
-                totalCents: month.totalCents,
-                currency: currency,
-                collapsed: monthCollapsed,
-                onTap: () => controller.toggleMonth(month.year, month.month),
-              ),
-            );
-            if (monthCollapsed) continue;
-            rows.add(const SizedBox(height: TipGroupHeader.firstRowGap));
-            for (final tip in month.tips) {
-              rows
-                ..add(
-                  TipRow(
-                    tip: tip,
-                    currency: currency,
-                    onTap: controller.isAdmin && tip.manual ? () => onEdit(tip) : null,
-                  ),
-                )
-                ..add(const SizedBox(height: TipGroupHeader.rowGap));
-            }
-          }
-        }
-        return YearGroupsList(onRefresh: onRefresh, years: years);
+          ),
+        );
     }
   }
 }
 
+/// Room for a year and a month header above the skeleton rows.
+const _skeletonPadding = EdgeInsets.fromLTRB(
+  RefreshTokens.screenPadding,
+  AmountGroupHeader.listTop + AmountGroupHeader.height * 2 + AmountGroupHeader.firstRowGap,
+  RefreshTokens.screenPadding,
+  0,
+);
+
+/// [years] of [tab] as sections: the year's header, then each month's
+/// header and its [row]s, unless collapsed. Totals in [color].
+List<YearSection> _sections<T>(
+  BuildContext context, {
+  required CostsTipsController controller,
+  required CostsTipsTab tab,
+  required List<YearGroup<T>> years,
+  required Color color,
+  required String currency,
+  required Widget Function(T row) row,
+}) {
+  final l = CommunityLocalizations.of(context);
+  final sections = <YearSection>[];
+  for (final year in years) {
+    final yearCollapsed = controller.isYearCollapsed(tab, year.year);
+    final rows = <Widget>[];
+    sections.add((
+      year: year.year,
+      header: AmountGroupHeader(
+        label: '${year.year}',
+        totalCents: year.totalCents,
+        currency: currency,
+        color: color,
+        collapsed: yearCollapsed,
+        onTap: () => controller.toggleYear(tab, year.year),
+      ),
+      rows: rows,
+    ));
+    if (yearCollapsed) continue;
+    for (final month in year.months) {
+      final monthCollapsed = controller.isMonthCollapsed(tab, month.year, month.month);
+      rows.add(
+        AmountGroupHeader(
+          label: l.monthNames[month.month - 1],
+          totalCents: month.totalCents,
+          currency: currency,
+          color: color,
+          collapsed: monthCollapsed,
+          onTap: () => controller.toggleMonth(tab, month.year, month.month),
+        ),
+      );
+      if (monthCollapsed) continue;
+      rows.add(const SizedBox(height: AmountGroupHeader.firstRowGap));
+      for (final entry in month.rows) {
+        rows
+          ..add(row(entry))
+          ..add(const SizedBox(height: AmountGroupHeader.rowGap));
+      }
+    }
+  }
+  return sections;
+}
+
 /// One year of a grouped list: its header, then its rows (month headers
 /// and cards), in order.
-typedef YearGroup = ({int year, Widget header, List<Widget> rows});
+typedef YearSection = ({int year, Widget header, List<Widget> rows});
 
 /// A list grouped by year, with pull-to-refresh. Each year's header stays
 /// pinned at the top while its year scrolls under it, and the next year's
@@ -508,7 +531,7 @@ class YearGroupsList extends StatelessWidget {
   const YearGroupsList({super.key, required this.onRefresh, required this.years});
 
   final Future<void> Function() onRefresh;
-  final List<YearGroup> years;
+  final List<YearSection> years;
 
   static const _sides = EdgeInsets.symmetric(horizontal: RefreshTokens.screenPadding);
 
@@ -519,7 +542,7 @@ class YearGroupsList extends StatelessWidget {
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          const SliverToBoxAdapter(child: SizedBox(height: TipGroupHeader.listTop)),
+          const SliverToBoxAdapter(child: SizedBox(height: AmountGroupHeader.listTop)),
           for (final year in years)
             SliverMainAxisGroup(
               key: ValueKey(year.year),
@@ -544,10 +567,10 @@ class _PinnedHeader extends SliverPersistentHeaderDelegate {
   final Widget header;
 
   @override
-  double get minExtent => TipGroupHeader.height;
+  double get minExtent => AmountGroupHeader.height;
 
   @override
-  double get maxExtent => TipGroupHeader.height;
+  double get maxExtent => AmountGroupHeader.height;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => Material(
@@ -559,17 +582,19 @@ class _PinnedHeader extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(_PinnedHeader oldDelegate) => oldDelegate.header != header;
 }
 
-/// A year or month header of the Tips tab (Settings-21, refreshed look):
-/// label and a rounded chevron in the secondary text colour, the group's
-/// total right in green, 15 SemiBold, 48 high with a ripple. Tapping it
+/// A year or month header of the Tips and Costs tabs (Settings-21,
+/// refreshed look): label and a rounded chevron in the secondary text
+/// colour, the group's total right in [color] (green for tips, red for
+/// costs, as their Total), 15 SemiBold, 48 high with a ripple. Tapping it
 /// collapses or expands the group. Months start where their year starts,
 /// as in Figma, and every header is spaced the same.
-class TipGroupHeader extends StatelessWidget {
-  const TipGroupHeader({
+class AmountGroupHeader extends StatelessWidget {
+  const AmountGroupHeader({
     super.key,
     required this.label,
     required this.totalCents,
     required this.currency,
+    required this.color,
     required this.collapsed,
     required this.onTap,
   });
@@ -577,8 +602,11 @@ class TipGroupHeader extends StatelessWidget {
   final String label;
   final int totalCents;
 
-  /// The tips' currency, a lowercase ISO code.
+  /// The amounts' currency, a lowercase ISO code.
   final String currency;
+
+  /// The tab's colour, darkened or lightened to read at 4.5:1.
+  final Color color;
   final bool collapsed;
   final VoidCallback onTap;
 
@@ -602,7 +630,7 @@ class TipGroupHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final background = theme.scaffoldBackgroundColor;
     final grey = RefreshColors.meta(context, on: background);
-    final green = RefreshColors.readable(CommunityColors.of(context).tip, theme.colorScheme.onSurface, background, 4.5);
+    final total = RefreshColors.readable(color, theme.colorScheme.onSurface, background, 4.5);
     return Semantics(
       button: true,
       expanded: !collapsed,
@@ -638,7 +666,7 @@ class TipGroupHeader extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   formatAmount(l, totalCents, currency),
-                  style: RefreshTokens.body(context, color: green, weight: FontWeight.w600),
+                  style: RefreshTokens.body(context, color: total, weight: FontWeight.w600),
                 ),
               ],
             ),

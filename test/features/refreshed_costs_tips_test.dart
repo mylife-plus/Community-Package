@@ -130,7 +130,7 @@ void main() {
   testWidgets('Tips: group headers 48 with a rounded chevron; tips are cards like the feedback cards', (tester) async {
     await start(tester);
     await openTips(tester, 'en');
-    final header = find.byType(TipGroupHeader);
+    final header = find.byType(AmountGroupHeader);
     expect(tester.getSize(header.first).height, 48);
     expect(find.byIcon(Icons.expand_more_rounded), findsNWidgets(2));
     final row = find.byType(TipRow);
@@ -188,7 +188,7 @@ void main() {
         for (final text in tester.widgetList<Text>(find.descendant(of: rowFinder, matching: find.byType(Text)))) {
           expect(RefreshColors.contrast(text.style!.color!, card), greaterThanOrEqualTo(4.5), reason: text.data);
         }
-        final headerFinder = find.byType(TipGroupHeader).first;
+        final headerFinder = find.byType(AmountGroupHeader).first;
         for (final text in tester.widgetList<Text>(find.descendant(of: headerFinder, matching: find.byType(Text)))) {
           expect(RefreshColors.contrast(text.style!.color!, background), greaterThanOrEqualTo(4.5), reason: text.data);
         }
