@@ -70,6 +70,22 @@ void main() {
     });
   }
 
+  // Johannes, round 3: a bit more room between status and cost, and
+  // between the comments and the heart.
+  testWidgets('12 between the status and the cost, and between 💬 and the heart', (tester) async {
+    await pumpCard(
+      tester,
+      feedbackJson(1, status: 'in_progress', costCents: 125000, commentCount: 3, reactionCount: 12),
+      'en',
+    );
+    final status = tester.getRect(inCard(find.text('in progress')));
+    final cost = tester.getRect(startsWith('💰'));
+    expect(cost.left - status.right, closeTo(12, 0.5));
+    final comments = tester.getRect(inCard(find.text('3')));
+    final heartPill = tester.getRect(inCard(find.byType(AnimatedContainer)));
+    expect(heartPill.left - comments.right, closeTo(12, 0.5));
+  });
+
   testWidgets('a cost too long for one line moves the counts under it, uncut', (tester) async {
     await pumpCard(
       tester,

@@ -205,7 +205,7 @@ void main() {
         final comments = tester.getRect(find.descendant(of: card, matching: find.text('💬')));
         if (status != null) {
           final statusRight = tester.getRect(find.descendant(of: card, matching: find.text('planned'))).right;
-          expect(cost.left - statusRight, closeTo(8, 0.5));
+          expect(cost.left - statusRight, closeTo(12, 0.5));
         } else {
           expect(cost.left - cardRect.left, lessThan(30));
         }
