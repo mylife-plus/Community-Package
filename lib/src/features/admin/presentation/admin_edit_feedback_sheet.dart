@@ -11,7 +11,6 @@ import '../../../core/widgets/community_popups.dart';
 import '../../../core/widgets/community_text_field.dart';
 import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/feedback_card.dart';
-import '../../../core/widgets/refresh_buttons.dart';
 import '../../../data/models/feedback_item.dart';
 
 /// What the admin chose in [AdminEditFeedbackSheet]. Closing it any other
@@ -197,7 +196,7 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  sentenceCase(editFeedbackTitle(l, widget.item.type)),
+                  editFeedbackTitle(l, widget.item.type),
                   textAlign: TextAlign.center,
                   style: RefreshTokens.title(context),
                 ),

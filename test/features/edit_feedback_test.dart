@@ -131,7 +131,7 @@ void main() {
       await tapAndSettle(tester, pencil);
       expect(sheet, findsOneWidget);
       // The title follows the type.
-      expect(find.descendant(of: sheet, matching: find.text('Edit Idea')), findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.text('edit Idea')), findsOneWidget);
       expect(find.descendant(of: sheet, matching: find.text('#3')), findsOneWidget);
       expect(tester.widget<TextField>(sheetField).controller!.text, 'Feedback 3');
 
@@ -143,8 +143,8 @@ void main() {
         tester,
         find.descendant(of: menu, matching: find.text(feedbackTypeLabel(l, FeedbackType.improvement))).last,
       );
-      expect(find.descendant(of: sheet, matching: find.text('Edit Improvement')), findsOneWidget);
-      expect(find.descendant(of: sheet, matching: find.text('Edit Idea')), findsNothing);
+      expect(find.descendant(of: sheet, matching: find.text('edit Improvement')), findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.text('edit Idea')), findsNothing);
       await tester.enterText(sheetField, '  Scan QR codes too ');
       backend.answerAt('PATCH', _item, {
         ...feedbackJson(3, type: 'improvement', isMine: true),
@@ -213,7 +213,7 @@ void main() {
     testWidgets('edits "What went wrong?" of a Problem; its type stays', (tester) async {
       await open(tester, item: problemJson());
       await tapAndSettle(tester, pencil);
-      expect(find.descendant(of: sheet, matching: find.text('Edit Problem')), findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.text('edit Problem')), findsOneWidget);
       expect(tester.widget<TextField>(descriptionField).controller!.text, 'It crashes');
 
       // The Type box opens nothing.
@@ -271,7 +271,7 @@ void main() {
       expect(find.byType(ProblemStepField), findsNWidgets(4));
       await tester.enterText(stepField(0), '');
       await tester.pump();
-      await tester.tap(find.descendant(of: sheet, matching: find.text('Edit Problem')));
+      await tester.tap(find.descendant(of: sheet, matching: find.text('edit Problem')));
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       expect(find.byType(ProblemStepField), findsNWidgets(3));

@@ -541,7 +541,7 @@ void main() {
       );
       await tap(tester, find.text('Server'));
       expect(find.byType(AddCostSheet), findsOneWidget);
-      expect(find.text('Edit Cost'), findsOneWidget);
+      expect(find.text('edit Cost'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Server'), findsOneWidget);
       expect(find.widgetWithText(TextField, '7'), findsOneWidget);
       expect(find.descendant(of: find.byType(AddCostSheet), matching: find.text('Maintenance')), findsOneWidget);
@@ -659,7 +659,7 @@ void main() {
       expect(find.byType(AddTipSheet), findsNothing);
 
       await tap(tester, find.text('🍕 Pizza'));
-      expect(find.text('Edit Tip'), findsOneWidget);
+      expect(find.text('edit Tip'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Pizza'), findsOneWidget);
       expect(find.widgetWithText(TextField, '20'), findsOneWidget);
       expect(find.descendant(of: find.byType(EmojiBox), matching: find.text('🍕')), findsOneWidget);

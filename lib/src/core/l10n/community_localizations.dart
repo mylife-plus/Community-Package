@@ -995,7 +995,8 @@ class CommunityLocalizations {
   /// Tooltip of the ✏️ on the detail card (admin).
   final String editFeedback;
 
-  /// Titles of the Edit sheet, by the feedback's type.
+  /// Titles of the Edit sheet, by the feedback's type, shown as written:
+  /// English starts with a lowercase "edit" (Figma's "edit Problem").
   final String editProblemTitle;
   final String editImprovementTitle;
   final String editIdeaTitle;

@@ -462,7 +462,7 @@ void main() {
 
     await tapAndSettle(tester, editButton);
     expect(find.byType(EditCommentSheet), findsOneWidget);
-    expect(find.text('Edit comment'), findsOneWidget);
+    expect(find.text('edit Comment'), findsOneWidget);
     await tester.enterText(
       find.descendant(of: find.byType(EditCommentSheet), matching: find.byType(TextField)),
       'Any news?',

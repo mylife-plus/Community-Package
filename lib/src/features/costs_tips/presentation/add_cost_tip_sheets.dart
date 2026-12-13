@@ -213,7 +213,7 @@ class _AddCostSheetState extends State<AddCostSheet> {
     final categoriesError = _categoriesError;
     final saveError = _saveError;
     return _SheetFrame(
-      title: widget.initial == null ? l.addCost : l.editCost,
+      title: widget.initial == null ? sentenceCase(l.addCost) : l.editCost,
       listenable: Listenable.merge([_description, _amount]),
       children: [
         const SizedBox(height: AddCostSheet.titleGap),
@@ -390,7 +390,7 @@ class _AddTipSheetState extends State<AddTipSheet> {
     final saveError = _saveError;
     final titleMissing = _showErrors && !_titleValid;
     return _SheetFrame(
-      title: widget.initial == null ? l.addTip : l.editTip,
+      title: widget.initial == null ? sentenceCase(l.addTip) : l.editTip,
       listenable: Listenable.merge([_title, _amount]),
       children: [
         const SizedBox(height: AddTipSheet.titleGap),
@@ -822,7 +822,7 @@ class _SheetFrame extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(sentenceCase(title), textAlign: TextAlign.center, style: RefreshTokens.title(context)),
+                    Text(title, textAlign: TextAlign.center, style: RefreshTokens.title(context)),
                     ...children,
                   ],
                 ),

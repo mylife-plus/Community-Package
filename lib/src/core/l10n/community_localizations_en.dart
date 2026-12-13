@@ -137,7 +137,7 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
         hideReplies: 'Hide replies',
         reply: 'Reply',
         editComment: 'Edit comment',
-        editCommentTitle: 'Edit comment',
+        editCommentTitle: 'edit Comment',
         save: 'save',
         delete: 'delete',
         keep: 'keep',

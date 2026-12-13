@@ -12,7 +12,6 @@ import '../../../core/widgets/community_popups.dart';
 import '../../../core/widgets/community_text_field.dart';
 import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/feedback_card.dart';
-import '../../../core/widgets/refresh_buttons.dart';
 import '../../../data/models/feedback_item.dart';
 import '../../new_feedback/domain/problem_steps.dart';
 import '../../new_feedback/domain/screen_tree.dart';
@@ -259,7 +258,7 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      sentenceCase(editFeedbackTitle(l, _type)),
+                      editFeedbackTitle(l, _type),
                       textAlign: TextAlign.center,
                       style: RefreshTokens.title(context),
                     ),
