@@ -467,7 +467,6 @@ class _TipsBody extends StatelessWidget {
                 currency: currency,
                 collapsed: monthCollapsed,
                 onTap: () => controller.toggleMonth(month.year, month.month),
-                nested: true,
               ),
             );
             if (monthCollapsed) continue;
@@ -505,7 +504,8 @@ class _TipsBody extends StatelessWidget {
 /// A year or month header of the Tips tab (Settings-21, refreshed look):
 /// label and a rounded chevron in the secondary text colour, the group's
 /// total right in green, 15 SemiBold, 48 high with a ripple. Tapping it
-/// collapses or expands the group.
+/// collapses or expands the group. Months start where their year starts,
+/// as in Figma, and every header is spaced the same.
 class TipGroupHeader extends StatelessWidget {
   const TipGroupHeader({
     super.key,
@@ -514,15 +514,7 @@ class TipGroupHeader extends StatelessWidget {
     required this.currency,
     required this.collapsed,
     required this.onTap,
-    this.nested = false,
   });
-
-  /// A month: indented under its year.
-  final bool nested;
-
-  /// Months sit this far in from their year (not in Figma, where both
-  /// start at x16; the indent shows that months belong to the year).
-  static const nestedIndent = 16.0;
 
   final String label;
   final int totalCents;
@@ -562,7 +554,7 @@ class TipGroupHeader extends StatelessWidget {
         child: SizedBox(
           height: height,
           child: Padding(
-            padding: _padding.copyWith(left: _padding.left + (nested ? nestedIndent : 0)),
+            padding: _padding,
             child: Row(
               children: [
                 Expanded(

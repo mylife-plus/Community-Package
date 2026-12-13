@@ -218,20 +218,32 @@ void main() {
 
     // Refreshed look: header totals end 32 from the right edge (16 screen
     // + 16 row padding), like the labels start 32 in; a tip card's amount
-    // starts 32 in under its name; months sit indented under their year.
+    // starts 32 in under its name; months start where their year starts.
     final width = tester.getSize(find.byType(CostsTipsScreen)).width;
     final totals = find.text('12.89 \$');
     expect(tester.getTopRight(totals.at(0)).dx, closeTo(width - 32, 0.5));
     expect(tester.getTopRight(totals.at(1)).dx, closeTo(width - 32, 0.5));
     expect(tester.getTopLeft(find.text('2.89 \$')).dx, closeTo(32, 0.5));
     expect(tester.getTopLeft(find.text('${now.year}')).dx, closeTo(32, 0.5));
-    expect(tester.getTopLeft(find.text(monthName)).dx, closeTo(32 + TipGroupHeader.nestedIndent, 0.5));
+    expect(tester.getTopLeft(find.text(monthName)).dx, closeTo(32, 0.5));
     expect(tester.getTopLeft(find.text('🍰 Cake Tip')).dx, closeTo(32, 0.5));
 
     // A month collapses its tips; the year collapses its months.
     await tap(tester, find.text(otherName));
     expect(find.text('🍰 Cake Tip'), findsNothing);
     expect(find.text(otherName), findsOneWidget);
+
+    // Johannes, round 3: a month header is spaced like a year header.
+    // Both are 48 high and follow a tip card 12 below it.
+    final headers = find.byType(TipGroupHeader);
+    final rects = [for (var i = 0; i < 4; i++) tester.getRect(headers.at(i))];
+    expect([for (final r in rects) r.height], [48, 48, 48, 48]);
+    expect(rects[1].top, rects[0].bottom, reason: 'month right under its year');
+    expect(rects[3].top, rects[2].bottom, reason: 'collapsed month right under its year');
+    final lastThisYear = tester.getRect(find.byType(TipRow).last);
+    expect(rects[2].top - lastThisYear.bottom, 12, reason: 'year after a tip card');
+    final firstTip = tester.getRect(find.byType(TipRow).first);
+    expect(tester.getRect(find.byType(TipRow).at(1)).top - firstTip.bottom, 12);
     await tap(tester, find.text('${now.year}'));
     expect(find.text(monthName), findsNothing);
     expect(find.byType(TipRow), findsNothing);
