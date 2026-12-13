@@ -253,6 +253,56 @@ void main() {
     expect(find.byType(TipRow), findsNWidgets(2));
   });
 
+  // Johannes, round 3: the year's header stays at the top while its year
+  // scrolls under it, and the next year's header pushes it away.
+  testWidgets('Tips: the year header stays pinned, and the next year pushes it away', (tester) async {
+    await start(tester);
+    final now = DateTime.now();
+    await open(
+      tester,
+      tips: tipsJson([
+        for (var i = 0; i < 12; i++) tip('☕️ Coffee Tip $i', 100, DateTime(now.year, now.month, 1, 12).subtract(Duration(hours: i))),
+        for (var i = 0; i < 12; i++) tip('🍰 Cake Tip $i', 100, DateTime(now.year - 1, 6, 5, 12).subtract(Duration(hours: i))),
+      ]),
+    );
+    await tap(tester, find.text('Tips'));
+    final list = find.byType(CustomScrollView);
+    final top = tester.getTopLeft(list).dy;
+    final position = tester.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable))).position;
+    Rect header(int year) => tester.getRect(
+      find.ancestor(of: find.text('$year'), matching: find.byType(TipGroupHeader)),
+    );
+
+    // Halfway through this year: its header sits at the top, over the tips.
+    position.jumpTo(600);
+    await tester.pumpAndSettle();
+    expect(header(now.year).top, top);
+    expect(tester.getRect(find.byType(TipRow).first).top, lessThan(top), reason: 'tips scroll under it');
+    final background = tester.widget<Material>(
+      find.ancestor(of: find.byType(TipGroupHeader).first, matching: find.byType(Material)).first,
+    );
+    expect(background.color, Theme.of(tester.element(list)).scaffoldBackgroundColor);
+
+    // Last year's header arrives and pushes this year's up.
+    final lastYear = find.text('${now.year - 1}');
+    while (lastYear.evaluate().isEmpty || header(now.year - 1).top > top + 200) {
+      position.jumpTo(position.pixels + 100);
+      await tester.pumpAndSettle();
+    }
+    expect(header(now.year).top, top, reason: 'still pinned while its year is on screen');
+    final lastYearAt = header(now.year - 1).top;
+    position.jumpTo(position.pixels + (lastYearAt - top) - 20);
+    await tester.pumpAndSettle();
+    expect(header(now.year - 1).top, top + 20);
+    expect(header(now.year).bottom, top + 20, reason: 'pushed up by the next header');
+
+    // Past it: last year's header is pinned.
+    position.jumpTo(position.pixels + 200);
+    await tester.pumpAndSettle();
+    expect(header(now.year - 1).top, top);
+    expect(find.text('${now.year}'), findsNothing);
+  });
+
   testWidgets('the Tip header button opens the Payment Link; without one it is gone', (tester) async {
     await start(tester);
     await open(tester);
@@ -263,7 +313,7 @@ void main() {
   group('pull-to-refresh on Tips', () {
     Future<void> pull(WidgetTester tester, Map<String, dynamic> answer) async {
       backend.answerAt('GET', '/v1/tips', answer);
-      await tester.fling(find.byType(ListView).last, const Offset(0, 400), 1000);
+      await tester.fling(find.byType(CustomScrollView).last, const Offset(0, 400), 1000);
       await tester.pumpAndSettle();
     }
 

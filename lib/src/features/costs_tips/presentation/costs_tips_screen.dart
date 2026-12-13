@@ -448,18 +448,21 @@ class _TipsBody extends StatelessWidget {
         );
       case LoadingState.success:
         final currency = controller.tips?.currency ?? defaultCurrency;
-        final rows = <Widget>[];
+        final years = <YearGroup>[];
         for (final year in controller.tipYears) {
           final yearCollapsed = controller.isYearCollapsed(year.year);
-          rows.add(
-            TipGroupHeader(
+          final rows = <Widget>[];
+          years.add((
+            year: year.year,
+            header: TipGroupHeader(
               label: '${year.year}',
               totalCents: year.totalCents,
               currency: currency,
               collapsed: yearCollapsed,
               onTap: () => controller.toggleYear(year.year),
             ),
-          );
+            rows: rows,
+          ));
           if (yearCollapsed) continue;
           for (final month in year.months) {
             final monthCollapsed = controller.isMonthCollapsed(month.year, month.month);
@@ -487,21 +490,73 @@ class _TipsBody extends StatelessWidget {
             }
           }
         }
-        return RefreshIndicator(
-          onRefresh: onRefresh,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              RefreshTokens.screenPadding,
-              TipGroupHeader.listTop,
-              RefreshTokens.screenPadding,
-              RefreshTokens.screenPadding * 2,
-            ),
-            physics: const AlwaysScrollableScrollPhysics(),
-            children: rows,
-          ),
-        );
+        return YearGroupsList(onRefresh: onRefresh, years: years);
     }
   }
+}
+
+/// One year of a grouped list: its header, then its rows (month headers
+/// and cards), in order.
+typedef YearGroup = ({int year, Widget header, List<Widget> rows});
+
+/// A list grouped by year, with pull-to-refresh. Each year's header stays
+/// pinned at the top while its year scrolls under it, and the next year's
+/// header pushes it away: a [SliverMainAxisGroup] moves its pinned header
+/// up once the group's end reaches it (rendering/sliver_group.dart,
+/// RenderSliverMainAxisGroup.performLayout).
+class YearGroupsList extends StatelessWidget {
+  const YearGroupsList({super.key, required this.onRefresh, required this.years});
+
+  final Future<void> Function() onRefresh;
+  final List<YearGroup> years;
+
+  static const _sides = EdgeInsets.symmetric(horizontal: RefreshTokens.screenPadding);
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          const SliverToBoxAdapter(child: SizedBox(height: TipGroupHeader.listTop)),
+          for (final year in years)
+            SliverMainAxisGroup(
+              key: ValueKey(year.year),
+              slivers: [
+                SliverPersistentHeader(pinned: true, delegate: _PinnedHeader(year.header)),
+                SliverPadding(padding: _sides, sliver: SliverList.list(children: year.rows)),
+              ],
+            ),
+          const SliverToBoxAdapter(child: SizedBox(height: RefreshTokens.screenPadding * 2)),
+        ],
+      ),
+    );
+  }
+}
+
+/// A year header pinned over the rows: on the screen's background, so the
+/// rows scroll out of sight under it, and on its own [Material], so its
+/// ripple shows.
+class _PinnedHeader extends SliverPersistentHeaderDelegate {
+  _PinnedHeader(this.header);
+
+  final Widget header;
+
+  @override
+  double get minExtent => TipGroupHeader.height;
+
+  @override
+  double get maxExtent => TipGroupHeader.height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => Material(
+    color: Theme.of(context).scaffoldBackgroundColor,
+    child: Padding(padding: YearGroupsList._sides, child: header),
+  );
+
+  @override
+  bool shouldRebuild(_PinnedHeader oldDelegate) => oldDelegate.header != header;
 }
 
 /// A year or month header of the Tips tab (Settings-21, refreshed look):
