@@ -17,14 +17,28 @@ import 'refresh_buttons.dart';
 /// Expanded child fills that height. Dragging the sheet down closes it with
 /// null. [barrierColor] dims the screen behind it; null keeps Flutter's
 /// default.
+///
+/// The result normally arrives as soon as the sheet starts closing. With
+/// [untilGone] it arrives once the sheet has slid away, for a result that
+/// opens another popup: otherwise the next one slides in while this one is
+/// still on screen, a popup on a popup. [TransitionRoute.completed] is the
+/// end of that animation (flutter/lib/src/widgets/routes.dart, "This future
+/// completes once the animation has been dismissed").
 Future<T?> showCommunitySheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   Color? barrierColor,
+  bool untilGone = false,
 }) {
-  return showModalBottomSheet<T>(
-    context: context,
-    barrierColor: barrierColor,
+  // showModalBottomSheet's route, built here so its end can be awaited
+  // (material/bottom_sheet.dart, showModalBottomSheet).
+  final navigator = Navigator.of(context);
+  final localizations = MaterialLocalizations.of(context);
+  final route = ModalBottomSheetRoute<T>(
+    capturedThemes: InheritedTheme.capture(from: context, to: navigator.context),
+    barrierLabel: localizations.scrimLabel,
+    barrierOnTapHint: localizations.scrimOnTapHint(localizations.bottomSheetLabel),
+    modalBarrierColor: barrierColor ?? Theme.of(context).bottomSheetTheme.modalBarrierColor,
     // Without this Flutter caps the sheet at 9/16 of the screen height.
     isScrollControlled: true,
     useSafeArea: true,
@@ -55,6 +69,8 @@ Future<T?> showCommunitySheet<T>(
       ],
     ),
   );
+  final popped = navigator.push(route);
+  return untilGone ? route.completed : popped;
 }
 
 /// A small menu that drops down from the widget [anchorContext] belongs to,

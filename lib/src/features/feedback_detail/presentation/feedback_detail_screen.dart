@@ -192,9 +192,12 @@ class FeedbackDetailScreen extends StatelessWidget {
   Future<void> _editAsAdmin(BuildContext context, FeedbackDetailController controller) async {
     final item = controller.item;
     if (item == null) return;
+    // Until the sheet is gone: the edit sheet and the Violation popup
+    // open after it, not on top of it.
     final result = await showCommunitySheet<AdminEditResult>(
       context,
       barrierColor: CommunityTokens.sheetScrim,
+      untilGone: true,
       builder: (_) => AdminEditFeedbackSheet(item: item),
     );
     if (result == null || !context.mounted) return;
@@ -306,8 +309,10 @@ class FeedbackDetailScreen extends StatelessWidget {
   /// The ✏️ on a comment: edit or delete it; the admin can also block the
   /// author of someone else's comment.
   Future<void> _edit(BuildContext context, FeedbackDetailController controller, FeedbackComment comment) async {
+    // Until the sheet is gone: the Violation popup opens after it.
     final result = await showCommunitySheet<EditCommentResult>(
       context,
+      untilGone: true,
       builder: (_) => EditCommentSheet(
         comment: comment,
         maxLength: FeedbackDetailController.maxCommentLength,
