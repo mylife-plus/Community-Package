@@ -13,14 +13,20 @@ export const EMBEDDING_MODEL = '@cf/baai/bge-m3';
 export const SIMILAR_TOP_K = 5;
 
 /**
- * Lowest cosine score that counts as similar. Picked from German and
- * English samples on test data: the same idea in the other language scored
- * 0.73 to 0.91 (0.62 to 0.65 for two-word fragments), unrelated text at
- * most 0.63. Lowered from 0.63 after the M2 test on production data: loose
- * paraphrases scored 0.59 to 0.62 and were missed; unrelated posts stayed
- * at 0.50 or less.
+ * How many nearest vectors a search for one type reads, before the other
+ * types drop out. Vectorize allows up to 100 without metadata.
  */
-export const SIMILAR_MIN_SCORE = 0.58;
+export const SIMILAR_QUERY_K = 50;
+
+/**
+ * Lowest cosine score that counts as similar. Measured on production
+ * (Inventory, 13 Dec 2026) with the posts' own texts and rewordings in
+ * five languages, same type only: rewordings scored 0.66 to 0.93, other
+ * posts of the same type at most 0.65 (a low-stock reminder against a
+ * low-stock widget). Raised from 0.58, which showed unrelated posts at
+ * 0.59 to 0.62.
+ */
+export const SIMILAR_MIN_SCORE = 0.65;
 
 /** The fields of a feedback row that go into the index. */
 export type IndexedFeedback = {
@@ -70,16 +76,17 @@ export async function removeFeedback(env: Env, ids: number[]): Promise<void> {
 export type SimilarMatch = { id: number; score: number };
 
 /**
- * Feedback of [appId] with a meaning close to [text], best first: at most
- * [SIMILAR_TOP_K], each scoring at least [SIMILAR_MIN_SCORE].
+ * Feedback of [appId] with a meaning close to [text], best first, each
+ * scoring at least [SIMILAR_MIN_SCORE]: at most [SIMILAR_TOP_K], or with
+ * [wide] up to [SIMILAR_QUERY_K], for the caller to keep one type's.
  *
  * [text] is a post that is not saved yet. It is only embedded, never stored
  * or logged.
  */
-export async function findSimilar(env: Env, appId: string, text: string): Promise<SimilarMatch[]> {
+export async function findSimilar(env: Env, appId: string, text: string, { wide = false } = {}): Promise<SimilarMatch[]> {
   const [vector] = await embed(env.AI, [text]);
   const result = await env.VECTORIZE.query(vector!, {
-    topK: SIMILAR_TOP_K,
+    topK: wide ? SIMILAR_QUERY_K : SIMILAR_TOP_K,
     namespace: appId,
     returnMetadata: 'none',
   });

@@ -224,7 +224,7 @@ Feedback routes need `X-App-Id`; writes also need `X-Anon-Id`. Admin requests se
 | POST | `/v1/admin/tips` | Admin: `{"date": "YYYY-MM-DD", "emoji", "title", "amountCents"}` (emoji optional, `null` for none; title up to 25 characters): a tip given outside Stripe |
 | PUT | `/v1/admin/tips/:id` | Admin: changes such a tip; the same fields and checks as when adding it |
 | DELETE | `/v1/admin/tips/:id` | Admin: deletes such a tip |
-| POST | `/v1/similar` | `{"text": "..."}` (15 to 2000 characters) → `{"items": [...]}`: up to 5 feedback items of the same app with a similar meaning, in any language, best first. The text is never stored or logged |
+| POST | `/v1/similar` | `{"text": "...", "type": "improvement"}` (text 15 to 2000 characters; `type` is `improvement`, `problem` or `idea`, optional) → `{"items": [...]}`: up to 5 feedback items of the same app and type with a similar meaning (cosine score at least 0.65), in any language, best first. Without `type`, any type. The text is never stored or logged |
 
 Every feedback item in a response also has `translation` (`{"text", "description", "steps"}` in the reader's `?lang=`, or `null` to show the original) and `translationPending`. Every comment and reply has `translatedText` (or `null`) and `translationPending`. See "Translation" above.
 

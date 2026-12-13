@@ -53,7 +53,7 @@ class NewFeedbackController extends GetxController {
   Timer? _similarTimer;
   Timer? _searchingTimer;
   Future<List<FeedbackItem>>? _similarRequest;
-  String? _similarText;
+  ({String text, FeedbackType? type})? _similarSearch;
   Future<DeviceDetails>? _deviceDetailsRead;
   bool _closed = false;
 
@@ -278,24 +278,27 @@ class NewFeedbackController extends GetxController {
     _scheduleSimilar();
   }
 
-  /// Searches again [similarDelay] after the last change. Too short a text
+  /// Searches again [similarDelay] after the last change of the text or the
+  /// type: only feedback of the type being written counts. Too short a text
   /// clears the list at once.
   void _scheduleSimilar() {
     if (_closed) return;
     final text = similarSearchText;
-    if (text == _similarText) return;
-    _similarText = text;
+    final search = (text: text, type: type);
+    if (search == _similarSearch) return;
+    _similarSearch = search;
     _similarTimer?.cancel();
-    if (text.characters.length < similarMinLength) {
+    final searchType = search.type;
+    if (searchType == null || text.characters.length < similarMinLength) {
       _similarRequest = null;
       _showSimilar(const [], none: false);
       return;
     }
-    _similarTimer = Timer(similarDelay, () => unawaited(_searchSimilar(text)));
+    _similarTimer = Timer(similarDelay, () => unawaited(_searchSimilar(text, searchType)));
   }
 
-  Future<void> _searchSimilar(String text) async {
-    final request = _feedback.findSimilar(text);
+  Future<void> _searchSimilar(String text, FeedbackType type) async {
+    final request = _feedback.findSimilar(text, type: type);
     _similarRequest = request;
     _searchingTimer?.cancel();
     _searchingTimer = Timer(similarIndicatorDelay, () {

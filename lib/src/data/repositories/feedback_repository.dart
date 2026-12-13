@@ -229,13 +229,14 @@ class FeedbackRepository {
     return item;
   }
 
-  /// Feedback of this app with a meaning close to [text], in any language,
-  /// best first (at most 5). For the list under the New Feedback fields.
+  /// Feedback of this app and of [type] with a meaning close to [text], in
+  /// any language, best first (at most 5). For the list under the New
+  /// Feedback fields.
   ///
   /// [text] is not posted yet: it is sent only for this search, never cached
   /// or logged. Not cached: every search asks the server.
-  Future<List<FeedbackItem>> findSimilar(String text) async {
-    final json = await _api.postJson('/similar', {'text': text});
+  Future<List<FeedbackItem>> findSimilar(String text, {required FeedbackType type}) async {
+    final json = await _api.postJson('/similar', {'text': text, 'type': type.name});
     final items = readResponse(
       () => [
         for (final item in json['items'] as List<dynamic>) FeedbackItem.fromJson(item as Map<String, dynamic>),
