@@ -274,7 +274,7 @@ describe('POST /v1/me/unlink', () => {
     expect(await listNumbers('mine=1', me, 'spacetime')).toEqual([elsewhere.number]);
   });
 
-  it('keeps block rows, and the same ID links new posts again', async () => {
+  it('deletes ended block rows, and the same ID links new posts again', async () => {
     const me = newId();
     await env.DB.prepare(
       `INSERT INTO blocks (app_id, anon_id, target_type, target_id, reason, until_at, created_at, target_text)
@@ -285,7 +285,7 @@ describe('POST /v1/me/unlink', () => {
     await seed({ author: me });
     expect((await request('POST', '/me/unlink', { anonId: me })).status).toBe(200);
     const blocks = await env.DB.prepare('SELECT COUNT(*) AS n FROM blocks WHERE anon_id = ?1').bind(me).first<{ n: number }>();
-    expect(blocks!.n).toBe(1);
+    expect(blocks!.n).toBe(0);
 
     const created = await json<Item>(await request('POST', '/feedback', { anonId: me }, { type: 'idea', text: 'Again' }), 201);
     expect(created.isMine).toBe(true);

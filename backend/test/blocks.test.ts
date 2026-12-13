@@ -619,13 +619,22 @@ describe('/v1/me/notices', () => {
   });
 });
 
-describe('notices are not kept longer than needed', () => {
+describe('notices and blocks are not kept longer than needed', () => {
   async function seedNotice(author: string, text: string, { seen, until, app = 'inventory' }: { seen: boolean; until: number | null; app?: string }) {
     await env.DB.prepare(
       `INSERT INTO notices (app_id, anon_id, target_type, feedback_number, target_text, reason, note, until_at, created_at, seen_at)
        VALUES (?1, ?2, 'comment', 1, ?3, 'hate', NULL, ?4, ?5, ?6)`,
     )
       .bind(app, author, text, until, T0, seen ? T0 : null)
+      .run();
+  }
+
+  async function seedBlock(author: string, text: string, until: number, app = 'inventory') {
+    await env.DB.prepare(
+      `INSERT INTO blocks (app_id, anon_id, target_type, target_id, reason, until_at, created_at, target_text, feedback_number, note)
+       VALUES (?1, ?2, 'comment', 1, 'hate', ?3, ?4, ?5, 1, 'A note')`,
+    )
+      .bind(app, author, until, T0, text)
       .run();
   }
 
@@ -667,7 +676,7 @@ describe('notices are not kept longer than needed', () => {
     expect(await noticeRows(author)).toHaveLength(0);
   });
 
-  it('unlinking deletes the caller\'s notices in that app; the block stays', async () => {
+  it('unlinking deletes the caller\'s notices in that app; a running block stays', async () => {
     const author = newAuthor();
     const feedback = await seedFeedback(BYSTANDER, 'A feedback');
     const comment = await seedComment(feedback.id, 'Rude words', { author });
@@ -684,5 +693,51 @@ describe('notices are not kept longer than needed', () => {
     const res = await request('POST', '/feedback', { anonId: author }, { type: 'idea', text: 'Again' });
     expect(res.status).toBe(403);
     expect(((await res.json()) as ErrorBody).error.details).toMatchObject({ targetText: 'Rude words', note: 'Be kind.' });
+  });
+
+  it('the cron deletes blocks once they have ended', async () => {
+    const author = newAuthor();
+    const now = Date.now();
+    await seedBlock(author, 'ended', now - DAY);
+    await seedBlock(author, 'just ended', now - 1);
+    await seedBlock(author, 'running', now + DAY);
+    await seedBlock(BYSTANDER, 'someone else, ended', now - 1);
+
+    await runCron();
+    expect((await blockRows(author)).map((row) => row.target_text)).toEqual(['running']);
+    expect((await blockRows(BYSTANDER)).map((row) => row.target_text)).not.toContain('someone else, ended');
+    expect((await request('POST', '/feedback', { anonId: author }, { type: 'idea', text: 'Try' })).status).toBe(403);
+  });
+
+  it('a block set by the admin goes with the cron once it ends, and posting works again', async () => {
+    const author = newAuthor();
+    const feedback = await seedFeedback(BYSTANDER, 'A feedback');
+    const comment = await seedComment(feedback.id, 'Rude words', { author });
+    expect((await remove({ commentId: comment, reason: 'hate', days: 2 })).status).toBe(200);
+
+    await runCron();
+    expect(await blockRows(author)).toHaveLength(1);
+    await env.DB.prepare('UPDATE blocks SET until_at = ?2 WHERE anon_id = ?1').bind(author, Date.now() - 1).run();
+    await runCron();
+    expect(await blockRows(author)).toHaveLength(0);
+    expect((await request('POST', '/feedback', { anonId: author }, { type: 'idea', text: 'Back again' })).status).toBe(201);
+  });
+
+  it('unlinking deletes the caller\'s ended blocks in that app, never a running one', async () => {
+    const author = newAuthor();
+    const now = Date.now();
+    await seedBlock(author, 'ended', now - DAY);
+    await seedBlock(author, 'running', now + DAY);
+    await seedBlock(author, 'SpaceTime, ended', now - DAY, 'spacetime');
+    await seedBlock(BYSTANDER, 'someone else, ended', now - DAY);
+
+    expect((await request('POST', '/me/unlink', { anonId: author }, {})).status).toBe(200);
+    expect((await blockRows(author)).map((row) => row.target_text)).toEqual(['running', 'SpaceTime, ended']);
+    expect((await blockRows(BYSTANDER)).map((row) => row.target_text)).toContain('someone else, ended');
+
+    // Unlinking can't end a block early.
+    const res = await request('POST', '/feedback', { anonId: author }, { type: 'idea', text: 'Escape' });
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as ErrorBody).error.details).toMatchObject({ targetText: 'running' });
   });
 });
