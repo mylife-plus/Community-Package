@@ -144,7 +144,7 @@ Each app gets its own Stripe Payment Link, so each app shows only its own tips. 
 
 4. Put each link's URL in that app's `CommunityConfig(paymentLinkUrl: ...)`.
 
-A cron trigger (every 15 minutes, `triggers.crons` in the wrangler config) reads new payments for every app with a link; `GET /v1/tips` also reads them first when the last read is older than 15 minutes. If Stripe can't be reached, the tips already read are shown. A payment counts once Stripe reports it as paid.
+A cron trigger (every 15 minutes, `triggers.crons` in the wrangler config) reads new payments for every app with a link (and deletes the moderation notices that are no longer needed, see Moderation); `GET /v1/tips` also reads them first when the last read is older than 15 minutes. If Stripe can't be reached, the tips already read are shown. A payment counts once Stripe reports it as paid.
 
 ### Translation
 
@@ -178,7 +178,7 @@ Cancel goes back to the sheet; Delete deletes it. A comment with replies stays a
 
 Each such delete leaves its author a notice: the deleted text, the rule, the note and, with a block, its end. The next time the author opens the community screens (Community App or Give feedback), a popup shows each unseen notice; OK closes it and marks it seen. Without a block a notice shows only once.
 
-While a block lasts, its author can't post, comment, reply, edit or heart (or take a heart back) in that app; reading everything still works. Each try shows the same notice popup instead, and the server counts the notice as seen. Blocks apply only in the app where they were set. The author's anonymous ID is stored with the notice and the block on the server and is never sent to any app; unlinking keeps both. Content without an author (unlinked, or written by the admin) is deleted with no notice and no block, and the admin is told so.
+While a block lasts, its author can't post, comment, reply, edit or heart (or take a heart back) in that app; reading everything still works. Each try shows the same notice popup instead, and the server counts the notice as seen. Blocks apply only in the app where they were set. The author's anonymous ID is stored with the notice and the block on the server and is never sent to any app. Notices hold deleted text, so they are not kept longer than needed: the cron trigger deletes a notice once it has been seen and its block, if any, has ended, and unlinking deletes all of the author's notices in that app. A block stays until it ends, also after unlinking. Content without an author (unlinked, or written by the admin) is deleted with no notice and no block, and the admin is told so.
 
 - The email and password are the Worker secrets `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Change either in the Cloudflare dashboard (Workers & Pages → your Worker → Settings → Variables and Secrets) or with `npx wrangler secret put`. The email is not case-sensitive; the password is.
 - The admin stays signed in on a phone until logging out there (long-press the title again). The login does not expire on its own.
@@ -224,7 +224,7 @@ Feedback routes need `X-App-Id`; writes also need `X-Anon-Id`. Admin requests se
 | POST | `/v1/feedback/:number/seen` | The author opened their feedback: its comments and status so far are read. Changes nothing for anyone else. Returns `{"number"}` |
 | GET | `/v1/me/unread` | `{"hasUnread", "count", "numbers"}`: the caller's own feedback with comments from someone else or a status set since they last opened it (`seen`), newest number first. Empty without `X-Anon-Id` |
 | GET | `/v1/me/comments` | The caller's own comments and replies in this app, 20 per page with a `nextCursor`, each `{"id", "parentId", "text", "edited", "createdAt", "feedback"}` with its feedback item. Optional: `sort` (`newest`, `oldest`), `q` (words in the comment), `cursor`. Deleted and unlinked comments are left out. Empty without `X-Anon-Id` |
-| POST | `/v1/me/unlink` | Removes the caller's ID from all their feedback, comments and hearts in this app. The content and the heart counts stay; read marks go; block rows stay until they end. The ID itself keeps working for new posts. Returns `{"feedback", "comments", "reactions"}` (rows changed) |
+| POST | `/v1/me/unlink` | Removes the caller's ID from all their feedback, comments and hearts in this app. The content and the heart counts stay; read marks and the admin's notices go; block rows stay until they end. The ID itself keeps working for new posts. Returns `{"feedback", "comments", "reactions"}` (rows changed) |
 | GET / POST | `/v1/feedback/:number/comments` | Comments with their replies / a new comment or reply (`parentId`), up to 100 characters |
 | PATCH / DELETE | `/v1/comments/:id` | Edit / delete your own comment; the admin, any comment |
 | POST | `/v1/admin/login` | `{"email", "password"}` → `{"token"}`. Needs no `X-App-Id` |

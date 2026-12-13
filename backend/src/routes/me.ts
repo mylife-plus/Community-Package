@@ -161,8 +161,8 @@ me.post('/notices/:id/seen', requireAnonId, async (c) => {
 // hearted in this app. Feedback and comments stay, without an author.
 // Hearts stay too, under a made-up ID that can never match a real one
 // (real IDs are UUIDs with dashes), so the counts stay right. Read marks
-// go. Block rows and notices are kept: a block holds the ID until it
-// ends, and the author still sees their notices. One batch,
+// go, and so do the admin's notices to them, which keep deleted text.
+// Block rows are kept: a block holds the ID until it ends. One batch,
 // so one transaction (https://developers.cloudflare.com/d1/worker-api/d1-database/#batch).
 // The ID itself stays on the phone and links new posts again.
 me.post('/unlink', requireAnonId, writeRateLimit, async (c) => {
@@ -182,6 +182,7 @@ me.post('/unlink', requireAnonId, writeRateLimit, async (c) => {
       .prepare(`UPDATE comments SET author_id = NULL WHERE author_id = ?1 AND feedback_id IN (${inApp})`)
       .bind(anonId, appId),
     db.prepare('UPDATE feedback SET author_id = NULL WHERE author_id = ?1 AND app_id = ?2').bind(anonId, appId),
+    db.prepare('DELETE FROM notices WHERE anon_id = ?1 AND app_id = ?2').bind(anonId, appId),
   ]);
   const changed = (i: number) => results[i]?.meta.changes ?? 0;
   return c.json({ feedback: changed(3), comments: changed(2), reactions: changed(0) });

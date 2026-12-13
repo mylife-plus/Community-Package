@@ -24,6 +24,20 @@ type BlockRow = {
   notice_id: number | null;
 };
 
+/**
+ * Deletes the notices that have done their job: seen, and with no block or
+ * one that has ended. Notices keep deleted text, and the privacy notice
+ * promises nothing is kept longer than needed. Run by the cron trigger.
+ * Returns how many went.
+ */
+export async function pruneNotices(db: D1Database, now = Date.now()): Promise<number> {
+  const result = await db
+    .prepare('DELETE FROM notices WHERE seen_at IS NOT NULL AND (until_at IS NULL OR until_at <= ?1)')
+    .bind(now)
+    .run();
+  return result.meta.changes;
+}
+
 /** When a block of [days] days that starts at [now] ends. */
 export function blockUntil(now: number, days: number): number {
   return now + days * DAY_MS;

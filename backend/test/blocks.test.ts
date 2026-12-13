@@ -1,5 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import worker from '../src/index';
 import { MAX_BLOCK_DAYS, MAX_NOTE_LENGTH } from '../src/lib/blocks';
 
 // The admin secrets are test values from vitest.config.ts.
@@ -615,5 +616,73 @@ describe('/v1/me/notices', () => {
     expect((await request('POST', `/me/notices/${id}/seen`)).status).toBe(400);
     expect((await request('POST', '/me/notices/abc/seen', { anonId: author })).status).toBe(400);
     expect(await notices(author)).toHaveLength(1);
+  });
+});
+
+describe('notices are not kept longer than needed', () => {
+  async function seedNotice(author: string, text: string, { seen, until, app = 'inventory' }: { seen: boolean; until: number | null; app?: string }) {
+    await env.DB.prepare(
+      `INSERT INTO notices (app_id, anon_id, target_type, feedback_number, target_text, reason, note, until_at, created_at, seen_at)
+       VALUES (?1, ?2, 'comment', 1, ?3, 'hate', NULL, ?4, ?5, ?6)`,
+    )
+      .bind(app, author, text, until, T0, seen ? T0 : null)
+      .run();
+  }
+
+  async function runCron() {
+    const waits: Promise<unknown>[] = [];
+    const ctx = { waitUntil: (p: Promise<unknown>) => waits.push(p), passThroughOnException() {}, props: {} };
+    await worker.scheduled!({ cron: '*/15 * * * *', scheduledTime: Date.now(), noRetry() {} } as ScheduledController, env, ctx as unknown as ExecutionContext);
+    await Promise.all(waits);
+  }
+
+  it('the cron deletes seen notices once their block, if any, has ended', async () => {
+    const author = newAuthor();
+    const now = Date.now();
+    await seedNotice(author, 'seen, no block', { seen: true, until: null });
+    await seedNotice(author, 'seen, block ended', { seen: true, until: now - 1 });
+    await seedNotice(author, 'seen, block running', { seen: true, until: now + DAY });
+    await seedNotice(author, 'unseen, no block', { seen: false, until: null });
+    await seedNotice(author, 'unseen, block ended', { seen: false, until: now - 1 });
+
+    await runCron();
+    expect((await noticeRows(author)).map((row) => row.target_text)).toEqual([
+      'seen, block running',
+      'unseen, no block',
+      'unseen, block ended',
+    ]);
+  });
+
+  it('a notice seen through a refused post goes once the block ends', async () => {
+    const author = newAuthor();
+    const feedback = await seedFeedback(BYSTANDER, 'A feedback');
+    const comment = await seedComment(feedback.id, 'Rude words', { author });
+    expect((await remove({ commentId: comment, reason: 'hate', days: 2 })).status).toBe(200);
+    expect((await request('POST', '/feedback', { anonId: author }, { type: 'idea', text: 'Try' })).status).toBe(403);
+
+    await runCron();
+    expect(await noticeRows(author)).toHaveLength(1);
+    await env.DB.prepare('UPDATE notices SET until_at = ?2 WHERE anon_id = ?1').bind(author, Date.now() - 1).run();
+    await runCron();
+    expect(await noticeRows(author)).toHaveLength(0);
+  });
+
+  it('unlinking deletes the caller\'s notices in that app; the block stays', async () => {
+    const author = newAuthor();
+    const feedback = await seedFeedback(BYSTANDER, 'A feedback');
+    const comment = await seedComment(feedback.id, 'Rude words', { author });
+    expect((await remove({ commentId: comment, reason: 'hate', note: 'Be kind.', days: 7 })).status).toBe(200);
+    await seedNotice(author, 'unseen, no block', { seen: false, until: null });
+    await seedNotice(author, 'SpaceTime notice', { seen: false, until: null, app: 'spacetime' });
+    await seedNotice(BYSTANDER, 'someone else', { seen: false, until: null });
+
+    expect((await request('POST', '/me/unlink', { anonId: author }, {})).status).toBe(200);
+    expect((await noticeRows(author)).map((row) => row.target_text)).toEqual(['SpaceTime notice']);
+    expect((await noticeRows(BYSTANDER)).map((row) => row.target_text)).toContain('someone else');
+
+    // The block still refuses, with what the popup needs.
+    const res = await request('POST', '/feedback', { anonId: author }, { type: 'idea', text: 'Again' });
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as ErrorBody).error.details).toMatchObject({ targetText: 'Rude words', note: 'Be kind.' });
   });
 });
