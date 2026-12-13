@@ -938,7 +938,7 @@ class CommunityLocalizations {
   /// For screen readers, on the replies chip.
   final String Function(int count) showReplies;
 
-  /// The replies chip: "1 reply", "2 replies".
+  /// The replies chip: "1 Reply", "2 Replies".
   final String Function(int count) replyCount;
   final String hideReplies;
 

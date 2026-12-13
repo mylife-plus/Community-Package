@@ -350,7 +350,7 @@ void main() {
     expect(material.color, isNot(const Color(0xFF000000)));
     final shape = material.shape! as RoundedRectangleBorder;
     expect(shape.borderRadius, BorderRadius.circular(16));
-    expect(find.descendant(of: showReplies, matching: find.text('2 replies')), findsOneWidget);
+    expect(find.descendant(of: showReplies, matching: find.text('2 Replies')), findsOneWidget);
 
     await tapAndSettle(tester, showReplies);
     final divider = tester.widgetList<Divider>(find.byType(Divider)).first;
@@ -598,6 +598,8 @@ void main() {
         ),
       ],
     );
+    // Johannes, round 3: Reply with a capital R in English.
+    expect(find.text('1 Reply'), findsOneWidget);
     await tapAndSettle(tester, _semantics('Show 1 reply'));
 
     final card = tester.getRect(find.byType(CommentThread).first);
@@ -619,7 +621,7 @@ void main() {
     await tester.tapAt(Offset(pill.center.dx, pill.top - 3));
     await tester.pumpAndSettle();
     expect(hideReplies, findsOneWidget);
-    expect(find.descendant(of: hideReplies, matching: find.text('2 replies')), findsOneWidget);
+    expect(find.descendant(of: hideReplies, matching: find.text('2 Replies')), findsOneWidget);
   });
 
   testWidgets('Edit Comment: 🗑 asks first, then leaves a placeholder above the replies', (tester) async {
