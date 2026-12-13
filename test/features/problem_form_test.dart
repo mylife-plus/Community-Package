@@ -442,7 +442,7 @@ void main() {
 
     await tapAndSettle(tester, submit);
 
-    expect(jsonDecode(backend.requests.first.body), {
+    expect(jsonDecode(backend.requests.firstWhere((r) => r.method == 'POST').body), {
       'type': 'problem',
       'steps': ['Tap plus', 'Add an item'],
       'screenPath': 'Inventory > Sell Items > Add Items',
@@ -501,7 +501,7 @@ void main() {
     await tapAndSettle(tester, submit);
 
     expect(
-      (jsonDecode(backend.requests.first.body) as Map<String, dynamic>)['screenPath'],
+      (jsonDecode(backend.requests.firstWhere((r) => r.method == 'POST').body) as Map<String, dynamic>)['screenPath'],
       'Inventory > Sell Items > Add Items',
     );
     expect(find.textContaining('Lager → Verkaufen → Artikel hinzufügen', findRichText: true), findsOneWidget);

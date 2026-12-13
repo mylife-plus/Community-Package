@@ -9,9 +9,9 @@ import '../../core/api/translation_retry.dart';
 import '../../core/cache/prefs_cache.dart';
 import '../../core/errors/app_error.dart';
 import '../../core/identity/device_details.dart';
-import '../models/block_info.dart';
 import '../models/feedback_item.dart';
 import '../models/feedback_query.dart';
+import '../models/moderation_notice.dart';
 import '../models/timeline_event.dart';
 import 'me_repository.dart';
 
@@ -305,17 +305,15 @@ class FeedbackRepository {
     await _removeItem(number);
   }
 
-  /// Admin: blocks the author of feedback [number] from posting in this app
-  /// for [days] days because of [reason], and deletes the feedback. Throws
-  /// [AppError]; a feedback without an author gives
-  /// [AppErrorType.badRequest] with `details.field` `author`.
-  Future<void> blockAuthor(int number, {required BlockReason reason, required int days}) async {
-    await _api.postJson('/admin/blocks', {
-      'feedbackNumber': number,
-      'reason': blockReasonValue(reason),
-      'days': days,
-    });
+  /// Admin: deletes someone else's feedback [number] for breaking a rule,
+  /// like [deleteFeedback]. Its author gets a notice with [choice]'s rule
+  /// and note, and is blocked for its days, if any. False when the
+  /// feedback had no author to tell (unlinked); it is deleted all the same.
+  /// Throws [AppError].
+  Future<bool> removeForRule(int number, ModerationChoice choice) async {
+    final json = await _api.postJson('/admin/removals', {'feedbackNumber': number, ...choice.toJson()});
     await _removeItem(number);
+    return json['notice'] != false;
   }
 
   /// The history of feedback [number], oldest first, for the Timeline

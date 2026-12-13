@@ -23,6 +23,9 @@ class FakeBackend {
   /// The user's own feedback with news, as `GET /v1/me/unread` answers.
   final unreadNumbers = <int>{};
 
+  /// The admin's unseen notices to the user, as `GET /v1/me/notices` answers.
+  final notices = <Map<String, dynamic>>[];
+
   /// Answers the next `[method] [path]` request, for example
   /// `answerAt('GET', '/v1/feedback/3', ...)`.
   void answerAt(String method, String path, Map<String, dynamic> json, {int status = 200}) =>
@@ -110,6 +113,18 @@ class FakeBackend {
     // test queues answers, there are none.
     if (request.method == 'GET' && request.url.path == '/v1/me/comments') {
       return http.Response(jsonEncode({'items': <Object>[], 'nextCursor': null}), 200);
+    }
+    // Opening the community screens asks for the admin's notices. Unless
+    // a test queues answers, there are [notices]; marking one seen takes
+    // it out.
+    if (request.method == 'GET' && request.url.path == '/v1/me/notices') {
+      return http.Response.bytes(utf8.encode(jsonEncode({'items': notices})), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+    }
+    final noticeSeen = RegExp(r'^/v1/me/notices/(\d+)/seen$').firstMatch(request.url.path);
+    if (request.method == 'POST' && noticeSeen != null) {
+      final id = int.parse(noticeSeen.group(1)!);
+      notices.removeWhere((notice) => notice['id'] == id);
+      return http.Response(jsonEncode({'id': id}), 200);
     }
     final seen = RegExp(r'^/v1/feedback/(\d+)/seen$').firstMatch(request.url.path);
     if (request.method == 'POST' && seen != null) {

@@ -7,7 +7,6 @@ import '../../../core/navigation/community_navigator.dart';
 import '../../../core/theme/community_tokens.dart';
 import '../../../core/theme/refresh_style.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../core/widgets/blocked_popup.dart';
 import '../../../core/widgets/community_app_bar.dart';
 import '../../../core/widgets/community_form_actions.dart';
 import '../../../core/widgets/community_popups.dart';
@@ -15,6 +14,7 @@ import '../../../core/widgets/community_text_field.dart';
 import '../../../core/widgets/controller_scope.dart';
 import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/feedback_type_picker.dart';
+import '../../../core/widgets/notice_popup.dart';
 import '../../../core/widgets/refresh_buttons.dart';
 import '../../../data/models/feedback_item.dart';
 import '../../privacy/presentation/post_gate.dart';
@@ -302,7 +302,8 @@ class _FormState extends State<_Form> {
   Future<void> _react(BuildContext context, FeedbackItem item) async {
     if (!await gate.ensureIdentity(context)) return;
     final error = await controller.toggleReaction(item);
-    if (error == null || !context.mounted) return;
+    // A blocked user sees the notice of their block.
+    if (error == null || !context.mounted || await showBlockedNoticeFor(context, error) || !context.mounted) return;
     final l = CommunityLocalizations.of(context);
     showCommunitySnackBar(
       context,
@@ -342,7 +343,7 @@ class _FormState extends State<_Form> {
       CommunityNavigator.showFeedbackListAfterPost(context);
     } on AppError catch (e) {
       // A blocked user sees why; the form stays filled.
-      if (!context.mounted || await showBlockedPopupFor(context, e) || !context.mounted) return;
+      if (!context.mounted || await showBlockedNoticeFor(context, e) || !context.mounted) return;
       showCommunitySnackBar(
         context,
         errorMessage(l, e),

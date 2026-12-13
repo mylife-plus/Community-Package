@@ -1,6 +1,6 @@
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { login } from '../lib/admin';
-import { BLOCK_REASONS, type BlockReason, MAX_BLOCK_DAYS, blockUntil } from '../lib/blocks';
+import { BLOCK_REASONS, type BlockReason, MAX_BLOCK_DAYS, MAX_NOTE_LENGTH, blockUntil } from '../lib/blocks';
 import { type AppEnv, appContext, requireAdmin } from '../lib/context';
 import { ApiError } from '../lib/errors';
 import { FEEDBACK_SELECT, type FeedbackRow, feedbackJson } from '../lib/feedback';
@@ -17,7 +17,7 @@ export const MAX_GITHUB_URL_LENGTH = 300;
 
 const STATUSES = new Set(['planned', 'in_progress', 'done']);
 
-/** `/admin`: login, and the admin's own settings on a feedback. */
+/** `/admin`: login, the admin's own settings on a feedback, and removals for breaking a rule. */
 export const admin = new Hono<AppEnv>();
 
 // The login is the same for every app, so it needs no X-App-Id.
@@ -141,86 +141,177 @@ function readGithubUrl(value: unknown): string | null {
   return trimmed;
 }
 
-type BlockTarget = { type: 'feedback'; number: number } | { type: 'comment'; id: number };
+type RuleTarget = { type: 'feedback'; number: number } | { type: 'comment'; id: number };
+
+/** A deletion for breaking a rule. */
+type Removal = {
+  target: RuleTarget;
+  reason: BlockReason;
+  /** The admin's note to the author, or null. */
+  note: string | null;
+  /** How long the author is blocked for, or null for no block. */
+  days: number | null;
+};
+
+type Removed = {
+  /** False when the content had no author to tell (unlinked, or the admin's). */
+  notice: boolean;
+  /** When the block ends, or null without one. */
+  until: number | null;
+  /** The commented feedback with its new count; null when the feedback itself went. */
+  feedback: Awaited<ReturnType<typeof feedbackJson>>[number] | null;
+};
+
+/**
+ * `POST /admin/removals` with `{ feedbackNumber }` or `{ commentId }`, plus
+ * `{ reason, note?, days? }`. Deletes that feedback or comment for breaking
+ * [reason] (a comment with replies stays as a "Comment deleted"
+ * placeholder). Its author gets a notice with the deleted text, the rule
+ * and the note, shown the next time they open the community screens; with
+ * `days` (1 to 365) they are also blocked from posting, commenting and
+ * hearting in this app until then. Content without an author (unlinked, or
+ * written by the admin) is deleted with no notice and no block.
+ *
+ * The author's anonymous ID is read and stored on the server only; the
+ * response never carries it. Returns `{ notice, block, feedback }`: whether
+ * a notice was left, `{ reason, until }` or null, and the commented feedback
+ * with its new count, or null when the feedback itself was deleted.
+ */
+admin.post('/removals', appContext, requireAdmin, async (c) => {
+  const fields = await readJsonBody(c.req.raw);
+  const removal: Removal = {
+    target: readRuleTarget(fields),
+    reason: readReason(fields.reason),
+    note: readNote(fields.note),
+    days: fields.days === undefined || fields.days === null ? null : readDays(fields.days),
+  };
+  const removed = await removeForRule(c, removal, false);
+  return c.json({
+    notice: removed.notice,
+    block: removed.until === null ? null : { reason: removal.reason, until: new Date(removed.until).toISOString() },
+    feedback: removed.feedback,
+  });
+});
 
 /**
  * `POST /admin/blocks` with `{ feedbackNumber }` or `{ commentId }`, plus
- * `{ reason, days }`. Blocks the author of that feedback or comment from
- * posting in this app for 1 to 365 days, and deletes the content (a comment
- * with replies stays as a "Comment deleted" placeholder). The block keeps the
- * text, so the author's popup can show what was blocked.
- *
- * The author's anonymous ID is read and stored on the server only; the
- * response never carries it. Returns `{ block: { reason, until }, feedback }`,
- * where `feedback` is the commented feedback with its new count, or null when
- * the feedback itself was deleted.
+ * `{ reason, days }`: the removal above with a block and no note, for app
+ * versions from before removals. Content without an author is refused.
+ * Returns `{ block: { reason, until }, feedback }`.
  */
 admin.post('/blocks', appContext, requireAdmin, async (c) => {
   const fields = await readJsonBody(c.req.raw);
-  const target = readBlockTarget(fields);
+  const target = readRuleTarget(fields);
   const reason = readReason(fields.reason);
   const days = readDays(fields.days);
+  const removed = await removeForRule(c, { target, reason, note: null, days }, true);
+  const until = new Date(removed.until ?? 0).toISOString();
+  return c.json({ block: { reason, until }, feedback: removed.feedback }, 201);
+});
+
+/**
+ * Deletes [removal]'s target, leaves its author a notice and, with days, a
+ * block, in one batch, so one transaction
+ * (https://developers.cloudflare.com/d1/worker-api/d1-database/#batch).
+ * With [requireAuthor], content without an author is refused (400) instead.
+ */
+async function removeForRule(c: Context<AppEnv>, removal: Removal, requireAuthor: boolean): Promise<Removed> {
   const db = c.env.DB;
   const appId = c.get('appId');
   const now = Date.now();
-  const until = blockUntil(now, days);
+  const { target } = removal;
 
-  const insertBlock = (author: string, targetType: string, targetId: number, text: string, feedbackNumber: number) =>
-    db
-      .prepare(
-        `INSERT INTO blocks (app_id, anon_id, target_type, target_id, reason, until_at, created_at, target_text, feedback_number)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
-      )
-      .bind(appId, author, targetType, targetId, reason, until, now, text, feedbackNumber);
+  const content = await findContent(db, appId, target);
+  const author = content.author_id !== null && content.is_admin === 0 ? content.author_id : null;
+  if (author === null && requireAuthor) throw noAuthor();
+  const until = author !== null && removal.days !== null ? blockUntil(now, removal.days) : null;
 
-  let feedback: Awaited<ReturnType<typeof feedbackJson>>[number] | null = null;
+  const statements: D1PreparedStatement[] = [];
+  if (author !== null) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO notices (app_id, anon_id, target_type, feedback_number, target_text, reason, note, until_at, created_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
+        )
+        .bind(appId, author, target.type, content.number, content.text, removal.reason, removal.note, until, now),
+    );
+  }
+  if (author !== null && until !== null) {
+    // The notice just added is this author's newest in the app: the batch
+    // is one transaction.
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO blocks (app_id, anon_id, target_type, target_id, reason, until_at, created_at, target_text,
+             feedback_number, note, notice_id)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, (SELECT MAX(id) FROM notices WHERE app_id = ?1 AND anon_id = ?2))`,
+        )
+        .bind(appId, author, target.type, content.id, removal.reason, until, now, content.text, content.number, removal.note),
+    );
+  }
+
+  if (content.comment === null) {
+    await db.batch([...statements, db.prepare('DELETE FROM feedback WHERE id = ?1').bind(content.id)]);
+    c.executionCtx.waitUntil(
+      removeFeedback(c.env, [content.id]).catch((err) =>
+        console.error('similar: removing failed', {
+          id: content.id,
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      ),
+    );
+    return { notice: author !== null, until, feedback: null };
+  }
+  const results = await db.batch([
+    ...statements,
+    ...deleteCommentStatements(db, content.comment, null, true),
+    db.prepare(`SELECT ${FEEDBACK_SELECT} FROM feedback f WHERE f.id = ?2`).bind(c.get('anonId'), content.comment.feedback_id),
+  ]);
+  const item = results.at(-1)?.results[0] as FeedbackRow | undefined;
+  const feedback = item ? ((await feedbackJson(c, [item]))[0] ?? null) : null;
+  return { notice: author !== null, until, feedback };
+}
+
+type Content = {
+  id: number;
+  /** The feedback's number, or the number of the commented feedback. */
+  number: number;
+  text: string;
+  author_id: string | null;
+  is_admin: number;
+  /** The comment, or null for a feedback. */
+  comment: OwnComment | null;
+};
+
+/** [target] in this app; 404 when missing (or, for a comment, already deleted). */
+async function findContent(db: D1Database, appId: string, target: RuleTarget): Promise<Content> {
   if (target.type === 'feedback') {
     const row = await db
       .prepare('SELECT id, number, text, author_id, is_admin FROM feedback WHERE app_id = ?1 AND number = ?2')
       .bind(appId, target.number)
-      .first<{ id: number; number: number; text: string; author_id: string | null; is_admin: number }>();
+      .first<Omit<Content, 'comment'>>();
     if (!row) throw new ApiError('not_found', 'Feedback not found', 404);
-    if (row.author_id === null || row.is_admin === 1) throw noAuthor();
-    // One batch, so one transaction
-    // (https://developers.cloudflare.com/d1/worker-api/d1-database/#batch).
-    await db.batch([
-      insertBlock(row.author_id, 'feedback', row.id, row.text, row.number),
-      db.prepare('DELETE FROM feedback WHERE id = ?1').bind(row.id),
-    ]);
-    c.executionCtx.waitUntil(
-      removeFeedback(c.env, [row.id]).catch((err) =>
-        console.error('similar: removing failed', { id: row.id, error: err instanceof Error ? err.message : String(err) }),
-      ),
-    );
-  } else {
-    const row = await db
-      .prepare(
-        `SELECT c.id, c.feedback_id, c.parent_id, c.text, c.author_id, c.is_admin, f.number FROM comments c
-         JOIN feedback f ON f.id = c.feedback_id
-         WHERE c.id = ?1 AND f.app_id = ?2 AND c.deleted_at IS NULL`,
-      )
-      .bind(target.id, appId)
-      .first<OwnComment & { author_id: string | null; is_admin: number; number: number }>();
-    if (!row) throw new ApiError('not_found', 'Comment not found', 404);
-    if (row.author_id === null || row.is_admin === 1) throw noAuthor();
-    const results = await db.batch([
-      insertBlock(row.author_id, 'comment', row.id, row.text, row.number),
-      ...deleteCommentStatements(db, row, null, true),
-      db.prepare(`SELECT ${FEEDBACK_SELECT} FROM feedback f WHERE f.id = ?2`).bind(c.get('anonId'), row.feedback_id),
-    ]);
-    const item = results.at(-1)?.results[0] as FeedbackRow | undefined;
-    feedback = item ? ((await feedbackJson(c, [item]))[0] ?? null) : null;
+    return { ...row, comment: null };
   }
-
-  return c.json({ block: { reason, until: new Date(until).toISOString() }, feedback }, 201);
-});
+  const row = await db
+    .prepare(
+      `SELECT c.id, c.feedback_id, c.parent_id, c.text, c.author_id, c.is_admin, f.number FROM comments c
+       JOIN feedback f ON f.id = c.feedback_id
+       WHERE c.id = ?1 AND f.app_id = ?2 AND c.deleted_at IS NULL`,
+    )
+    .bind(target.id, appId)
+    .first<OwnComment & Omit<Content, 'comment'>>();
+  if (!row) throw new ApiError('not_found', 'Comment not found', 404);
+  return { ...row, comment: row };
+}
 
 /** Content without an author (unlinked) and the admin's own content can't be blocked. */
 function noAuthor(): ApiError {
   return new ApiError('bad_request', 'This content has no author to block', 400, { field: 'author' });
 }
 
-function readBlockTarget(fields: Record<string, unknown>): BlockTarget {
+function readRuleTarget(fields: Record<string, unknown>): RuleTarget {
   const { feedbackNumber, commentId } = fields;
   const valid = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
@@ -238,6 +329,21 @@ function readReason(value: unknown): BlockReason {
     throw new ApiError('bad_request', 'Invalid reason', 400, { field: 'reason' });
   }
   return value as BlockReason;
+}
+
+/** The admin's note: trimmed, null when left out or blank. */
+function readNote(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') throw new ApiError('bad_request', 'Invalid note', 400, { field: 'note' });
+  const note = value.trim();
+  if (note === '') return null;
+  if (graphemeCount(note) > MAX_NOTE_LENGTH) {
+    throw new ApiError('bad_request', `note must be at most ${MAX_NOTE_LENGTH} characters`, 400, {
+      field: 'note',
+      maxLength: MAX_NOTE_LENGTH,
+    });
+  }
+  return note;
 }
 
 function readDays(value: unknown): number {

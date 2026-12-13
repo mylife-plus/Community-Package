@@ -6,10 +6,10 @@ import '../../core/api/api_client.dart';
 import '../../core/api/read_response.dart';
 import '../../core/api/translation_retry.dart';
 import '../../core/errors/app_error.dart';
-import '../models/block_info.dart';
 import '../models/comment_query.dart';
 import '../models/feedback_comment.dart';
 import '../models/feedback_item.dart';
+import '../models/moderation_notice.dart';
 import 'feedback_repository.dart';
 
 /// Comments of the host app's feedback. Owns the comment stream.
@@ -149,24 +149,16 @@ class CommentRepository {
     _removeFromLists(number, comment);
   }
 
-  /// Admin: blocks the author of [comment] on feedback [number] from posting
-  /// in this app for [days] days because of [reason], and deletes the
-  /// comment like [deleteComment] does. Throws [AppError]; a comment
-  /// without an author gives [AppErrorType.badRequest] with `details.field`
-  /// `author`.
-  Future<void> blockAuthor(
-    int number,
-    FeedbackComment comment, {
-    required BlockReason reason,
-    required int days,
-  }) async {
-    final json = await _api.postJson('/admin/blocks', {
-      'commentId': comment.id,
-      'reason': blockReasonValue(reason),
-      'days': days,
-    });
+  /// Admin: deletes someone else's [comment] on feedback [number] for
+  /// breaking a rule, like [deleteComment]. Its author gets a notice with
+  /// [choice]'s rule and note, and is blocked for its days, if any. False
+  /// when the comment had no author to tell (unlinked); it is deleted all
+  /// the same. Throws [AppError].
+  Future<bool> removeForRule(int number, FeedbackComment comment, ModerationChoice choice) async {
+    final json = await _api.postJson('/admin/removals', {'commentId': comment.id, ...choice.toJson()});
     if (json['feedback'] != null) await _updateFeedback(json);
     _removeFromLists(number, comment);
+    return json['notice'] != false;
   }
 
   /// [comment] gone from every cached list of [number]: a thread with

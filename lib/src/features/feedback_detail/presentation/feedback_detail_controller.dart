@@ -5,10 +5,10 @@ import 'package:get/get.dart';
 
 import '../../../core/errors/app_error.dart';
 import '../../../core/state/loading_state.dart';
-import '../../../data/models/block_info.dart';
 import '../../../data/models/comment_query.dart';
 import '../../../data/models/feedback_comment.dart';
 import '../../../data/models/feedback_item.dart';
+import '../../../data/models/moderation_notice.dart';
 import '../../../data/models/timeline_event.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../../../data/repositories/comment_repository.dart';
@@ -436,15 +436,16 @@ class FeedbackDetailController extends GetxController {
     screenPath: screenPath,
   );
 
-  /// Admin: blocks the author of this feedback from posting in this app and
-  /// deletes the feedback.
-  Future<void> blockFeedbackAuthor({required BlockReason reason, required int days}) =>
-      _feedback.blockAuthor(number, reason: reason, days: days);
+  /// Admin: deletes someone else's feedback for breaking a rule; its author
+  /// gets a notice and, with days, a block. False when it had no author to
+  /// tell. Throws [AppError].
+  Future<bool> removeFeedbackForRule(ModerationChoice choice) => _feedback.removeForRule(number, choice);
 
-  /// Admin: blocks the author of [comment] from posting in this app and
-  /// deletes the comment.
-  Future<void> blockCommentAuthor(FeedbackComment comment, {required BlockReason reason, required int days}) =>
-      _comments.blockAuthor(number, comment, reason: reason, days: days);
+  /// Admin: deletes someone else's [comment] for breaking a rule; its
+  /// author gets a notice and, with days, a block. False when it had no
+  /// author to tell. Throws [AppError].
+  Future<bool> removeCommentForRule(FeedbackComment comment, ModerationChoice choice) =>
+      _comments.removeForRule(number, comment, choice);
 
   /// The feedback's history, for the Timeline sheet. Throws [AppError].
   Future<List<TimelineEvent>> loadTimeline() => _feedback.getTimeline(number);

@@ -6,6 +6,8 @@ import '../../../core/widgets/community_form_actions.dart';
 import '../../../core/widgets/community_popups.dart';
 import '../../../core/widgets/community_text_field.dart';
 import '../../../data/models/feedback_comment.dart';
+import '../../../data/models/moderation_notice.dart';
+import '../../admin/presentation/moderation_dialog.dart';
 
 /// What the user chose in [EditCommentSheet]. Closing it any other way
 /// gives null.
@@ -20,28 +22,26 @@ class SaveCommentEdit extends EditCommentResult {
   final String text;
 }
 
-/// Delete the comment; the user already confirmed.
+/// Delete the comment; the user already confirmed. When the admin deletes
+/// someone else's comment, [moderation] holds the broken rule, the note and
+/// the block for its author.
 class DeleteCommentEdit extends EditCommentResult {
-  const DeleteCommentEdit();
-}
+  const DeleteCommentEdit({this.moderation});
 
-/// Block the author and delete the comment (admin); the Violation popup
-/// asks for the rule and the days next.
-class BlockCommentAuthorEdit extends EditCommentResult {
-  const BlockCommentAuthorEdit();
+  final ModerationChoice? moderation;
 }
 
 /// "Edit comment" (Settings-12, refreshed look): the comment's text in a
 /// filled field, then Cancel and Save, and Delete on its own row below,
 /// away from Save. Delete asks first, saying whether replies stay. With
-/// [canBlock] (the admin, on someone else's comment) Block user sits next
-/// to Delete.
+/// [moderate] (the admin, on someone else's comment) it asks for the broken
+/// rule, a note and a block for the author instead (Violation popup).
 class EditCommentSheet extends StatefulWidget {
-  const EditCommentSheet({super.key, required this.comment, required this.maxLength, this.canBlock = false});
+  const EditCommentSheet({super.key, required this.comment, required this.maxLength, this.moderate = false});
 
   final FeedbackComment comment;
   final int maxLength;
-  final bool canBlock;
+  final bool moderate;
 
   @override
   State<EditCommentSheet> createState() => _EditCommentSheetState();
@@ -57,6 +57,11 @@ class _EditCommentSheetState extends State<EditCommentSheet> {
   }
 
   Future<void> _delete() async {
+    if (widget.moderate) {
+      final choice = await showModerationDialog(context);
+      if (choice != null && mounted) closePopup(context, DeleteCommentEdit(moderation: choice));
+      return;
+    }
     final l = CommunityLocalizations.of(context);
     final confirmed = await showCommunityConfirm(
       context,
@@ -113,8 +118,6 @@ class _EditCommentSheetState extends State<EditCommentSheet> {
                       deleteLabel: l.delete,
                       onCancel: () => closePopup(context),
                       onDelete: _delete,
-                      blockLabel: l.blockUser,
-                      onBlock: widget.canBlock ? () => closePopup(context, const BlockCommentAuthorEdit()) : null,
                       onSubmit: value.text.trim().isEmpty ? null : _save,
                     ),
                   ],

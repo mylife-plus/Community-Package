@@ -6,11 +6,12 @@ import '../../core/api/api_client.dart';
 import '../../core/api/read_response.dart';
 import '../../core/cache/prefs_cache.dart';
 import '../../core/errors/app_error.dart';
+import '../models/moderation_notice.dart';
 import '../models/my_comment.dart';
 
 /// The user's own state in this app (`/v1/me`): which of their feedback
-/// has news, their comments, and unlinking their ID. Owns the unread
-/// stream.
+/// has news, their comments, the admin's notices to them, and unlinking
+/// their ID. Owns the unread stream.
 ///
 /// The unread numbers come from the server (`GET /me/unread`). The last
 /// answer is kept on disk, so the dots show at startup and offline.
@@ -90,6 +91,36 @@ class MeRepository {
       },
     );
     return readResponse(() => MyCommentPage.fromJson(json), what: 'my comments');
+  }
+
+  /// The user's notices they haven't seen yet, oldest first: what the admin
+  /// deleted of theirs and why. Without an ID there are none. Never
+  /// throws: after a failure there are none for now, and they come again
+  /// the next time.
+  Future<List<ModerationNotice>> unseenNotices() async {
+    try {
+      if (await _anonId() == null) return const [];
+      final json = await _api.getJson('/me/notices');
+      return readResponse<List<ModerationNotice>>(
+        () => [
+          for (final item in json['items'] as List<dynamic>) ModerationNotice.fromJson(item as Map<String, dynamic>),
+        ],
+        what: 'notices',
+      );
+    } on AppError catch (e) {
+      debugPrint('community: notices failed: $e');
+      return const [];
+    }
+  }
+
+  /// The user tapped OK on notice [id]: it isn't shown again. Never throws:
+  /// if the server missed it, the notice shows once more next time.
+  Future<void> markNoticeSeen(int id) async {
+    try {
+      await _api.postJson('/me/notices/$id/seen', const {});
+    } on AppError catch (e) {
+      debugPrint('community: marking notice $id seen failed: $e');
+    }
   }
 
   /// Unlinks the user's ID from all their feedback, comments and hearts in

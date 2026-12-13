@@ -12,6 +12,8 @@ import '../../../core/widgets/community_text_field.dart';
 import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/feedback_card.dart';
 import '../../../data/models/feedback_item.dart';
+import '../../../data/models/moderation_notice.dart';
+import 'moderation_dialog.dart';
 
 /// What the admin chose in [AdminEditFeedbackSheet]. Closing it any other
 /// way gives null.
@@ -28,21 +30,19 @@ class SaveAdminFields extends AdminEditResult {
   final String? githubUrl;
 }
 
-/// Delete the feedback; the admin already confirmed.
+/// Delete the feedback; the admin already confirmed. On someone else's
+/// feedback [moderation] holds the broken rule, the note and the block for
+/// its author; on the admin's own it is null.
 class DeleteFeedbackEdit extends AdminEditResult {
-  const DeleteFeedbackEdit();
+  const DeleteFeedbackEdit({this.moderation});
+
+  final ModerationChoice? moderation;
 }
 
 /// Edit the type and the text in the Edit Feedback sheet, opened by
 /// tapping the card.
 class EditContentEdit extends AdminEditResult {
   const EditContentEdit();
-}
-
-/// Block the author and delete the feedback; the Violation popup asks for
-/// the rule and the days next.
-class BlockAuthorEdit extends AdminEditResult {
-  const BlockAuthorEdit();
 }
 
 /// Highest cost the backend accepts: 1,000,000 in its currency.
@@ -81,11 +81,12 @@ bool isGithubUrl(String text) {
 
 /// "edit Feedback" for the admin (Settings-9, Settings-13): the card, then
 /// Progress, Cost and the GitHub issue link, then Cancel and Save, with
-/// Block user and Delete on their own row (refreshed look: filled fields,
-/// 48 high buttons). Delete shows for every feedback, also one with a
-/// status, and asks first. Block user blocks the author (Violation popup,
-/// Settings-10). Tapping the card opens the Edit Feedback sheet for its
-/// type and text.
+/// Delete on its own row (refreshed look: filled fields, 48 high buttons).
+/// Delete shows for every feedback, also one with a status. On someone
+/// else's feedback it asks for the broken rule, a note and a block for the
+/// author (Violation popup, Settings-10); on the admin's own it only asks
+/// to confirm. Tapping the card opens the Edit Feedback sheet for its type
+/// and text.
 class AdminEditFeedbackSheet extends StatefulWidget {
   const AdminEditFeedbackSheet({super.key, required this.item});
 
@@ -150,6 +151,14 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
   }
 
   Future<void> _delete() async {
+    final item = widget.item;
+    // Someone else's: the author is told why. Not on the admin's own
+    // feedback, from this phone or posted as admin.
+    if (!item.isMine && !item.isAdmin) {
+      final choice = await showModerationDialog(context);
+      if (choice != null && mounted) closePopup(context, DeleteFeedbackEdit(moderation: choice));
+      return;
+    }
     final l = CommunityLocalizations.of(context);
     final confirmed = await showCommunityConfirm(
       context,
@@ -255,11 +264,6 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
                   deleteLabel: l.delete,
                   onCancel: () => closePopup(context),
                   onDelete: _delete,
-                  blockLabel: l.blockUser,
-                  // Not on the admin's own feedback, from this phone or posted as admin.
-                  onBlock: widget.item.isMine || widget.item.isAdmin
-                      ? null
-                      : () => closePopup(context, const BlockAuthorEdit()),
                   onSubmit: _save,
                 ),
               ],

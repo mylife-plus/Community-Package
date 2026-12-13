@@ -166,7 +166,19 @@ What users write is shown in the reader's app language. Feedback, a Problem's de
 
 There is one admin account, the same for every app on the backend. In an app, a long-press on the Community App title opens the admin login. Once signed in, the admin can set the progress status, the cost and the GitHub issue link of any feedback, delete any feedback, and edit or delete any comment. On Costs & Tips the admin adds costs and tips that belong to no feedback (+), and taps one to change or delete it. Their emoji is optional and picked from every emoji. Comments the admin writes show an "Admin" label.
 
-The admin can also block the author of a feedback or comment (🚫 in the edit sheets): pick the broken rule and a number of days (1 to 365). The feedback or comment is deleted, and its author can't post, comment, reply or edit anything in that app until the block ends. Blocks apply only in the app where they were set. A blocked user who tries to post sees the rule, the end date and the blocked text. The author's anonymous ID is stored with the block on the server and is never sent to any app. Content without an author (unlinked, or written by the admin) can't be blocked.
+#### Moderation
+
+When the admin deletes someone else's feedback or comment (Delete in the admin sheet, in the edit sheet or in Edit comment), one popup asks for:
+
+- the broken rule (required): private information, unrelated content, or harassment or hate speech;
+- a short note to the author (optional, up to 200 characters);
+- a block (optional): a number of days, 1 to 365. Empty or 0 is no block.
+
+Cancel goes back to the sheet; Delete deletes it. A comment with replies stays as a "Comment deleted" placeholder. Deleting the admin's own feedback or comments (from this phone, or posted as admin) only asks to confirm, as before. The edit sheets have no separate Block user button any more.
+
+Each such delete leaves its author a notice: the deleted text, the rule, the note and, with a block, its end. The next time the author opens the community screens (Community App or Give feedback), a popup shows each unseen notice; OK closes it and marks it seen. Without a block a notice shows only once.
+
+While a block lasts, its author can't post, comment, reply, edit or heart (or take a heart back) in that app; reading everything still works. Each try shows the same notice popup instead, and the server counts the notice as seen. Blocks apply only in the app where they were set. The author's anonymous ID is stored with the notice and the block on the server and is never sent to any app; unlinking keeps both. Content without an author (unlinked, or written by the admin) is deleted with no notice and no block, and the admin is told so.
 
 - The email and password are the Worker secrets `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Change either in the Cloudflare dashboard (Workers & Pages → your Worker → Settings → Variables and Secrets) or with `npx wrangler secret put`. The email is not case-sensitive; the password is.
 - The admin stays signed in on a phone until logging out there (long-press the title again). The login does not expire on its own.
@@ -217,7 +229,10 @@ Feedback routes need `X-App-Id`; writes also need `X-Anon-Id`. Admin requests se
 | PATCH / DELETE | `/v1/comments/:id` | Edit / delete your own comment; the admin, any comment |
 | POST | `/v1/admin/login` | `{"email", "password"}` → `{"token"}`. Needs no `X-App-Id` |
 | PATCH | `/v1/admin/feedback/:number` | Admin: any of `status` (`planned`, `in_progress`, `done`), `costCents` (0 to 100000000) and `githubUrl` (a `https://github.com/` link); `null` clears one. A new status is added to the timeline |
-| POST | `/v1/admin/blocks` | Admin: `{"feedbackNumber"}` or `{"commentId"}`, plus `reason` (`private_info`, `unrelated`, `hate`) and `days` (1 to 365). Blocks the author in this app and deletes the content; returns `{"block": {"reason", "until"}, "feedback"}` (`feedback` is null when the feedback itself was deleted) |
+| POST | `/v1/admin/removals` | Admin: `{"feedbackNumber"}` or `{"commentId"}`, plus `reason` (`private_info`, `unrelated`, `hate`), optional `note` (up to 200 characters) and optional `days` (1 to 365). Deletes the content, leaves its author a notice and, with `days`, blocks them in this app; returns `{"notice", "block": {"reason", "until"} or null, "feedback"}` (`notice` is false for content without an author; `feedback` is null when the feedback itself was deleted) |
+| POST | `/v1/admin/blocks` | Admin, for app versions before removals: the same with `days` required and no note. Content without an author answers `400` with `details.field` `author`; returns `{"block": {"reason", "until"}, "feedback"}` |
+| GET | `/v1/me/notices` | `{"items": [{"id", "targetType", "feedbackNumber", "targetText", "reason", "note", "until", "createdAt"}]}`: the caller's unseen notices in this app, oldest first, at most 20. `until` is null without a block or once it has ended |
+| POST | `/v1/me/notices/:id/seen` | Marks the caller's notice seen; safe to repeat. `404` for a notice that isn't theirs |
 | GET | `/v1/costs` | `{"totalCents", "items", "manual"}`: the feedback the admin set a cost on and the costs the admin added (`manual`: `{"id", "date", "description", "amountCents", "category": {"id", "emoji", "name"}}`), each newest first, and the sum of all of them |
 | GET | `/v1/tips` | `{"totalCents", "items": [{"name", "amountCents", "createdAt"}]}`: the app's tips, newest first, including the ones the admin added (these also have `"manual": true`, `id`, `emoji`, `title` and `date`). Reads Stripe first when the last read is older than 15 minutes |
 | GET | `/v1/admin/cost-categories` | Admin: `{"items": [{"id", "emoji", "name"}]}`, oldest first. Every app starts with 🔄 Maintenance |
@@ -238,4 +253,4 @@ Errors always use this shape:
 { "error": { "code": "not_found", "message": "Not found" } }
 ```
 
-A blocked user's posts, comments, replies and edits answer 403 `blocked`, with `details` for the popup: `reason`, `until`, `targetType` (`feedback` or `comment`), `targetText` and `feedbackNumber`. Hearts and deletes still work.
+A blocked user's posts, comments, replies, edits and hearts (on and off) answer 403 `blocked`, with `details` for the notice popup: `reason`, `note`, `until`, `targetType` (`feedback` or `comment`), `targetText` and `feedbackNumber`. Deleting their own content still works.

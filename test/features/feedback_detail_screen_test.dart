@@ -539,8 +539,8 @@ void main() {
     expect(rect('Save').left - rect('Cancel').right, 12);
   });
 
-  for (final (name, size, stacked) in [('a wide phone', const Size(800, 900), false), ('a 320 px phone', const Size(320, 640), true)]) {
-    testWidgets('Edit Comment for the admin: Block and Delete line up with Cancel and Save on $name', (tester) async {
+  for (final (name, size) in [('a wide phone', const Size(800, 900)), ('a 320 px phone', const Size(320, 640))]) {
+    testWidgets('Edit Comment for the admin: no Block user; Delete is full width under Cancel and Save on $name', (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -549,19 +549,9 @@ void main() {
       await tapAndSettle(tester, find.byTooltip('Edit comment'));
 
       Rect rect(String label) => tester.getRect(find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first);
-      final cancel = rect('Cancel');
-      final save = rect('Save');
-      final block = rect('Block user');
+      expect(find.text('Block user'), findsNothing);
       final delete = rect('Delete');
-      if (stacked) {
-        for (final r in [block, delete]) {
-          expect((r.left, r.right), (cancel.left, save.right));
-        }
-        expect(delete.top - block.bottom, 12);
-      } else {
-        expect((block.left, block.right), (cancel.left, cancel.right));
-        expect((delete.left, delete.right), (save.left, save.right));
-      }
+      expect((delete.left, delete.right), (rect('Cancel').left, rect('Save').right));
       expect(tester.takeException(), isNull);
     });
   }

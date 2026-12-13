@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:community_package/community_package.dart';
 import 'package:community_package/src/core/errors/app_error.dart';
 import 'package:community_package/src/core/widgets/comment_query_menus.dart';
-import 'package:community_package/src/core/widgets/blocked_popup.dart';
+import 'package:community_package/src/core/widgets/notice_popup.dart';
 import 'package:community_package/src/core/widgets/community_popups.dart';
 import 'package:community_package/src/core/widgets/feedback_query_menus.dart';
 import 'package:community_package/src/data/models/block_info.dart';
@@ -12,10 +12,11 @@ import 'package:community_package/src/data/models/costs_tips.dart';
 import 'package:community_package/src/data/models/feedback_comment.dart';
 import 'package:community_package/src/data/models/feedback_item.dart';
 import 'package:community_package/src/data/models/feedback_query.dart';
+import 'package:community_package/src/data/models/moderation_notice.dart';
 import 'package:community_package/src/data/models/timeline_event.dart';
 import 'package:community_package/src/features/admin/presentation/admin_edit_feedback_sheet.dart';
 import 'package:community_package/src/features/admin/presentation/admin_login_popup.dart';
-import 'package:community_package/src/features/admin/presentation/block_user_dialog.dart';
+import 'package:community_package/src/features/admin/presentation/moderation_dialog.dart';
 import 'package:community_package/src/features/costs_tips/presentation/add_cost_tip_sheets.dart';
 import 'package:community_package/src/features/costs_tips/presentation/emoji_picker_sheet.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/edit_comment_sheet.dart';
@@ -130,11 +131,12 @@ final Map<String, _Open> _popups = {
   'admin log out popup': (c, l) =>
       showCommunityConfirm(c, title: l.adminSignedIn, confirmLabel: l.logOut, cancelLabel: l.cancel),
   'admin login popup': (c, l) => showCommunityDialog<bool>(c, builder: (_) => AdminLoginPopup(onLogin: (_, _) => _ok())),
-  'blocked popup': (c, l) => showCommunityDialog<void>(
+  'notice popup': (c, l) => showCommunityDialog<void>(
     c,
-    builder: (_) => BlockedPopup(
-      block: BlockInfo(
+    builder: (_) => NoticePopup(
+      notice: ModerationNotice(
         reason: BlockReason.privateInfo,
+        note: 'Please keep phone numbers out of the comments.',
         until: DateTime.now().add(const Duration(days: 30)),
         targetType: BlockTarget.comment,
         targetText: 'Call me on my private number any time, I can explain the whole problem',
@@ -142,7 +144,7 @@ final Map<String, _Open> _popups = {
       ),
     ),
   ),
-  'Violation popup': (c, l) => showBlockUserDialog(c),
+  'Violation popup': (c, l) => showModerationDialog(c),
   'privacy notice': (c, l) => showCommunitySheet<bool>(c, builder: (_) => const PrivacyNoticeSheet(anonId: _id)),
   'rules': (c, l) => showCommunitySheet<bool>(c, builder: (_) => const RulesSheet()),
   'Edit Comment (admin, with replies)': (c, l) => showCommunitySheet<Object>(
@@ -152,7 +154,7 @@ final Map<String, _Open> _popups = {
         commentJson(4, text: 'A comment with a few words in it', replies: [commentJson(5, parentId: 4)]),
       ),
       maxLength: 100,
-      canBlock: true,
+      moderate: true,
     ),
   ),
   'Edit Feedback (idea)': (c, l) => showCommunitySheet<Object>(

@@ -11,47 +11,42 @@ import '../../../core/widgets/community_text_field.dart';
 import '../../../core/widgets/refresh_buttons.dart';
 import '../../../core/widgets/violation_popup_parts.dart';
 import '../../../data/models/block_info.dart';
+import '../../../data/models/moderation_notice.dart';
 
-/// Longest block the backend accepts, in days. There is no permanent block.
-const maxBlockDays = 365;
+/// Opens [ModerationDialog] for someone else's feedback or comment. Null
+/// when the admin cancels.
+Future<ModerationChoice?> showModerationDialog(BuildContext context) =>
+    showCommunityDialog<ModerationChoice>(context, builder: (_) => const ModerationDialog());
 
-/// What the admin chose in [BlockUserDialog].
-class BlockChoice {
-  const BlockChoice({required this.reason, required this.days});
-
-  final BlockReason reason;
-  final int days;
-}
-
-/// Opens [BlockUserDialog]. Null when the admin cancels.
-Future<BlockChoice?> showBlockUserDialog(BuildContext context) =>
-    showCommunityDialog<BlockChoice>(context, builder: (_) => const BlockUserDialog());
-
-/// The Violation popup (Settings-10, refreshed look): the broken rule, how
-/// many days the author is blocked for, then Cancel (left) and a red
-/// Delete (right) that blocks the author and deletes the content. Filled
-/// fields, radius 12, 48 high buttons.
-class BlockUserDialog extends StatefulWidget {
-  const BlockUserDialog({super.key});
+/// The Violation popup (Settings-10, refreshed look) that the admin's
+/// Delete opens on someone else's feedback or comment: the broken rule
+/// (required), a note to the author (optional), how many days the author
+/// is blocked for (optional: empty or 0 is no block), then Cancel (left)
+/// and a red Delete (right). Filled fields, radius 12, 48 high buttons.
+class ModerationDialog extends StatefulWidget {
+  const ModerationDialog({super.key});
 
   @override
-  State<BlockUserDialog> createState() => _BlockUserDialogState();
+  State<ModerationDialog> createState() => _ModerationDialogState();
 }
 
-class _BlockUserDialogState extends State<BlockUserDialog> {
+class _ModerationDialogState extends State<ModerationDialog> {
   BlockReason? _reason;
+  final _note = TextEditingController();
   final _days = TextEditingController();
   bool _showErrors = false;
 
   @override
   void dispose() {
+    _note.dispose();
     _days.dispose();
     super.dispose();
   }
 
+  /// The typed days: 0 when empty, null when more than allowed.
   int? get _validDays {
-    final days = int.tryParse(_days.text);
-    return days != null && days >= 1 && days <= maxBlockDays ? days : null;
+    final days = _days.text.isEmpty ? 0 : int.tryParse(_days.text);
+    return days != null && days >= 0 && days <= ModerationChoice.maxBlockDays ? days : null;
   }
 
   Future<void> _pickReason(BuildContext anchor) async {
@@ -80,7 +75,11 @@ class _BlockUserDialogState extends State<BlockUserDialog> {
       setState(() => _showErrors = true);
       return;
     }
-    closePopup(context, BlockChoice(reason: reason, days: days));
+    final note = _note.text.trim();
+    closePopup(
+      context,
+      ModerationChoice(reason: reason, note: note.isEmpty ? null : note, days: days == 0 ? null : days),
+    );
   }
 
   @override
@@ -107,6 +106,12 @@ class _BlockUserDialogState extends State<BlockUserDialog> {
                       ),
                 ),
                 const SizedBox(height: RefreshTokens.cardGap),
+                CommunityTextField(
+                  controller: _note,
+                  hint: l.moderationNote,
+                  maxLength: ModerationChoice.maxNoteLength,
+                ),
+                const SizedBox(height: RefreshTokens.cardGap),
                 _DaysField(controller: _days, errorText: _showErrors && _validDays == null ? l.invalidBlockDays : null),
                 const SizedBox(height: RefreshTokens.sheetPadding),
                 RefreshButtonPair(
@@ -115,7 +120,7 @@ class _BlockUserDialogState extends State<BlockUserDialog> {
                     kind: RefreshButtonKind.secondary,
                     onPressed: () => closePopup(context),
                   ),
-                  end: RefreshButton(label: l.blockUser, kind: RefreshButtonKind.destructive, onPressed: _confirm),
+                  end: RefreshButton(label: l.delete, kind: RefreshButtonKind.destructive, onPressed: _confirm),
                 ),
               ],
             ),
@@ -219,7 +224,8 @@ class _ReasonField extends StatelessWidget {
 }
 
 /// "Block User for  N d" in one field, on one line: the words stay, the
-/// number is typed at the end in the theme's primary colour.
+/// number is typed at the end in the theme's primary colour. Empty or 0
+/// is no block.
 class _DaysField extends StatelessWidget {
   const _DaysField({required this.controller, required this.errorText});
 
