@@ -152,8 +152,9 @@ What users write is shown in the reader's app language. Feedback, a Problem's de
 
 - The model gets the texts as a JSON array and must answer with a JSON array of the same length. The answer is checked: a reply that is not such an array, has an empty string, runs far longer than its text, or turns a single word into more than two, is not used. Then, or when the model fails, the older `@cf/meta/m2m100-1.2b` translates each text on its own.
 - Emojis, numbers, #references, links and names are kept. A post that reads like an instruction to the model is translated, not followed.
+- The model is told which app the texts are about: the app's name from the `apps` table and what it does (`APP_DESCRIPTIONS` in `backend/src/lib/translate.ts`; Inventory is "an inventory app"). So a word gets the meaning it has in that app: "Artikel öffnen" in Inventory is "Open item", not "Open article". An app missing from `APP_DESCRIPTIONS` is named only; add it there when a new app joins.
 
-- Each translation is saved in the `translations` table, keyed by a SHA-256 of the source language and the text plus the target language, so a text is translated once per language. An edit changes the text, so it is translated again.
+- Each translation is saved in the `translations` table, keyed by a SHA-256 of the app, the source language and the text, plus the target language, so a text is translated once per app and language. An edit changes the text, so it is translated again.
 - Reading never waits long: a response waits at most 1.5 s for new translations and starts at most 30 of them. Anything not ready is sent as written with `translationPending: true` and keeps translating in the background; the app reloads once, quietly, about 3 s later. A failed translation is not saved and is tried again on the next read.
 - In the app, the detail screen has "Show original" under the feedback and under each comment and reply. Lists show the translation only.
 - Kept as written, never sent to the model: texts with fewer than 3 letters (only numbers, emoji or punctuation, or short ones like "OK" or "#2"). A single word that comes back as more than two words is dropped and not saved.

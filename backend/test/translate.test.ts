@@ -2,11 +2,13 @@ import { env, exports } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { problemText } from '../src/lib/feedback';
 import {
+  APP_DESCRIPTIONS,
   FALLBACK_TRANSLATION_MODEL,
   MAX_NEW_TRANSLATIONS,
   MAX_OUTPUT_TOKENS,
   TRANSLATION_MODEL,
   TRANSLATION_WAIT_MS,
+  type TranslationApp,
   padded,
   readModelAnswer,
   sourceHash,
@@ -34,6 +36,8 @@ const fakeAi = env.AI as unknown as FakeAi;
 
 const BASE = 'https://example.com/v1';
 
+const INVENTORY: TranslationApp = { name: 'Inventory', description: 'an inventory app' };
+
 type Translation = { text: string; description: string | null; steps: string[] | null } | null;
 type Item = Record<string, unknown> & {
   number: number;
@@ -49,22 +53,26 @@ type Comment = Record<string, unknown> & {
   replies: Comment[];
 };
 
-function request(method: string, path: string, { lang, anonId, body }: { lang?: string; anonId?: string; body?: unknown } = {}) {
-  const headers: Record<string, string> = { 'X-App-Id': 'inventory' };
+function request(
+  method: string,
+  path: string,
+  { lang, anonId, body, app = 'inventory' }: { lang?: string; anonId?: string; body?: unknown; app?: string } = {},
+) {
+  const headers: Record<string, string> = { 'X-App-Id': app };
   if (anonId) headers['X-Anon-Id'] = anonId;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const url = `${BASE}${path}${lang ? `${path.includes('?') ? '&' : '?'}lang=${lang}` : ''}`;
   return exports.default.fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
 }
 
-async function post(body: Record<string, unknown>, lang: string): Promise<Item> {
-  const res = await request('POST', '/feedback', { lang, anonId: crypto.randomUUID(), body });
+async function post(body: Record<string, unknown>, lang: string, app?: string): Promise<Item> {
+  const res = await request('POST', '/feedback', { lang, anonId: crypto.randomUUID(), body, app });
   expect(res.status).toBe(201);
   return (await res.json()) as Item;
 }
 
-async function detail(number: number, lang?: string): Promise<Item> {
-  const res = await request('GET', `/feedback/${number}`, { lang });
+async function detail(number: number, lang?: string, app?: string): Promise<Item> {
+  const res = await request('GET', `/feedback/${number}`, { lang, app });
   expect(res.status).toBe(200);
   return (await res.json()) as Item;
 }
@@ -91,15 +99,17 @@ async function calls(text: string, target: string, model = TRANSLATION_MODEL) {
     .length;
 }
 
-async function saved(lang: string, text: string, target: string) {
+async function saved(lang: string, text: string, target: string, app = 'inventory') {
   const row = await env.DB.prepare('SELECT text FROM translations WHERE source_hash = ?1 AND target_lang = ?2')
-    .bind(await sourceHash(lang, text), target)
+    .bind(await sourceHash(app, lang, text), target)
     .first<{ text: string }>();
   return row?.text ?? null;
 }
 
 beforeAll(async () => {
-  await env.DB.prepare("INSERT INTO apps (id, name, next_number) VALUES ('inventory', 'Inventory', 1)").run();
+  await env.DB.prepare(
+    "INSERT INTO apps (id, name, next_number) VALUES ('inventory', 'Inventory', 1), ('spacetime', 'SpaceTime', 1), ('otherapp', 'Other', 1)",
+  ).run();
 });
 
 describe('translation of feedback', () => {
@@ -185,7 +195,7 @@ describe('translation of feedback', () => {
       'Menge auf 5 ändern',
       'Speichern tippen',
     ]);
-    expect(inputs[0]!.messages[0]!.content).toBe(translationPrompt('de', 'en', 4, true));
+    expect(inputs[0]!.messages[0]!.content).toBe(translationPrompt('de', 'en', 4, true, INVENTORY));
 
     // Saved as one: the next read asks for nothing.
     await detail(number, 'en');
@@ -196,13 +206,44 @@ describe('translation of feedback', () => {
     ]);
   });
 
+  it('tells the model which app the texts are about, by the name in the apps table', async () => {
+    const inInventory = await post({ type: 'idea', text: 'Artikel nach Farbe sortieren' }, 'de');
+    await detail(inInventory.number, 'en');
+    expect((await fakeAi.modelInputs()).at(-1)!.messages[0]!.content).toContain(
+      'The strings are user feedback about the app Inventory, an inventory app. Translate each word with the meaning it has in that app.',
+    );
+
+    const inSpaceTime = await post({ type: 'idea', text: 'Orte nach Farbe sortieren' }, 'de', 'spacetime');
+    await detail(inSpaceTime.number, 'en', 'spacetime');
+    const spaceTime = (await fakeAi.modelInputs()).at(-1)!;
+    expect(spaceTime.messages[0]!.content).toBe(
+      translationPrompt('de', 'en', 1, false, { name: 'SpaceTime', description: APP_DESCRIPTIONS.spacetime! }),
+    );
+    expect(spaceTime.messages[0]!.content).toContain('about the app SpaceTime, a map app for memories and places.');
+
+    // An app without a description is named only.
+    const inOther = await post({ type: 'idea', text: 'Andere App testen' }, 'de', 'otherapp');
+    await detail(inOther.number, 'en', 'otherapp');
+    expect((await fakeAi.modelInputs()).at(-1)!.messages[0]!.content).toContain('about the app Other. Translate each word');
+  });
+
+  it('keys a translation by the app too', async () => {
+    const a = await post({ type: 'idea', text: 'Artikel suchen' }, 'de');
+    const b = await post({ type: 'idea', text: 'Artikel suchen' }, 'de', 'spacetime');
+    await detail(a.number, 'en');
+    await detail(b.number, 'en', 'spacetime');
+    expect(await calls('Artikel suchen', 'en')).toBe(2);
+    expect(await saved('de', 'Artikel suchen', 'en')).not.toBeNull();
+    expect(await saved('de', 'Artikel suchen', 'en', 'spacetime')).not.toBeNull();
+  });
+
   it('asks the new model without thinking, at temperature 0, with a cap on the answer', async () => {
     const { number } = await post({ type: 'idea', text: 'Einstellungen prüfen' }, 'de');
     await detail(number, 'fr');
     const input = (await fakeAi.modelInputs()).at(-1)!;
     expect(input).toMatchObject({ temperature: 0, chat_template_kwargs: { enable_thinking: false } });
     expect(input.max_tokens).toBeLessThanOrEqual(MAX_OUTPUT_TOKENS);
-    expect(input.messages[0]!.content).toBe(translationPrompt('de', 'fr', 1, false));
+    expect(input.messages[0]!.content).toBe(translationPrompt('de', 'fr', 1, false, INVENTORY));
     expect(input.messages[0]!.content).toContain('Translate from German to French.');
     expect(JSON.parse(input.messages[1]!.content)).toEqual(['Einstellungen prüfen']);
   });
