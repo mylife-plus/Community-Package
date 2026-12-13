@@ -129,7 +129,7 @@ Each rate limit's `namespace_id` must be unique within your Cloudflare account; 
 
 ### Tips (Stripe)
 
-Each app gets its own Stripe Payment Link, so each app shows only its own tips. The app opens the link in the browser; the Worker reads the completed payments from the Stripe API and keeps them in D1. The apps never talk to Stripe, and no personal data of the person tipping is stored or shown: only the product name, the amount and the time.
+Each app gets its own Stripe Payment Link, so each app shows only its own tips. The app opens the link in the browser; the Worker reads the completed payments from the Stripe API and keeps them in D1. The apps never talk to Stripe, and no personal data of the person tipping is stored or shown: only the product name, the amount and the time. A payment of more than one item (several products, or a quantity above 1) is named "🧧 Tip".
 
 **Currency.** All costs and tips of a backend are in one currency, set by the Worker var `CURRENCY` in the wrangler config: a lowercase ISO code such as `"usd"` or `"eur"`, `"usd"` when not set. Every price on every app's Payment Link must use that currency: the Worker counts only payments in it and leaves out the rest. Costs and tips the admin adds are in the same currency. The API sends it as `currency` (on `GET /v1/costs`, `GET /v1/tips` and each feedback item), and the app shows `$` for usd, `€` for eur and the code in capitals for any other. Changing it later doesn't convert amounts already saved.
 
