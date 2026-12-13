@@ -148,15 +148,19 @@ A cron trigger (every 15 minutes, `triggers.crons` in the wrangler config) reads
 
 ### Translation
 
-What users write is shown in the reader's app language. Feedback, a Problem's description and each of its steps, and comments and replies are translated on the Worker with Workers AI (`@cf/meta/m2m100-1.2b`), from the language the author's app was set to when they wrote it into the reader's `?lang=`. A Problem's screen path keeps the app's own screen labels. Admin cost descriptions and manual tip titles are not translated.
+What users write is shown in the reader's app language. Feedback, a Problem's description and steps, and comments and replies are translated on the Worker with Workers AI (`@cf/google/gemma-4-26b-a4b-it`, with thinking off), from the language the author's app was set to when they wrote it into the reader's `?lang=`. A Problem's description and steps go in one request, so short steps like "Speichern tippen" have the description as context, and they come back in the same order and number. A Problem's screen path keeps the app's own screen labels. Admin cost descriptions and manual tip titles are not translated.
+
+- The model gets the texts as a JSON array and must answer with a JSON array of the same length. The answer is checked: a reply that is not such an array, has an empty string, runs far longer than its text, or turns a single word into more than two, is not used. Then, or when the model fails, the older `@cf/meta/m2m100-1.2b` translates each text on its own.
+- Emojis, numbers, #references, links and names are kept. A post that reads like an instruction to the model is translated, not followed.
 
 - Each translation is saved in the `translations` table, keyed by a SHA-256 of the source language and the text plus the target language, so a text is translated once per language. An edit changes the text, so it is translated again.
 - Reading never waits long: a response waits at most 1.5 s for new translations and starts at most 30 of them. Anything not ready is sent as written with `translationPending: true` and keeps translating in the background; the app reloads once, quietly, about 3 s later. A failed translation is not saved and is tried again on the next read.
 - In the app, the detail screen has "Show original" under the feedback and under each comment and reply. Lists show the translation only.
 - Kept as written, never sent to the model: texts with fewer than 3 letters (only numbers, emoji or punctuation, or short ones like "OK" or "#2"). A single word that comes back as more than two words is dropped and not saved.
 - Search in lists and comments matches the text as written. Similar feedback search works across languages anyway.
-- Known limitation: the source language is the author's app language, not detected from the text. Someone whose app is set to German but who writes in English gets their text translated as if it were German, which can come out poorly.
-- Workers AI needs no setup; translation is billed per use (about USD 0.34 per million tokens).
+- Known limitation: the source language is the author's app language, not detected from the text. Someone whose app is set to German but who writes in English gets their text translated as if it were German. The model usually notices and translates it from English anyway, but not always.
+- Workers AI needs no setup. Translation is billed per use: about 1.5 to 2.5 Neurons a translation (USD 0.10 per million input tokens, 0.30 per million output tokens), so about USD 0.20 to 0.30 per 10,000 translations. The free 10,000 Neurons a day cover about 4,000 to 5,700 translations.
+- To translate everything again (for example after changing the model), delete the saved ones: `DELETE FROM translations`.
 
 ### Admin
 

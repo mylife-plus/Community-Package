@@ -1,13 +1,32 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { problemText } from '../src/lib/feedback';
-import { MAX_NEW_TRANSLATIONS, TRANSLATION_WAIT_MS, padded, sourceHash, worthTranslating } from '../src/lib/translate';
+import {
+  FALLBACK_TRANSLATION_MODEL,
+  MAX_NEW_TRANSLATIONS,
+  MAX_OUTPUT_TOKENS,
+  TRANSLATION_MODEL,
+  TRANSLATION_WAIT_MS,
+  padded,
+  readModelAnswer,
+  sourceHash,
+  translationPrompt,
+  worthTranslating,
+} from '../src/lib/translate';
 
-// AI is the fake in test/fakes/ai-vectorize-worker.js: it translates
-// "text" into "[de] text", and "same:…" into itself.
-type TranslateInput = { text: string; source_lang: string; target_lang: string };
+// AI is the fake in test/fakes/ai-vectorize-worker.js: both models
+// translate "text" into "[de] text", and "same:…" into itself.
+type TranslateInput = { text: string; source_lang: string; target_lang: string; model: string };
+type ModelInput = {
+  messages: { role: string; content: string }[];
+  temperature: number;
+  max_tokens: number;
+  chat_template_kwargs: { enable_thinking: boolean };
+};
 type FakeAi = {
   translatedInputs(): Promise<TranslateInput[]>;
+  modelInputs(): Promise<ModelInput[]>;
+  scriptAnswers(...answers: string[]): Promise<void>;
   failNextTranslations(count?: number): Promise<void>;
   delayTranslations(ms: number): Promise<void>;
 };
@@ -66,9 +85,10 @@ async function comment(number: number, text: string, lang: string, parentId?: nu
   return (await res.json()) as { comment: Comment; feedback: Item };
 }
 
-/** How often the model was asked for [text] into [target]. */
-async function calls(text: string, target: string) {
-  return (await fakeAi.translatedInputs()).filter((i) => i.text === text && i.target_lang === target).length;
+/** How often [model] was asked for [text] into [target]. */
+async function calls(text: string, target: string, model = TRANSLATION_MODEL) {
+  return (await fakeAi.translatedInputs()).filter((i) => i.text === text && i.target_lang === target && i.model === model)
+    .length;
 }
 
 async function saved(lang: string, text: string, target: string) {
@@ -144,6 +164,77 @@ describe('translation of feedback', () => {
     });
   });
 
+  // Johannes, round 3: steps like "Speichern tippen" need the description
+  // as context, and must come back in the same order and number.
+  it('translates a Problem description and its steps in one request, and saves them once', async () => {
+    const { number } = await post(
+      { type: 'problem', description: 'Menge springt auf 0', steps: ['Artikel öffnen', 'Menge auf 5 ändern', 'Speichern tippen'] },
+      'de',
+    );
+    const before = (await fakeAi.modelInputs()).length;
+    expect((await detail(number, 'en')).translation?.steps).toEqual([
+      '[en] Artikel öffnen',
+      '[en] Menge auf 5 ändern',
+      '[en] Speichern tippen',
+    ]);
+    const inputs = (await fakeAi.modelInputs()).slice(before);
+    expect(inputs).toHaveLength(1);
+    expect(JSON.parse(inputs[0]!.messages[1]!.content)).toEqual([
+      'Menge springt auf 0',
+      'Artikel öffnen',
+      'Menge auf 5 ändern',
+      'Speichern tippen',
+    ]);
+    expect(inputs[0]!.messages[0]!.content).toBe(translationPrompt('de', 'en', 4, true));
+
+    // Saved as one: the next read asks for nothing.
+    await detail(number, 'en');
+    expect((await fakeAi.modelInputs()).length).toBe(before + 1);
+    const { results } = await env.DB.prepare('SELECT text FROM translations WHERE text LIKE ?1').bind('%Speichern tippen%').all();
+    expect(results.map((r) => JSON.parse(r.text as string))).toEqual([
+      ['[en] Menge springt auf 0', '[en] Artikel öffnen', '[en] Menge auf 5 ändern', '[en] Speichern tippen'],
+    ]);
+  });
+
+  it('asks the new model without thinking, at temperature 0, with a cap on the answer', async () => {
+    const { number } = await post({ type: 'idea', text: 'Einstellungen prüfen' }, 'de');
+    await detail(number, 'fr');
+    const input = (await fakeAi.modelInputs()).at(-1)!;
+    expect(input).toMatchObject({ temperature: 0, chat_template_kwargs: { enable_thinking: false } });
+    expect(input.max_tokens).toBeLessThanOrEqual(MAX_OUTPUT_TOKENS);
+    expect(input.messages[0]!.content).toBe(translationPrompt('de', 'fr', 1, false));
+    expect(input.messages[0]!.content).toContain('Translate from German to French.');
+    expect(JSON.parse(input.messages[1]!.content)).toEqual(['Einstellungen prüfen']);
+  });
+
+  it.each([
+    ['not JSON', 'Here is the translation: [en] Ausweich'],
+    ['another count', '["[en] Ausweich", "extra"]'],
+    ['an empty string', '[""]'],
+    ['a runaway', JSON.stringify(['[en] Ausweich '.repeat(20)])],
+  ])('uses the old model when the answer is %s', async (_, answer) => {
+    const text = `Ausweich ${crypto.randomUUID().slice(0, 8)}`;
+    const { number } = await post({ type: 'idea', text }, 'de');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await fakeAi.scriptAnswers(answer);
+    expect((await detail(number, 'en')).translation?.text).toBe(`[en] ${text}`);
+    expect(await calls(text, 'en', FALLBACK_TRANSLATION_MODEL)).toBe(1);
+  });
+
+  it('with the old model, translates a Problem part by part; a part that fails is tried again next time', async () => {
+    const { number } = await post({ type: 'problem', description: 'Teilweise kaputt', steps: ['empty: Schritt', 'Liste öffnen'] }, 'de');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await fakeAi.scriptAnswers('nope');
+    expect((await detail(number, 'en')).translation).toEqual({
+      text: problemText('[en] Teilweise kaputt', ['empty: Schritt', '[en] Liste öffnen']),
+      description: '[en] Teilweise kaputt',
+      steps: ['empty: Schritt', '[en] Liste öffnen'],
+    });
+    const before = (await fakeAi.modelInputs()).length;
+    await detail(number, 'en');
+    expect((await fakeAi.modelInputs()).length).toBe(before + 1);
+  });
+
   it('translates an older Problem saved without a description', async () => {
     const { number } = await post({ type: 'problem', description: 'Alt', steps: ['Liste öffnen'] }, 'de');
     await env.DB.prepare("UPDATE feedback SET description = NULL, text = ?1 WHERE app_id = 'inventory' AND number = ?2")
@@ -164,9 +255,9 @@ describe('translation of feedback', () => {
     expect(await calls('same: iPhone 17', 'en')).toBe(1);
   });
 
-  it('shows the original when translating fails, saves nothing, and tries again on the next read', async () => {
+  it('shows the original when both models fail, saves nothing, and tries again on the next read', async () => {
     const { number } = await post({ type: 'idea', text: 'Fehler beim Übersetzen' }, 'de');
-    await fakeAi.failNextTranslations(1);
+    await fakeAi.failNextTranslations(2);
     expect(await detail(number, 'en')).toMatchObject({
       text: 'Fehler beim Übersetzen',
       translation: null,
@@ -176,6 +267,16 @@ describe('translation of feedback', () => {
 
     expect((await detail(number, 'en')).translation?.text).toBe('[en] Fehler beim Übersetzen');
     expect(await calls('Fehler beim Übersetzen', 'en')).toBe(2);
+    expect(await calls('Fehler beim Übersetzen', 'en', FALLBACK_TRANSLATION_MODEL)).toBe(1);
+  });
+
+  it('falls back to the old model when the new one fails, and saves its translation', async () => {
+    const { number } = await post({ type: 'idea', text: 'Ersatz Modell' }, 'de');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await fakeAi.failNextTranslations(1);
+    expect((await detail(number, 'en')).translation?.text).toBe('[en] Ersatz Modell');
+    expect(await calls('Ersatz Modell', 'en', FALLBACK_TRANSLATION_MODEL)).toBe(1);
+    expect(await saved('de', 'Ersatz Modell', 'en')).toBe('[en] Ersatz Modell');
   });
 
   it('shows the original when the translation comes back empty, saves nothing, and tries again', async () => {
@@ -219,26 +320,21 @@ describe('translation of feedback', () => {
   );
 
   it(`starts at most ${MAX_NEW_TRANSLATIONS} new translations per response`, async () => {
-    const steps = (n: number) => Array.from({ length: 10 }, (_, i) => `Grenze ${n} Schritt ${i + 1}`);
-    const posted: Item[] = [];
-    for (let n = 1; n <= 4; n++) {
-      posted.push(await post({ type: 'problem', description: `Grenze ${n}`, steps: steps(n) }, 'de'));
+    // A page has at most 20 posts, so a thread with many replies.
+    const { number } = await post({ type: 'idea', text: 'same: Grenze' }, 'de');
+    const { comment: thread } = await comment(number, 'Grenze Anfang', 'de');
+    const texts = ['Grenze Anfang'];
+    for (let n = 1; n <= MAX_NEW_TRANSLATIONS + 3; n++) {
+      texts.push(`Grenze Antwort ${n}`);
+      await comment(number, `Grenze Antwort ${n}`, 'de', thread.id);
     }
-    const all = posted.flatMap((p) => [p.description as string, ...(p.steps as string[])]);
-    const asked = async () => (await fakeAi.translatedInputs()).filter((i) => all.includes(i.text)).length;
+    const asked = async () => (await fakeAi.translatedInputs()).filter((i) => texts.includes(i.text)).length;
+    const pending = (threads: Comment[]) => threads.flatMap((c) => [c, ...c.replies]).some((c) => c.translationPending);
 
-    const page = async () => {
-      const res = await request('GET', '/feedback', { lang: 'es' });
-      const { items } = (await res.json()) as { items: Item[] };
-      return items.filter((i) => posted.some((p) => p.number === i.number));
-    };
-    const first = await page();
+    expect(pending(await comments(number, 'es'))).toBe(true);
     expect(await asked()).toBe(MAX_NEW_TRANSLATIONS);
-    expect(first.some((i) => i.translationPending)).toBe(true);
-
-    const second = await page();
-    expect(await asked()).toBe(44);
-    expect(second.every((i) => !i.translationPending && i.translation !== null)).toBe(true);
+    expect(pending(await comments(number, 'es'))).toBe(false);
+    expect(await asked()).toBe(texts.length);
   });
 
   it('keeps the translation on the item a heart answers with', async () => {
@@ -304,6 +400,23 @@ describe('texts kept as written', () => {
   it('keeps a translation of several words for a text of several words', async () => {
     const { number } = await post({ type: 'idea', text: 'Padded text' }, 'de');
     expect((await detail(number, 'en')).translation?.text).toBe('Padded text ist sehr gut');
+  });
+
+  it('reads the new model\'s answer only when it fits', () => {
+    const parts = ['Menge springt auf 0', 'Artikel öffnen', '2'];
+    expect(readModelAnswer('["The quantity jumps to 0", "Open item", "two"]', parts)).toEqual([
+      'The quantity jumps to 0',
+      'Open item',
+      '2',
+    ]);
+    expect(readModelAnswer('```json\n["A", "B", "2"]\n```', parts)).toEqual(['A', 'B', '2']);
+    expect(readModelAnswer('["A", "B"]', parts)).toBeNull();
+    expect(readModelAnswer('["A", 2, "2"]', parts)).toBeNull();
+    expect(readModelAnswer('["A", " ", "2"]', parts)).toBeNull();
+    expect(readModelAnswer('{"text": "A"}', parts)).toBeNull();
+    expect(readModelAnswer(null, parts)).toBeNull();
+    expect(readModelAnswer(JSON.stringify(['x'.repeat(200)]), ['kurz'])).toBeNull();
+    expect(readModelAnswer('["Idea is very good"]', ['Idee'])).toBeNull();
   });
 
   it('checks the rules on their own', () => {
