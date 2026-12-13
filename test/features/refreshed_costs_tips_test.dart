@@ -137,20 +137,32 @@ void main() {
     final material = tester.widget<Material>(find.descendant(of: row.first, matching: find.byType(Material)).first);
     expect((material.shape! as RoundedRectangleBorder).borderRadius, BorderRadius.circular(16));
     expect(tester.getRect(row.at(1)).top - tester.getRect(row.first).bottom, 12);
-    // A 48 high top line with 🧧 and the age, as on a feedback card; the
-    // name 16 in under it in the body size, the amount in the cost size.
-    final card = tester.getRect(row.first);
-    final marker = tester.getRect(find.descendant(of: row.first, matching: find.text('🧧')));
-    expect(marker.center.dy - card.top, closeTo(24, 0.5));
-    expect(marker.left - card.left, 16);
+    // Johannes, round 3: no 🧧 on the card; the name (with its own emoji)
+    // and the age share a 48 high top line, 16 in; the amount below it in
+    // the cost size, 16 from the bottom.
+    expect(find.descendant(of: row, matching: find.text('🧧')), findsNothing);
+    final short = row.at(1);
+    final card = tester.getRect(short);
     final name = find.descendant(
-      of: row.first,
+      of: short,
       matching: find.byWidgetPredicate((w) => w is Text && w.style?.fontSize == RefreshTokens.bodySize),
     );
     expect(name, findsOneWidget);
-    expect(tester.getRect(name).top - card.top, 48);
-    final amount = tester.widget<Text>(find.descendant(of: row.first, matching: find.textContaining('\$')));
-    expect(amount.style?.fontSize, RefreshTokens.countTextSize);
+    final age = tester.getRect(find.descendant(of: short, matching: find.textContaining('ago')));
+    expect(tester.getRect(name).center.dy - card.top, closeTo(24, 0.5));
+    expect(age.center.dy, closeTo(tester.getRect(name).center.dy, 1));
+    expect(tester.getRect(name).left - card.left, 16);
+    expect(card.right - age.right, 16);
+    final amountFinder = find.descendant(of: short, matching: find.textContaining('\$'));
+    expect(tester.widget<Text>(amountFinder).style?.fontSize, RefreshTokens.countTextSize);
+    expect(tester.getRect(amountFinder).top - card.top, 48);
+    expect(card.bottom - tester.getRect(amountFinder).bottom, 16);
+    // A name on several lines: the age stays beside its first line.
+    final longName = tester.getRect(find.descendant(of: row.first, matching: find.textContaining('A very long')));
+    final longAge = tester.getRect(find.descendant(of: row.first, matching: find.textContaining('ago')));
+    expect(longName.height, greaterThan(age.height * 1.5));
+    expect(longAge.top, closeTo(longName.top, 4));
+    expect(longName.top - tester.getRect(row.first).top, 12);
   });
 
   for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
@@ -174,8 +186,6 @@ void main() {
         final rowFinder = find.byType(TipRow).first;
         final card = RefreshColors.card(tester.element(rowFinder));
         for (final text in tester.widgetList<Text>(find.descendant(of: rowFinder, matching: find.byType(Text)))) {
-          // Emoji have no text colour.
-          if (text.data == '🧧') continue;
           expect(RefreshColors.contrast(text.style!.color!, card), greaterThanOrEqualTo(4.5), reason: text.data);
         }
         final headerFinder = find.byType(TipGroupHeader).first;

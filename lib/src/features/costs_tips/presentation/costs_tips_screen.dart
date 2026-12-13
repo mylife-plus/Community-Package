@@ -591,9 +591,9 @@ class TipGroupHeader extends StatelessWidget {
   }
 }
 
-/// One tip, as a card like the feedback cards: 🧧 and the age on top, the
-/// name, then the amount in green. [onTap] is the admin editing a manual
-/// tip.
+/// One tip, as a card like the feedback cards: the name (with its own
+/// emoji) and the age on the top line, then the amount in green. [onTap]
+/// is the admin editing a manual tip.
 class TipRow extends StatelessWidget {
   const TipRow({super.key, required this.tip, required this.currency, this.onTap});
 
@@ -607,7 +607,6 @@ class TipRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
     return AmountRow(
-      emoji: '🧧',
       label: tip.name,
       age: tip.manual ? formatDayAge(l, tip.localTime) : formatAge(l, tip.createdAt),
       amountCents: tip.amountCents,
@@ -649,9 +648,11 @@ class ManualCostRow extends StatelessWidget {
 }
 
 /// The card of [TipRow] and [ManualCostRow], in the feedback card's look:
-/// card colour, radius 16, a faint edge, 16 inside; a 48 high top line
-/// with an emoji, a semibold [meta] and the age; the [label] in the body
-/// size, never cut off; the amount in the feedback card's cost size.
+/// card colour, radius 16, a faint edge, 16 inside; a top line at least 48
+/// high with the age at its end; the [label] in the body size, never cut
+/// off; the amount in the feedback card's cost size. With an [emoji] or a
+/// [meta] they start the top line and the label goes below it; without
+/// them (a tip) the label is on the top line.
 class AmountRow extends StatelessWidget {
   const AmountRow({
     super.key,
@@ -690,6 +691,9 @@ class AmountRow extends StatelessWidget {
   static const _ageGap = 12.0;
   static const _amountGap = 12.0;
 
+  /// Above and below a label on the top line.
+  static const _inlinePadding = 12.0;
+
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
@@ -699,6 +703,7 @@ class AmountRow extends StatelessWidget {
     final emoji = this.emoji;
     final meta = this.meta;
     final amountEmoji = this.amountEmoji;
+    final inline = emoji == null && meta == null;
     final amountStyle = RefreshTokens.meta(
       context,
       color: RefreshColors.readable(color, scheme.onSurface, card, 4.5),
@@ -723,31 +728,55 @@ class AmountRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                height: RefreshTokens.minTarget,
-                child: Row(
-                  children: [
-                    if (emoji != null) ...[
-                      EmojiText(emoji, size: 20),
-                      const SizedBox(width: _emojiGap),
-                    ],
-                    Expanded(
-                      child: meta == null
-                          ? const SizedBox.shrink()
-                          : Text(
-                              meta,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: metaStyle?.copyWith(fontWeight: FontWeight.w600),
-                            ),
+              if (inline)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: RefreshTokens.minTarget),
+                  // One line sits in the middle of the 48; a longer label
+                  // grows the line, with the age beside its first line.
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    heightFactor: 1,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: _inlinePadding),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Expanded(child: Text(label, style: RefreshTokens.body(context))),
+                          const SizedBox(width: _ageGap),
+                          Text(age, style: metaStyle),
+                        ],
+                      ),
                     ),
-                    const SizedBox(width: _ageGap),
-                    Text(age, style: metaStyle),
-                  ],
+                  ),
+                )
+              else ...[
+                SizedBox(
+                  height: RefreshTokens.minTarget,
+                  child: Row(
+                    children: [
+                      if (emoji != null) ...[
+                        EmojiText(emoji, size: 20),
+                        const SizedBox(width: _emojiGap),
+                      ],
+                      Expanded(
+                        child: meta == null
+                            ? const SizedBox.shrink()
+                            : Text(
+                                meta,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: metaStyle?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                      ),
+                      const SizedBox(width: _ageGap),
+                      Text(age, style: metaStyle),
+                    ],
+                  ),
                 ),
-              ),
-              Text(label, style: RefreshTokens.body(context)),
-              const SizedBox(height: _amountGap),
+                Text(label, style: RefreshTokens.body(context)),
+                const SizedBox(height: _amountGap),
+              ],
               Text.rich(
                 style: amountStyle,
                 TextSpan(
@@ -821,10 +850,8 @@ class _TipRowSkeletonState extends State<_TipRowSkeleton> with SingleTickerProvi
               children: [
                 SizedBox(
                   height: RefreshTokens.minTarget,
-                  child: Row(children: [bar(20), const Spacer(), bar(44)]),
+                  child: Row(children: [bar(160), const Spacer(), bar(44)]),
                 ),
-                bar(160),
-                const SizedBox(height: 12),
                 bar(56),
               ],
             );
