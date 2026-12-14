@@ -281,6 +281,6 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
   static String _unlinkConfirm(String id) =>
       'Cela dissociera votre compte ($id) de tous vos feedbacks et commentaires passés. Une fois supprimé, cela ne peut pas être annulé.';
   static String _similarFound(int n) => n <= 1 ? '$n feedback similaire' : '$n feedbacks similaires';
-  static String _dailyLimitReached(int limit, String time) =>
-      'Vous avez atteint la limite quotidienne de ${limit == 1 ? '1 publication' : '$limit publications'}. Vous pourrez publier de nouveau à $time.';
+  static String _dailyLimitReached(int limit, String time, {required bool tomorrow}) =>
+      'Vous avez atteint la limite quotidienne de ${limit == 1 ? '1 publication' : '$limit publications'}. Vous pourrez publier de nouveau ${tomorrow ? 'demain' : 'aujourd’hui'} à $time.';
 }

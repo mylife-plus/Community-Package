@@ -277,6 +277,6 @@ class CommunityLocalizationsDe extends CommunityLocalizations {
   static String _unlinkConfirm(String id) =>
       'Dadurch wird dein Konto ($id) von allem bisherigen Feedback und allen Kommentaren getrennt. Einmal gelöscht, lässt sich das nicht rückgängig machen.';
   static String _similarFound(int n) => n == 1 ? '1 ähnliches Feedback' : '$n ähnliche Feedbacks';
-  static String _dailyLimitReached(int limit, String time) =>
-      'Du hast das Tageslimit von ${limit == 1 ? '1 Beitrag' : '$limit Beiträgen'} erreicht. Du kannst um $time wieder posten.';
+  static String _dailyLimitReached(int limit, String time, {required bool tomorrow}) =>
+      'Du hast das Tageslimit von ${limit == 1 ? '1 Beitrag' : '$limit Beiträgen'} erreicht. Du kannst ${tomorrow ? 'morgen' : 'heute'} um $time wieder posten.';
 }
