@@ -8,6 +8,7 @@ export type ErrorCode =
   | 'blocked'
   | 'not_found'
   | 'rate_limited'
+  | 'daily_limit'
   | 'server_error';
 
 /** An error the API returns to the client as `{ error: { code, message, details } }`. */

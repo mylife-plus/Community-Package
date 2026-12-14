@@ -17,7 +17,11 @@
   // "eur"). Every Payment Link price must use it: Stripe payments in another
   // currency are left out. Defaults to "usd" when not set.
   "vars": {
-    "CURRENCY": "usd"
+    "CURRENCY": "usd",
+    // New feedback, comments and replies one user may post in one app in
+    // any 24 hours (the admin is never limited). A whole number of at
+    // least 1, as text; 5 when not set.
+    "DAILY_POST_LIMIT": "5"
   },
   "d1_databases": [
     {

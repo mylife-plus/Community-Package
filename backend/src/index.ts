@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { pruneBlocks, pruneNotices } from './lib/blocks';
 import { appContext } from './lib/context';
+import { prunePostLog } from './lib/dailyLimit';
 import { ApiError, errorResponse } from './lib/errors';
 import { syncAllTips } from './lib/stripe';
 import { admin } from './routes/admin';
@@ -47,7 +48,7 @@ app.onError((err, c) => {
 export default {
   fetch: app.fetch,
   // Cron trigger (wrangler config): reads new tips from Stripe, and deletes
-  // the notices and blocks that are no longer needed.
+  // the notices, blocks and post log entries that are no longer needed.
   async scheduled(_controller, env, ctx) {
     ctx.waitUntil(syncAllTips(env));
     ctx.waitUntil(
@@ -55,6 +56,9 @@ export default {
     );
     ctx.waitUntil(
       pruneBlocks(env.DB).catch((err) => console.error('blocks: pruning failed', { err: String(err) })),
+    );
+    ctx.waitUntil(
+      prunePostLog(env.DB).catch((err) => console.error('daily limit: pruning failed', { err: String(err) })),
     );
   },
 } satisfies ExportedHandler<Env>;

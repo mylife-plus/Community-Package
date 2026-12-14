@@ -203,11 +203,24 @@ describe('POST /v1/feedback rejects', () => {
 });
 
 describe('POST /v1/feedback rate limits', { timeout: RATE_LIMIT_TEST_TIMEOUT }, () => {
-  it('allows 10 posts per minute per anonymous ID', async () => {
+  it('allows 10 posts and edits per minute per anonymous ID', async () => {
     await awaitFreshWindow();
     const anonId = newAnonId();
-    for (let i = 0; i < 10; i++) {
-      expect((await post({ type: 'idea', text: `Burst ${i}` }, { anonId })).status).toBe(201);
+    // 5 posts reach the daily limit (test/daily-limit.test.ts); edits
+    // count here but not there, so they fill the rest of the minute.
+    const numbers: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const created = await post({ type: 'idea', text: `Burst ${i}` }, { anonId });
+      expect(created.status).toBe(201);
+      numbers.push(((await created.json()) as Item).number);
+    }
+    for (let i = 0; i < 5; i++) {
+      const edited = await exports.default.fetch(`${BASE}/${numbers[i]}?lang=en`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'X-App-Id': 'inventory', 'X-Anon-Id': anonId },
+        body: JSON.stringify({ text: `Edited ${i}` }),
+      });
+      expect(edited.status).toBe(200);
     }
 
     const res = await post({ type: 'idea', text: 'One too many' }, { anonId });
