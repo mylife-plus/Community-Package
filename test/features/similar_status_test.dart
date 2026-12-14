@@ -1,9 +1,13 @@
 import 'package:community_package/src/core/l10n/community_localizations.dart';
 import 'package:community_package/src/core/theme/refresh_style.dart';
+import 'package:community_package/src/core/widgets/feedback_card.dart';
+import 'package:community_package/src/core/widgets/refresh_buttons.dart';
+import 'package:community_package/src/data/models/feedback_item.dart';
 import 'package:community_package/src/features/new_feedback/presentation/similar_feedback_list.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/feedback_json.dart';
 import '../helpers/host_themes.dart';
 import '../helpers/localized_app.dart';
 
@@ -27,6 +31,50 @@ void main() {
         locale: locale,
         size: const Size(320, 568),
       );
+
+  for (final searching in [false, true]) {
+    testWidgets('with cards, ${searching ? 'a search dims them and shows the line under the heading' : 'no line and full cards'}',
+        (tester) async {
+      final opened = <int>[];
+      await pumpLocalized(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: RefreshTokens.screenPadding),
+            child: SimilarFeedbackList(
+              items: [FeedbackItem.fromJson(feedbackJson(22)), FeedbackItem.fromJson(feedbackJson(3))],
+              searching: searching,
+              onOpen: (item) => opened.add(item.number),
+              onReact: (_) {},
+            ),
+          ),
+        ),
+        size: const Size(320, 900),
+      );
+      await tester.pumpAndSettle();
+      final l = CommunityLocalizations.forLocale(const Locale('en'));
+      final line = find.text(l.similarSearching);
+      final dim = tester.widget<AnimatedOpacity>(
+        find.ancestor(of: find.byType(FeedbackCard).first, matching: find.byType(AnimatedOpacity)).first,
+      );
+      final cards = find.byType(FeedbackCard);
+      expect(cards, findsNWidgets(2));
+      if (searching) {
+        expect(line, findsOneWidget);
+        expect(dim.opacity, SimilarFeedbackList.searchingOpacity);
+        final heading = tester.getRect(find.text(sentenceCase(l.similarFeedback)));
+        expect(tester.getTopLeft(line).dy - heading.bottom, SimilarFeedbackList.headingGap);
+        expect(tester.getRect(cards.first).top - tester.getBottomLeft(line).dy, SimilarFeedbackList.headingGap);
+        expect(tester.getSemantics(line).flagsCollection.isLiveRegion, isTrue);
+      } else {
+        expect(line, findsNothing);
+        expect(dim.opacity, 1);
+      }
+      await tester.tap(cards.first, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(opened, searching ? isEmpty : [22], reason: 'cards about to go are not tappable');
+    });
+  }
 
   testWidgets('shows nothing with no cards, no search and no result', (tester) async {
     await pumpLocalized(
