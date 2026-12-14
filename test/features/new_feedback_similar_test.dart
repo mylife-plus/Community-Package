@@ -386,6 +386,40 @@ void main() {
       expect(second.top - first.bottom, 12);
     });
 
+    // Asad's check, 14 Dec: typing more while cards show gave no sign of
+    // the new search.
+    testWidgets('a slow search over cards shows the line under the heading and dims the cards', (tester) async {
+      await open(tester);
+      backend.answerAt('POST', '/v1/similar', _similarJson([feedbackJson(22), feedbackJson(3)]));
+      final slow = Completer<void>();
+      backend.answerAtLater('POST', '/v1/similar', slow.future, _similarJson([feedbackJson(5)]));
+      await type(tester, 'Improvement', _text);
+      expect(find.byType(FeedbackCard), findsNWidgets(2));
+      final looking = find.text('Looking for similar feedback…');
+      expect(looking, findsNothing);
+      double opacity() => tester
+          .widget<AnimatedOpacity>(find.ancestor(of: find.byType(FeedbackCard).first, matching: find.byType(AnimatedOpacity)).first)
+          .opacity;
+      expect(opacity(), 1);
+
+      await tester.enterText(find.byType(TextField), '$_text and email');
+      await tester.pump(NewFeedbackController.similarDelay);
+      await tester.pump(NewFeedbackController.similarIndicatorDelay);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(looking, findsOneWidget);
+      expect(find.text('Feedback 22'), findsOneWidget, reason: 'the last cards stay');
+      expect(opacity(), SimilarFeedbackList.searchingOpacity);
+      expect(tester.getTopLeft(looking).dy, greaterThan(tester.getBottomLeft(heading).dy));
+      expect(tester.getTopLeft(find.byType(FeedbackCard).first).dy, greaterThan(tester.getBottomLeft(looking).dy));
+
+      slow.complete();
+      await tester.pumpAndSettle();
+      expect(looking, findsNothing);
+      expect(find.text('Feedback 22'), findsNothing);
+      expect(find.text('Feedback 5'), findsOneWidget);
+      expect(opacity(), 1);
+    });
+
     testWidgets('sends no anonymous ID before the privacy notice, and one after', (tester) async {
       await open(tester);
       await type(tester, 'Improvement', _text);

@@ -225,16 +225,20 @@ void main() {
     expect(find.text('2.89 \$'), findsOneWidget);
     expect(find.text('🍰 Cake Tip'), findsOneWidget);
 
-    // Refreshed look: header totals end 32 from the right edge (16 screen
-    // + 16 row padding), like the labels start 32 in; a tip card's amount
-    // starts 32 in under its name; months start where their year starts.
+    // Refreshed look: header labels start and totals end at the cards'
+    // edges, 16 from the screen's sides (Asad's check, 14 Dec); a tip
+    // card's name and amount start 32 in (16 screen + 16 card padding);
+    // months start where their year starts.
     final width = tester.getSize(find.byType(CostsTipsScreen)).width;
     final totals = find.text('12.89 \$');
-    expect(tester.getTopRight(totals.at(0)).dx, closeTo(width - 32, 0.5));
-    expect(tester.getTopRight(totals.at(1)).dx, closeTo(width - 32, 0.5));
+    final card = tester.getRect(find.byType(TipRow).first);
+    expect(card.left, 16);
+    expect(card.right, width - 16);
+    expect(tester.getTopRight(totals.at(0)).dx, closeTo(card.right, 0.5));
+    expect(tester.getTopRight(totals.at(1)).dx, closeTo(card.right, 0.5));
+    expect(tester.getTopLeft(find.text('${now.year}')).dx, closeTo(card.left, 0.5));
+    expect(tester.getTopLeft(find.text(monthName)).dx, closeTo(card.left, 0.5));
     expect(tester.getTopLeft(find.text('2.89 \$')).dx, closeTo(32, 0.5));
-    expect(tester.getTopLeft(find.text('${now.year}')).dx, closeTo(32, 0.5));
-    expect(tester.getTopLeft(find.text(monthName)).dx, closeTo(32, 0.5));
     expect(tester.getTopLeft(find.text('🍰 Cake Tip')).dx, closeTo(32, 0.5));
 
     // A month collapses its tips; the year collapses its months.
@@ -346,6 +350,13 @@ void main() {
     expect(top(find.text('Feedback 2')), inExclusiveRange(top(find.text('November')), top(find.text('October'))));
     expect(top(find.text('Server')), inExclusiveRange(top(find.text('October')), top(find.text('2025'))));
     expect(top(find.text('Feedback 4')), greaterThan(top(find.text('June'))));
+
+    // Headers line up with the cards' edges, 16 from the screen's sides.
+    final yearHeader = tester.getRect(header.first);
+    expect(yearHeader.left, 16);
+    expect(yearHeader.right, 390 - 16);
+    expect(tester.getTopLeft(find.text('2026')).dx, closeTo(16, 0.5));
+    expect(tester.getTopRight(find.text('57 \$')).dx, closeTo(390 - 16, 0.5));
 
     // Totals in the costs' red, at 4.5:1, like the Total.
     final context = tester.element(header.first);
