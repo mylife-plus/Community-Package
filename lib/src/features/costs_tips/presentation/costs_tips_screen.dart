@@ -587,7 +587,9 @@ class _PinnedHeader extends SliverPersistentHeaderDelegate {
 /// colour, the group's total right in [color] (green for tips, red for
 /// costs, as their Total), 15 SemiBold, 48 high with a ripple. Tapping it
 /// collapses or expands the group. Months start where their year starts,
-/// as in Figma, and every header is spaced the same.
+/// as in Figma, and every header is spaced the same. The label starts and
+/// the total ends at the cards' edges, so the headers and the cards line
+/// up on both sides.
 class AmountGroupHeader extends StatelessWidget {
   const AmountGroupHeader({
     super.key,
@@ -619,8 +621,6 @@ class AmountGroupHeader extends StatelessWidget {
   /// Between tips.
   static const rowGap = RefreshTokens.cardGap;
 
-  /// The text lines up with the tip rows' text.
-  static const _padding = EdgeInsets.symmetric(horizontal: RefreshTokens.cardPadding);
   static const _chevronGap = 4.0;
   static const _chevronSize = 22.0;
 
@@ -639,37 +639,34 @@ class AmountGroupHeader extends StatelessWidget {
         borderRadius: BorderRadius.circular(RefreshTokens.controlRadius),
         child: SizedBox(
           height: height,
-          child: Padding(
-            padding: _padding,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: RefreshTokens.body(context, color: grey, weight: FontWeight.w600),
-                        ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: RefreshTokens.body(context, color: grey, weight: FontWeight.w600),
                       ),
-                      const SizedBox(width: _chevronGap),
-                      AnimatedRotation(
-                        turns: collapsed ? -0.25 : 0,
-                        duration: const Duration(milliseconds: 150),
-                        child: Icon(Icons.expand_more_rounded, size: _chevronSize, color: grey),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: _chevronGap),
+                    AnimatedRotation(
+                      turns: collapsed ? -0.25 : 0,
+                      duration: const Duration(milliseconds: 150),
+                      child: Icon(Icons.expand_more_rounded, size: _chevronSize, color: grey),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  formatAmount(l, totalCents, currency),
-                  style: RefreshTokens.body(context, color: total, weight: FontWeight.w600),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                formatAmount(l, totalCents, currency),
+                style: RefreshTokens.body(context, color: total, weight: FontWeight.w600),
+              ),
+            ],
           ),
         ),
       ),
