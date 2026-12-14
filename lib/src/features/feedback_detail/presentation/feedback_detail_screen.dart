@@ -18,6 +18,7 @@ import '../../../core/widgets/community_message.dart';
 import '../../../core/widgets/community_offline_banner.dart';
 import '../../../core/widgets/community_popups.dart';
 import '../../../core/widgets/controller_scope.dart';
+import '../../../core/widgets/daily_limit_popup.dart';
 import '../../../core/widgets/feedback_card.dart';
 import '../../../core/widgets/feedback_card_skeleton.dart';
 import '../../../core/widgets/notice_popup.dart';
@@ -357,10 +358,12 @@ class FeedbackDetailScreen extends StatelessWidget {
     }
   }
 
-  /// The notice of the block when the user is blocked, otherwise a
-  /// snackbar.
+  /// The notice of the block when the user is blocked, the daily limit
+  /// popup when a new comment or reply is over it, otherwise a snackbar.
+  /// The text stays in its field.
   static Future<void> _report(BuildContext context, AppError error) async {
-    if (await showBlockedNoticeFor(context, error)) return;
+    if (await showBlockedNoticeFor(context, error) || !context.mounted) return;
+    if (await showDailyLimitFor(context, error)) return;
     if (context.mounted) _showError(context, error);
   }
 

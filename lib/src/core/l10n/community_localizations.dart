@@ -246,6 +246,7 @@ class CommunityLocalizations {
     required this.noticeNote,
     required this.ok,
     required this.backToTop,
+    required this.dailyLimitReached,
   });
 
   /// Add to the host app's `localizationsDelegates`.
@@ -505,6 +506,7 @@ class CommunityLocalizations {
     String? noticeNote,
     String? ok,
     String? backToTop,
+    String Function(int limit, String time)? dailyLimitReached,
   }) => CommunityLocalizations(
     feedbackTitle: feedbackTitle ?? this.feedbackTitle,
     back: back ?? this.back,
@@ -739,6 +741,7 @@ class CommunityLocalizations {
     noticeNote: noticeNote ?? this.noticeNote,
     ok: ok ?? this.ok,
     backToTop: backToTop ?? this.backToTop,
+    dailyLimitReached: dailyLimitReached ?? this.dailyLimitReached,
   );
 
   final String feedbackTitle;
@@ -1176,6 +1179,11 @@ class CommunityLocalizations {
 
   /// Tooltip and screen reader label of the round ↑ button on long lists.
   final String backToTop;
+
+  /// The popup after a new feedback, comment or reply over the daily post
+  /// limit: the [limit] per 24 hours and the [time] the next post fits, in
+  /// the phone's time format, for example "14:30".
+  final String Function(int limit, String time) dailyLimitReached;
 }
 
 class _CommunityLocalizationsDelegate extends LocalizationsDelegate<CommunityLocalizations> {

@@ -477,8 +477,15 @@ describe('comment rate limits', { timeout: RATE_LIMIT_TEST_TIMEOUT }, () => {
   it('allows 10 comment writes per minute per ID, apart from posts', async () => {
     await awaitFreshWindow();
     const anonId = crypto.randomUUID();
-    for (let i = 0; i < 10; i++) {
-      expect((await comment(21, { text: `Comment ${i}` }, { anonId })).status).toBe(201);
+    // 4 comments stay under the daily limit (test/daily-limit.test.ts), so
+    // the post below still fits it; edits count here but not there.
+    const ids: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      ids.push((await created(21, { text: `Comment ${i}` }, { anonId })).comment.id);
+    }
+    for (let i = 0; i < 6; i++) {
+      const edited = await request('PATCH', `/comments/${ids[i % 4]}?lang=en`, { anonId }, { text: `Edit ${i}` });
+      expect(edited.status).toBe(200);
     }
     const limited = await comment(21, { text: 'One more' }, { anonId });
     expect(limited.status).toBe(429);

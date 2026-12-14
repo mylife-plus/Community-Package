@@ -59,6 +59,9 @@ String errorMessage(CommunityLocalizations l, AppError error) {
     case AppErrorType.storage:
       return l.errorStorage;
     case AppErrorType.rateLimited:
+    // Only when the limit's details can't be read; otherwise the screen
+    // shows the daily limit popup.
+    case AppErrorType.dailyLimit:
       return l.errorRateLimited;
     case AppErrorType.badRequest:
       final max = error.details?['maxLength'];

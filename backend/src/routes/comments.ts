@@ -3,6 +3,7 @@ import { refuseBlocked } from '../lib/blocks';
 import { type AppEnv, requireAnonIdOrAdmin } from '../lib/context';
 import { type Cursor, decodeCursor, encodeCursor } from '../lib/cursor';
 import { currencyOf } from '../lib/currency';
+import { withPostSlot } from '../lib/dailyLimit';
 import { ApiError } from '../lib/errors';
 import { FEEDBACK_SELECT, type FeedbackRow, feedbackJson, translatedFeedbackJson, wantFeedback } from '../lib/feedback';
 import { readSearchMatch } from '../lib/listQuery';
@@ -224,38 +225,43 @@ export async function createComment(c: Context<AppEnv>, number: number) {
   const now = Date.now();
   const db = c.env.DB;
 
-  // One batch, so one transaction
+  // A comment or reply that checks out counts against the daily limit
+  // (lib/dailyLimit.ts); the slot goes back when it isn't saved. One batch,
+  // so one transaction
   // (https://developers.cloudflare.com/d1/worker-api/d1-database/#batch).
   // The parent check sits in the INSERT itself, so a parent deleted
   // meanwhile can't get a reply.
-  const results = await db.batch([
-    db
-      .prepare(
-        `INSERT INTO comments (feedback_id, parent_id, author_id, is_admin, text, lang, created_at, updated_at)
-         SELECT ?1, ?2, ?3, ?7, ?4, ?5, ?6, ?6
-         WHERE ?2 IS NULL OR EXISTS (
-           SELECT 1 FROM comments p WHERE p.id = ?2 AND p.feedback_id = ?1 AND p.parent_id IS NULL)
-         RETURNING id, parent_id, is_admin, text, lang, created_at, updated_at, deleted_at,
-           CASE WHEN ?3 IS NULL THEN 0 ELSE 1 END AS is_mine`,
-      )
-      .bind(id, parentId, anonId, text, lang, now, c.get('isAdmin') ? 1 : 0),
-    // A comment by someone other than the author is news for the author
-    // (unread dots, plan 4.1). The admin may write without an ID.
-    db
-      .prepare(
-        `${RECOUNT},
-           last_activity_at = CASE WHEN ?2 IS NULL OR author_id IS NULL OR author_id != ?2
-             THEN ?3 ELSE last_activity_at END
-         WHERE id = ?1`,
-      )
-      .bind(id, anonId, now),
-    db.prepare(`SELECT ${FEEDBACK_SELECT} FROM feedback f WHERE f.id = ?2`).bind(anonId, id),
-  ]);
+  const { row, item } = await withPostSlot(c, async () => {
+    const results = await db.batch([
+      db
+        .prepare(
+          `INSERT INTO comments (feedback_id, parent_id, author_id, is_admin, text, lang, created_at, updated_at)
+           SELECT ?1, ?2, ?3, ?7, ?4, ?5, ?6, ?6
+           WHERE ?2 IS NULL OR EXISTS (
+             SELECT 1 FROM comments p WHERE p.id = ?2 AND p.feedback_id = ?1 AND p.parent_id IS NULL)
+           RETURNING id, parent_id, is_admin, text, lang, created_at, updated_at, deleted_at,
+             CASE WHEN ?3 IS NULL THEN 0 ELSE 1 END AS is_mine`,
+        )
+        .bind(id, parentId, anonId, text, lang, now, c.get('isAdmin') ? 1 : 0),
+      // A comment by someone other than the author is news for the author
+      // (unread dots, plan 4.1). The admin may write without an ID.
+      db
+        .prepare(
+          `${RECOUNT},
+             last_activity_at = CASE WHEN ?2 IS NULL OR author_id IS NULL OR author_id != ?2
+               THEN ?3 ELSE last_activity_at END
+           WHERE id = ?1`,
+        )
+        .bind(id, anonId, now),
+      db.prepare(`SELECT ${FEEDBACK_SELECT} FROM feedback f WHERE f.id = ?2`).bind(anonId, id),
+    ]);
 
-  const row = results[0]?.results[0] as CommentRow | undefined;
-  if (!row) throw new ApiError('bad_request', 'Invalid parentId', 400, { field: 'parentId' });
-  const item = results[2]?.results[0] as FeedbackRow | undefined;
-  if (!item) throw new ApiError('not_found', 'Feedback not found', 404);
+    const saved = results[0]?.results[0] as CommentRow | undefined;
+    if (!saved) throw new ApiError('bad_request', 'Invalid parentId', 400, { field: 'parentId' });
+    const recounted = results[2]?.results[0] as FeedbackRow | undefined;
+    if (!recounted) throw new ApiError('not_found', 'Feedback not found', 404);
+    return { row: saved, item: recounted };
+  });
   const translator = new Translator(c);
   wantComments(translator, [row]);
   wantFeedback(translator, item);

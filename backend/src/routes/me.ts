@@ -165,7 +165,8 @@ me.post('/notices/:id/seen', requireAnonId, async (c) => {
 // keep deleted text. A running block stays until it ends (the cron deletes
 // it then), so unlinking can't end a block early. One batch,
 // so one transaction (https://developers.cloudflare.com/d1/worker-api/d1-database/#batch).
-// The ID itself stays on the phone and links new posts again.
+// The ID itself stays on the phone and links new posts again. The post log
+// stays too (lib/dailyLimit.ts), so unlinking doesn't reset the daily limit.
 me.post('/unlink', requireAnonId, writeRateLimit, async (c) => {
   const anonId = c.get('anonId');
   const appId = c.get('appId');

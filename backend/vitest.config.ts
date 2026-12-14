@@ -19,7 +19,8 @@ function readConfig(file: string) {
 }
 
 /// The config without the account's own values, for comparing a local
-/// wrangler.jsonc with the template. The currency is the account's own too.
+/// wrangler.jsonc with the template. The currency and the daily post limit
+/// are the account's own too.
 function sharedConfig(file: string): unknown {
   const config = readConfig(file);
   delete config.name;
@@ -28,7 +29,10 @@ function sharedConfig(file: string): unknown {
     delete db.database_id;
   }
   for (const index of config.vectorize ?? []) delete index.index_name;
-  if (config.vars) delete config.vars.CURRENCY;
+  if (config.vars) {
+    delete config.vars.CURRENCY;
+    delete config.vars.DAILY_POST_LIMIT;
+  }
   return config;
 }
 
@@ -40,7 +44,7 @@ if (existsSync(local)) {
   if (a !== b) {
     throw new Error(
       'wrangler.jsonc and wrangler.example.jsonc differ in more than the Worker name, CURRENCY, ' +
-        'the D1 database and the Vectorize index. Make the same change in both files.',
+        'DAILY_POST_LIMIT, the D1 database and the Vectorize index. Make the same change in both files.',
     );
   }
 }

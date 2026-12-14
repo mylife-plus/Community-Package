@@ -27,6 +27,11 @@ enum AppErrorType {
   /// Too many posts in a short time.
   rateLimited,
 
+  /// The user posted as many new feedback, comments and replies as the
+  /// backend allows in 24 hours. `details` say how many and when the next
+  /// one fits (`DailyLimit`).
+  dailyLimit,
+
   /// The backend failed.
   server,
 
@@ -77,6 +82,8 @@ class AppError implements Exception {
         return AppErrorType.notFound;
       case 'rate_limited':
         return AppErrorType.rateLimited;
+      case 'daily_limit':
+        return AppErrorType.dailyLimit;
       case 'server_error':
         return AppErrorType.server;
     }

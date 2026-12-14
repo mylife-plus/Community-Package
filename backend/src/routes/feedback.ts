@@ -2,6 +2,7 @@ import { type Context, Hono } from 'hono';
 import { refuseBlocked } from '../lib/blocks';
 import { type AppEnv, requireAnonId, requireAnonIdOrAdmin } from '../lib/context';
 import { encodeCursor } from '../lib/cursor';
+import { withPostSlot } from '../lib/dailyLimit';
 import { ApiError } from '../lib/errors';
 import { FEEDBACK_SELECT, type FeedbackRow, feedbackJson, problemText } from '../lib/feedback';
 import { cursorAfter, listSql, readListQuery } from '../lib/listQuery';
@@ -339,6 +340,8 @@ function readNumber(value: string | undefined): number {
 // Create. The number is the app's next one; taking it, saving the post and
 // its "created" timeline event run in one batch, which D1 runs as one
 // transaction (https://developers.cloudflare.com/d1/worker-api/d1-database/#batch).
+// A valid post counts against the daily limit (lib/dailyLimit.ts) before
+// it is saved.
 feedback.post('/', requireAnonId, refuseBlocked, writeRateLimit, async (c) => {
   const post = await readCreateBody(c.req.raw);
   const lang = readLang(c.req.query('lang'));
@@ -349,47 +352,50 @@ feedback.post('/', requireAnonId, refuseBlocked, writeRateLimit, async (c) => {
   // The number just taken, once the counter has moved on.
   const takenNumber = (appParam: string) => `(SELECT next_number - 1 FROM apps WHERE id = ${appParam})`;
 
-  const results = await db.batch([
-    db
-      .prepare(
-        `INSERT INTO feedback (app_id, number, type, text, lang, author_id,
-           created_at, updated_at, last_activity_at,
-           screen_path, steps_json, description, os_version, app_version, device_model, is_admin)
-         SELECT id, next_number, ?2, ?3, ?4, ?5, ?6, ?6, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13
-         FROM apps WHERE id = ?1`,
-      )
-      .bind(
-        appId,
-        post.type,
-        post.text,
-        lang,
-        c.get('anonId'),
-        now,
-        post.screenPath,
-        post.steps === null ? null : JSON.stringify(post.steps),
-        post.description,
-        post.osVersion,
-        post.appVersion,
-        post.deviceModel,
-        c.get('isAdmin') ? 1 : 0,
-      ),
-    db.prepare('UPDATE apps SET next_number = next_number + 1 WHERE id = ?1').bind(appId),
-    db
-      .prepare(
-        `INSERT INTO feedback_events (feedback_id, kind, at)
-         SELECT id, 'created', ?2 FROM feedback WHERE app_id = ?1 AND number = ${takenNumber('?1')}`,
-      )
-      .bind(appId, now),
-    db
-      .prepare(`SELECT ${FEEDBACK_SELECT} FROM feedback f WHERE f.app_id = ?2 AND f.number = ${takenNumber('?2')}`)
-      .bind(c.get('anonId'), appId),
-  ]);
+  const row = await withPostSlot(c, async () => {
+    const results = await db.batch([
+      db
+        .prepare(
+          `INSERT INTO feedback (app_id, number, type, text, lang, author_id,
+             created_at, updated_at, last_activity_at,
+             screen_path, steps_json, description, os_version, app_version, device_model, is_admin)
+           SELECT id, next_number, ?2, ?3, ?4, ?5, ?6, ?6, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13
+           FROM apps WHERE id = ?1`,
+        )
+        .bind(
+          appId,
+          post.type,
+          post.text,
+          lang,
+          c.get('anonId'),
+          now,
+          post.screenPath,
+          post.steps === null ? null : JSON.stringify(post.steps),
+          post.description,
+          post.osVersion,
+          post.appVersion,
+          post.deviceModel,
+          c.get('isAdmin') ? 1 : 0,
+        ),
+      db.prepare('UPDATE apps SET next_number = next_number + 1 WHERE id = ?1').bind(appId),
+      db
+        .prepare(
+          `INSERT INTO feedback_events (feedback_id, kind, at)
+           SELECT id, 'created', ?2 FROM feedback WHERE app_id = ?1 AND number = ${takenNumber('?1')}`,
+        )
+        .bind(appId, now),
+      db
+        .prepare(`SELECT ${FEEDBACK_SELECT} FROM feedback f WHERE f.app_id = ?2 AND f.number = ${takenNumber('?2')}`)
+        .bind(c.get('anonId'), appId),
+    ]);
 
-  const row = results[3]?.results[0] as FeedbackRow | undefined;
-  if (!row) {
-    console.error('feedback: created row not found', { appId });
-    throw new ApiError('server_error', 'Something went wrong', 500);
-  }
+    const created = results[3]?.results[0] as FeedbackRow | undefined;
+    if (!created) {
+      console.error('feedback: created row not found', { appId });
+      throw new ApiError('server_error', 'Something went wrong', 500);
+    }
+    return created;
+  });
 
   // Into the similar search index after the response, so a slow or failed
   // embedding never fails the post. `npm run backfill` fills any gap.

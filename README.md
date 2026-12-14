@@ -203,7 +203,9 @@ npm run dev         # local Worker on http://localhost:8787
 npm run deploy      # deploy with your wrangler.jsonc
 ```
 
-Change bindings or limits in both `wrangler.example.jsonc` and your `wrangler.jsonc`: the tests stop with an error when the two differ in anything but the Worker name, the database, the index and `CURRENCY`. The tests replace Workers AI and Vectorize with a fake (`test/fakes/ai-vectorize-worker.js`), so they need no Cloudflare account. Run `npm run cf-typegen` after such a change and commit the updated `worker-configuration.d.ts`.
+Change bindings or limits in both `wrangler.example.jsonc` and your `wrangler.jsonc`: the tests stop with an error when the two differ in anything but the Worker name, the database, the index, `CURRENCY` and `DAILY_POST_LIMIT`. The tests replace Workers AI and Vectorize with a fake (`test/fakes/ai-vectorize-worker.js`), so they need no Cloudflare account. Run `npm run cf-typegen` after such a change and commit the updated `worker-configuration.d.ts`.
+
+**Daily post limit.** Each user may post at most 5 new feedback, comments and replies together per app in any 24 hours (rolling, not the calendar day). The 6th answers 429 `daily_limit` with `details.limit` and `details.nextAt`, the time the oldest of those posts turns 24 hours old and the next one fits; the app shows it in a popup in the user's language and keeps what they typed. Edits and hearts don't count. Deleted posts still count, so deleting one doesn't free a slot, and unlinking doesn't reset the count. The admin is never limited. The number is the Worker var `DAILY_POST_LIMIT` in the wrangler config (text, a whole number of at least 1; 5 when not set or not such a number). Change it there and deploy, or in the Cloudflare dashboard (Workers & Pages → your Worker → Settings → Variables and Secrets); the next `wrangler deploy` sets it back to the value in the wrangler config. Posts can be deleted, so the Worker doesn't count them in the feedback and comments tables: it keeps a log of post times per app and anonymous ID (`post_log`, migration 0010), and the cron trigger deletes entries once they are 24 hours old.
 
 Writes are rate-limited per anonymous ID and per IP with the Workers Rate Limiting binding: posts 10 per minute per ID and 60 per IP, hearts 30 per minute per ID and 120 per IP, comments 10 per minute per ID and 60 per IP, each counted apart so hearts or comments never block a post. Similar searches are limited to 60 per minute per IP, admin logins to 5 per minute per IP. The limits are set in `ratelimits` in the wrangler config.
 
@@ -217,7 +219,7 @@ Feedback routes need `X-App-Id`; writes also need `X-Anon-Id`. Admin requests se
 |---|---|---|
 | GET | `/v1/health` | `{"status":"ok","db":"ok"}` when the Worker can reach D1 |
 | GET | `/v1/feedback` | 20 items and a `nextCursor`. Optional: `sort` (`newest`, `oldest`, `reactions`, `comments`), `type` and `status` (comma lists), `q` (words in the text, or a number such as `21` or `#21`), `mine=1` (only the caller's own, My History), `progress=1` (only feedback with a status), `cursor`. Items carry `unread`, `unreadComments` and `unreadStatus`, true only on the caller's own feedback |
-| POST | `/v1/feedback` | Creates feedback, returns the item. Text and a Problem's description (required): up to 100 characters; steps: up to 500 each. A Problem's `screenPath`, and an Improvement's (optional) |
+| POST | `/v1/feedback` | Creates feedback, returns the item. Text and a Problem's description (required): up to 100 characters; steps: up to 500 each. A Problem's `screenPath`, and an Improvement's (optional). Counts against the daily post limit |
 | PATCH | `/v1/feedback/:number` | Edit your own feedback; the admin, any. Fields left out stay. Improvement and Idea: `type` (`improvement` or `idea`), `text` (up to 100 characters) and, for an Improvement, `screenPath` (`null` clears it; an Idea has none). Problem: `description` (required, not blank, up to 100 characters), `steps` and `screenPath`, checked as on create; the type stays. Adds `edited` to the timeline |
 | DELETE | `/v1/feedback/:number` | Deletes the feedback with its comments, hearts and timeline: your own while it has no status (`403` with `details.field` `status` after), the admin any |
 | PUT / DELETE | `/v1/feedback/:number/reaction` | Heart on / off, returns the item |
@@ -226,7 +228,7 @@ Feedback routes need `X-App-Id`; writes also need `X-Anon-Id`. Admin requests se
 | GET | `/v1/me/unread` | `{"hasUnread", "count", "numbers"}`: the caller's own feedback with comments from someone else or a status set since they last opened it (`seen`), newest number first. Empty without `X-Anon-Id` |
 | GET | `/v1/me/comments` | The caller's own comments and replies in this app, 20 per page with a `nextCursor`, each `{"id", "parentId", "text", "edited", "createdAt", "feedback"}` with its feedback item. Optional: `sort` (`newest`, `oldest`), `q` (words in the comment), `cursor`. Deleted and unlinked comments are left out. Empty without `X-Anon-Id` |
 | POST | `/v1/me/unlink` | Removes the caller's ID from all their feedback, comments and hearts in this app. The content and the heart counts stay; read marks, the admin's notices and ended blocks go; a running block stays until it ends. The ID itself keeps working for new posts. Returns `{"feedback", "comments", "reactions"}` (rows changed) |
-| GET / POST | `/v1/feedback/:number/comments` | Comments with their replies / a new comment or reply (`parentId`), up to 100 characters |
+| GET / POST | `/v1/feedback/:number/comments` | Comments with their replies / a new comment or reply (`parentId`), up to 100 characters. A new one counts against the daily post limit |
 | PATCH / DELETE | `/v1/comments/:id` | Edit / delete your own comment; the admin, any comment |
 | POST | `/v1/admin/login` | `{"email", "password"}` → `{"token"}`. Needs no `X-App-Id` |
 | PATCH | `/v1/admin/feedback/:number` | Admin: any of `status` (`planned`, `in_progress`, `done`), `costCents` (0 to 100000000) and `githubUrl` (a `https://github.com/` link); `null` clears one. A new status is added to the timeline |
@@ -253,5 +255,7 @@ Errors always use this shape:
 ```json
 { "error": { "code": "not_found", "message": "Not found" } }
 ```
+
+A new feedback, comment or reply over the daily limit answers 429 `daily_limit`, with `details`: `limit` (the number per 24 hours) and `nextAt` (when the next post fits, ISO 8601 UTC). App versions before this treat it as `rate_limited`.
 
 A blocked user's posts, comments, replies, edits and hearts (on and off) answer 403 `blocked`, with `details` for the notice popup: `reason`, `note`, `until`, `targetType` (`feedback` or `comment`), `targetText` and `feedbackNumber`. Deleting their own content still works.
