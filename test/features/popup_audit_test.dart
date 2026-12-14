@@ -3,12 +3,14 @@ import 'dart:io';
 import 'package:community_package/community_package.dart';
 import 'package:community_package/src/core/errors/app_error.dart';
 import 'package:community_package/src/core/widgets/comment_query_menus.dart';
+import 'package:community_package/src/core/widgets/daily_limit_popup.dart';
 import 'package:community_package/src/core/widgets/notice_popup.dart';
 import 'package:community_package/src/core/widgets/community_popups.dart';
 import 'package:community_package/src/core/widgets/feedback_query_menus.dart';
 import 'package:community_package/src/data/models/block_info.dart';
 import 'package:community_package/src/data/models/comment_query.dart';
 import 'package:community_package/src/data/models/costs_tips.dart';
+import 'package:community_package/src/data/models/daily_limit.dart';
 import 'package:community_package/src/data/models/feedback_comment.dart';
 import 'package:community_package/src/data/models/feedback_item.dart';
 import 'package:community_package/src/data/models/feedback_query.dart';
@@ -143,6 +145,10 @@ final Map<String, _Open> _popups = {
         feedbackNumber: 21,
       ),
     ),
+  ),
+  'daily limit popup': (c, l) => showCommunityDialog<void>(
+    c,
+    builder: (_) => DailyLimitPopup(limit: DailyLimit(limit: 5, nextAt: DateTime.utc(2026, 12, 14, 13, 30))),
   ),
   'Violation popup': (c, l) => showModerationDialog(c),
   'privacy notice': (c, l) => showCommunitySheet<bool>(c, builder: (_) => const PrivacyNoticeSheet(anonId: _id)),

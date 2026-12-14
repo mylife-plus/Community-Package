@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:community_package/src/core/navigation/community_navigator.dart';
 import 'package:community_package/src/core/widgets/comment_query_menus.dart';
+import 'package:community_package/src/core/widgets/daily_limit_popup.dart';
 import 'package:community_package/src/core/widgets/feedback_card.dart';
 import 'package:community_package/src/core/widgets/scroll_to_top.dart';
 import 'package:community_package/src/data/repositories/identity_repository.dart';
@@ -458,6 +459,62 @@ void main() {
     );
     // Sent: the field turns back into the +.
     expect(replyPlus, findsOneWidget);
+  });
+
+  group('over the daily limit', () {
+    const details = {'limit': 5, 'nextAt': '2026-12-14T13:30:00.000Z'};
+
+    String message(WidgetTester tester) {
+      final time = DailyLimitPopup.formatTime(tester.element(find.byType(DailyLimitPopup)), DateTime.utc(2026, 12, 14, 13, 30));
+      return "You've reached today's limit of 5 posts. You can post again at $time.";
+    }
+
+    testWidgets('a new comment shows the popup, and the text stays in its field', (tester) async {
+      await open(tester);
+      await tapAndSettle(tester, addButton);
+      await tester.enterText(find.widgetWithText(TextField, 'New comment…'), 'One more thought');
+      await tester.pump();
+      backend.failAt('POST', _comments, status: 429, code: 'daily_limit', details: details);
+      await tapAndSettle(tester, sendButton);
+
+      expect(find.byType(DailyLimitPopup), findsOneWidget);
+      expect(find.text(message(tester)), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+
+      await tapAndSettle(tester, find.text('OK'));
+      expect(find.byType(DailyLimitPopup), findsNothing);
+      expect(find.widgetWithText(TextField, 'One more thought'), findsOneWidget);
+    });
+
+    testWidgets('a reply shows the popup, and the reply stays in its field', (tester) async {
+      await open(tester);
+      await tapAndSettle(tester, showReplies);
+      await tapAndSettle(tester, replyPlus);
+      await tester.enterText(find.widgetWithText(TextField, 'New comment…'), 'Me as well');
+      await tester.pump();
+      backend.failAt('POST', _comments, status: 429, code: 'daily_limit', details: details);
+      await tapAndSettle(tester, sendButton);
+
+      expect(lastBody('POST'), {'text': 'Me as well', 'parentId': 2});
+      expect(find.text(message(tester)), findsOneWidget);
+
+      await tapAndSettle(tester, find.text('OK'));
+      expect(find.widgetWithText(TextField, 'Me as well'), findsOneWidget);
+      expect(replyPlus, findsNothing);
+    });
+
+    testWidgets('the per-minute limit keeps its own message, not the popup', (tester) async {
+      await open(tester);
+      await tapAndSettle(tester, addButton);
+      await tester.enterText(find.widgetWithText(TextField, 'New comment…'), 'Quick one');
+      await tester.pump();
+      backend.failAt('POST', _comments, status: 429, code: 'rate_limited');
+      await tapAndSettle(tester, sendButton);
+
+      expect(find.byType(DailyLimitPopup), findsNothing);
+      expect(find.text('Too many comments. Try again soon.'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Quick one'), findsOneWidget);
+    });
   });
 
   testWidgets('Edit Comment saves the new text', (tester) async {

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:community_package/community_package.dart';
 import 'package:community_package/src/core/di/community_dependencies.dart';
 import 'package:community_package/src/core/identity/admin_token_store.dart';
+import 'package:community_package/src/core/widgets/daily_limit_popup.dart';
 import 'package:community_package/src/core/widgets/notice_popup.dart';
 import 'package:community_package/src/core/widgets/feedback_type_picker.dart';
 import 'package:community_package/src/data/repositories/identity_repository.dart';
@@ -327,6 +328,25 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
 
     await tapAndSettle(tester, find.text('OK'));
+    expect(formScreens, findsOneWidget);
+    expect(find.text('Totals'), findsOneWidget);
+    expect(submitEnabled(tester), isTrue);
+  });
+
+  testWidgets('over the daily limit: a popup says when the next post fits, and the form stays', (tester) async {
+    await openFromSettings(tester, agreed: true);
+    await fillForm(tester, text: 'Totals');
+    backend.fail(status: 429, code: 'daily_limit', details: {'limit': 5, 'nextAt': '2026-12-14T13:30:00.000Z'});
+
+    await tapAndSettle(tester, submit);
+
+    expect(find.byType(DailyLimitPopup), findsOneWidget);
+    final time = DailyLimitPopup.formatTime(tester.element(find.byType(DailyLimitPopup)), DateTime.utc(2026, 12, 14, 13, 30));
+    expect(find.text("You've reached today's limit of 5 posts. You can post again at $time."), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+
+    await tapAndSettle(tester, find.text('OK'));
+    expect(find.byType(DailyLimitPopup), findsNothing);
     expect(formScreens, findsOneWidget);
     expect(find.text('Totals'), findsOneWidget);
     expect(submitEnabled(tester), isTrue);

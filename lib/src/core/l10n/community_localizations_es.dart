@@ -254,6 +254,7 @@ class CommunityLocalizationsEs extends CommunityLocalizations {
         backToTop: 'Volver arriba',
         unreadCount: _unreadCount,
         unlinkConfirm: _unlinkConfirm,
+        dailyLimitReached: _dailyLimitReached,
       );
 
   static String _minutesAgo(int n) => 'hace $n min';
@@ -276,4 +277,6 @@ class CommunityLocalizationsEs extends CommunityLocalizations {
   static String _unlinkConfirm(String id) =>
       'Esto desvinculará tu cuenta ($id) de todas tus sugerencias y comentarios anteriores. Una vez eliminado, no se puede deshacer.';
   static String _similarFound(int n) => n == 1 ? '1 sugerencia similar' : '$n sugerencias similares';
+  static String _dailyLimitReached(int limit, String time) =>
+      'Has alcanzado el límite diario de ${limit == 1 ? '1 publicación' : '$limit publicaciones'}. Podrás volver a publicar a las $time.';
 }

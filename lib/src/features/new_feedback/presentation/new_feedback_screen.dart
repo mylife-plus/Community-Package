@@ -12,6 +12,7 @@ import '../../../core/widgets/community_form_actions.dart';
 import '../../../core/widgets/community_popups.dart';
 import '../../../core/widgets/community_text_field.dart';
 import '../../../core/widgets/controller_scope.dart';
+import '../../../core/widgets/daily_limit_popup.dart';
 import '../../../core/widgets/emoji_text.dart';
 import '../../../core/widgets/feedback_type_picker.dart';
 import '../../../core/widgets/notice_popup.dart';
@@ -342,8 +343,10 @@ class _FormState extends State<_Form> {
       showCommunitySnackBar(context, l.postedAs(item.number));
       CommunityNavigator.showFeedbackListAfterPost(context);
     } on AppError catch (e) {
-      // A blocked user sees why; the form stays filled.
+      // A blocked user sees why, and so does one over the daily limit; the
+      // form stays filled.
       if (!context.mounted || await showBlockedNoticeFor(context, e) || !context.mounted) return;
+      if (await showDailyLimitFor(context, e) || !context.mounted) return;
       showCommunitySnackBar(
         context,
         errorMessage(l, e),

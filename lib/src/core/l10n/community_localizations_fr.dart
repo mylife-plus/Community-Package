@@ -255,6 +255,7 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
         backToTop: 'Retour en haut',
         unreadCount: _unreadCount,
         unlinkConfirm: _unlinkConfirm,
+        dailyLimitReached: _dailyLimitReached,
       );
 
   // French puts a no-break space (U+00A0) before ? ! : so the sign never
@@ -280,4 +281,6 @@ class CommunityLocalizationsFr extends CommunityLocalizations {
   static String _unlinkConfirm(String id) =>
       'Cela dissociera votre compte ($id) de tous vos feedbacks et commentaires passés. Une fois supprimé, cela ne peut pas être annulé.';
   static String _similarFound(int n) => n <= 1 ? '$n feedback similaire' : '$n feedbacks similaires';
+  static String _dailyLimitReached(int limit, String time) =>
+      'Vous avez atteint la limite quotidienne de ${limit == 1 ? '1 publication' : '$limit publications'}. Vous pourrez publier de nouveau à $time.';
 }
