@@ -462,11 +462,14 @@ void main() {
   });
 
   group('over the daily limit', () {
-    const details = {'limit': 5, 'nextAt': '2026-12-14T13:30:00.000Z'};
+    // 07:00 on the phone's next day.
+    final next = DateTime.now().add(const Duration(days: 1));
+    final nextAt = DateTime(next.year, next.month, next.day, 7);
+    final details = {'limit': 5, 'nextAt': nextAt.toUtc().toIso8601String()};
 
     String message(WidgetTester tester) {
-      final time = DailyLimitPopup.formatTime(tester.element(find.byType(DailyLimitPopup)), DateTime.utc(2026, 12, 14, 13, 30));
-      return "You've reached today's limit of 5 posts. You can post again at $time.";
+      final time = DailyLimitPopup.formatTime(tester.element(find.byType(DailyLimitPopup)), nextAt);
+      return "You've reached today's limit of 5 posts. You can post again tomorrow at $time.";
     }
 
     testWidgets('a new comment shows the popup, and the text stays in its field', (tester) async {

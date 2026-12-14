@@ -275,6 +275,6 @@ class CommunityLocalizationsEn extends CommunityLocalizations {
   static String _unlinkConfirm(String id) =>
       'This will unlink your account ($id) from all past feedback and comments. Once deleted, this cannot be reversed.';
   static String _similarFound(int n) => n == 1 ? '1 similar feedback' : '$n similar feedback';
-  static String _dailyLimitReached(int limit, String time) =>
-      "You've reached today's limit of ${limit == 1 ? '1 post' : '$limit posts'}. You can post again at $time.";
+  static String _dailyLimitReached(int limit, String time, {required bool tomorrow}) =>
+      "You've reached today's limit of ${limit == 1 ? '1 post' : '$limit posts'}. You can post again ${tomorrow ? 'tomorrow' : 'today'} at $time.";
 }

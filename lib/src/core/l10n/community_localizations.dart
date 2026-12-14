@@ -506,7 +506,7 @@ class CommunityLocalizations {
     String? noticeNote,
     String? ok,
     String? backToTop,
-    String Function(int limit, String time)? dailyLimitReached,
+    String Function(int limit, String time, {required bool tomorrow})? dailyLimitReached,
   }) => CommunityLocalizations(
     feedbackTitle: feedbackTitle ?? this.feedbackTitle,
     back: back ?? this.back,
@@ -1182,8 +1182,9 @@ class CommunityLocalizations {
 
   /// The popup after a new feedback, comment or reply over the daily post
   /// limit: the [limit] per 24 hours and the [time] the next post fits, in
-  /// the phone's time format, for example "14:30".
-  final String Function(int limit, String time) dailyLimitReached;
+  /// the phone's time format, for example "14:30". [tomorrow] when that time
+  /// falls on the phone's next day, otherwise it is today.
+  final String Function(int limit, String time, {required bool tomorrow}) dailyLimitReached;
 }
 
 class _CommunityLocalizationsDelegate extends LocalizationsDelegate<CommunityLocalizations> {

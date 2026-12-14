@@ -277,6 +277,6 @@ class CommunityLocalizationsEs extends CommunityLocalizations {
   static String _unlinkConfirm(String id) =>
       'Esto desvinculará tu cuenta ($id) de todas tus sugerencias y comentarios anteriores. Una vez eliminado, no se puede deshacer.';
   static String _similarFound(int n) => n == 1 ? '1 sugerencia similar' : '$n sugerencias similares';
-  static String _dailyLimitReached(int limit, String time) =>
-      'Has alcanzado el límite diario de ${limit == 1 ? '1 publicación' : '$limit publicaciones'}. Podrás volver a publicar a las $time.';
+  static String _dailyLimitReached(int limit, String time, {required bool tomorrow}) =>
+      'Has alcanzado el límite diario de ${limit == 1 ? '1 publicación' : '$limit publicaciones'}. Podrás volver a publicar ${tomorrow ? 'mañana' : 'hoy'} a las $time.';
 }

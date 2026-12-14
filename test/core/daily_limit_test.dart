@@ -47,26 +47,78 @@ void main() {
     });
   });
 
-  test('the message in all five languages, with the plural', () {
-    String text(String lang, int limit) => CommunityLocalizations.forLocale(Locale(lang)).dailyLimitReached(limit, '14:30');
-    expect(text('en', 5), "You've reached today's limit of 5 posts. You can post again at 14:30.");
-    expect(text('de', 5), 'Du hast das Tageslimit von 5 Beiträgen erreicht. Du kannst um 14:30 wieder posten.');
-    expect(text('es', 5), 'Has alcanzado el límite diario de 5 publicaciones. Podrás volver a publicar a las 14:30.');
-    expect(text('fr', 5), 'Vous avez atteint la limite quotidienne de 5 publications. Vous pourrez publier de nouveau à 14:30.');
-    expect(text('pt', 5), 'Atingiu o limite diário de 5 publicações. Pode voltar a publicar às 14:30.');
-    expect(text('en', 1), "You've reached today's limit of 1 post. You can post again at 14:30.");
+  test('the message in all five languages, today or tomorrow, with the plural', () {
+    String text(String lang, int limit, {bool tomorrow = false}) =>
+        CommunityLocalizations.forLocale(Locale(lang)).dailyLimitReached(limit, '14:30', tomorrow: tomorrow);
+    expect(text('en', 5), "You've reached today's limit of 5 posts. You can post again today at 14:30.");
+    expect(text('de', 5), 'Du hast das Tageslimit von 5 Beiträgen erreicht. Du kannst heute um 14:30 wieder posten.');
+    expect(text('es', 5), 'Has alcanzado el límite diario de 5 publicaciones. Podrás volver a publicar hoy a las 14:30.');
+    expect(
+      text('fr', 5),
+      'Vous avez atteint la limite quotidienne de 5 publications. Vous pourrez publier de nouveau aujourd’hui à 14:30.',
+    );
+    expect(text('pt', 5), 'Atingiu o limite diário de 5 publicações. Pode voltar a publicar hoje às 14:30.');
+
+    expect(text('en', 5, tomorrow: true), "You've reached today's limit of 5 posts. You can post again tomorrow at 14:30.");
+    expect(
+      text('de', 5, tomorrow: true),
+      'Du hast das Tageslimit von 5 Beiträgen erreicht. Du kannst morgen um 14:30 wieder posten.',
+    );
+    expect(
+      text('es', 5, tomorrow: true),
+      'Has alcanzado el límite diario de 5 publicaciones. Podrás volver a publicar mañana a las 14:30.',
+    );
+    expect(
+      text('fr', 5, tomorrow: true),
+      'Vous avez atteint la limite quotidienne de 5 publications. Vous pourrez publier de nouveau demain à 14:30.',
+    );
+    expect(text('pt', 5, tomorrow: true), 'Atingiu o limite diário de 5 publicações. Pode voltar a publicar amanhã às 14:30.');
+
+    expect(text('en', 1), "You've reached today's limit of 1 post. You can post again today at 14:30.");
     expect(text('de', 1), contains('von 1 Beitrag erreicht'));
     expect(text('es', 1), contains('de 1 publicación.'));
     expect(text('fr', 1), contains('de 1 publication.'));
     expect(text('pt', 1), contains('de 1 publicação.'));
   });
 
+  group('tomorrow or today, by the phone\'s date', () {
+    test('a time on the next date is tomorrow, even just after midnight', () {
+      expect(DailyLimitPopup.isTomorrow(DateTime(2026, 12, 15, 7), DateTime(2026, 12, 14, 20)), isTrue);
+      expect(DailyLimitPopup.isTomorrow(DateTime(2026, 12, 15, 0, 1), DateTime(2026, 12, 14, 23, 59)), isTrue);
+      expect(DailyLimitPopup.isTomorrow(DateTime(2027, 1, 1, 6), DateTime(2026, 12, 31, 22)), isTrue);
+      expect(DailyLimitPopup.isTomorrow(DateTime(2026, 3, 1, 6), DateTime(2026, 2, 28, 22)), isTrue);
+    });
+
+    test('a time later on the same date is today', () {
+      expect(DailyLimitPopup.isTomorrow(DateTime(2026, 12, 14, 14, 30), DateTime(2026, 12, 14, 8)), isFalse);
+      expect(DailyLimitPopup.isTomorrow(DateTime(2026, 12, 14, 23, 59), DateTime(2026, 12, 14)), isFalse);
+    });
+
+    test('a time already past on the phone (its clock runs ahead) still reads as today', () {
+      expect(DailyLimitPopup.isTomorrow(DateTime(2026, 12, 14, 23), DateTime(2026, 12, 15, 1)), isFalse);
+    });
+
+    test('UTC times are compared in the phone\'s time zone', () {
+      expect(
+        DailyLimitPopup.isTomorrow(DateTime(2026, 12, 15, 7).toUtc(), DateTime(2026, 12, 14, 20).toUtc()),
+        isTrue,
+      );
+      expect(
+        DailyLimitPopup.isTomorrow(DateTime(2026, 12, 14, 14, 30).toUtc(), DateTime(2026, 12, 14, 8).toUtc()),
+        isFalse,
+      );
+    });
+  });
+
   group('the popup', () {
     final nextAt = DateTime.utc(2026, 12, 14, 13, 30);
     final local = nextAt.toLocal();
+    // The phone's midnight at the start of that day, and a minute before it.
+    final startOfDay = DateTime(local.year, local.month, local.day);
+    final dayBefore = startOfDay.subtract(const Duration(minutes: 1));
     String two(int n) => n.toString().padLeft(2, '0');
 
-    Future<void> openPopup(WidgetTester tester, {required bool use24Hour, ThemeData? theme}) async {
+    Future<void> openPopup(WidgetTester tester, {required bool use24Hour, ThemeData? theme, DateTime? now}) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: theme,
@@ -76,7 +128,7 @@ void main() {
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(
-                onPressed: () => showDailyLimitFor(context, AppError.fromResponse(429, dailyLimitBody())),
+                onPressed: () => showDailyLimitFor(context, AppError.fromResponse(429, dailyLimitBody()), now: now),
                 child: const Text('open'),
               ),
             ),
@@ -88,21 +140,45 @@ void main() {
     }
 
     testWidgets('says when the next post fits, in the phone\'s time and 24-hour setting', (tester) async {
-      await openPopup(tester, use24Hour: true);
+      await openPopup(tester, use24Hour: true, now: startOfDay);
       expect(
-        find.text("You've reached today's limit of 5 posts. You can post again at ${two(local.hour)}:${two(local.minute)}."),
+        find.text(
+          "You've reached today's limit of 5 posts. You can post again today at ${two(local.hour)}:${two(local.minute)}.",
+        ),
         findsOneWidget,
       );
     });
 
     testWidgets('a 12-hour phone gets the time with AM or PM', (tester) async {
-      await openPopup(tester, use24Hour: false);
+      await openPopup(tester, use24Hour: false, now: startOfDay);
       final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
       final period = local.hour < 12 ? 'AM' : 'PM';
       expect(
-        find.text("You've reached today's limit of 5 posts. You can post again at $hour:${two(local.minute)} $period."),
+        find.text("You've reached today's limit of 5 posts. You can post again today at $hour:${two(local.minute)} $period."),
         findsOneWidget,
       );
+    });
+
+    testWidgets('says tomorrow when the next post fits on the phone\'s next day', (tester) async {
+      await openPopup(tester, use24Hour: true, now: dayBefore);
+      expect(
+        find.text(
+          "You've reached today's limit of 5 posts. You can post again tomorrow at ${two(local.hour)}:${two(local.minute)}.",
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('without a set time it goes by the phone\'s clock', (tester) async {
+      final next = DateTime.now().add(const Duration(days: 1));
+      final sevenTomorrow = DateTime(next.year, next.month, next.day, 7);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [CommunityLocalizations.delegate],
+          home: DailyLimitPopup(limit: DailyLimit(limit: 5, nextAt: sevenTomorrow.toUtc())),
+        ),
+      );
+      expect(find.textContaining('You can post again tomorrow at'), findsOneWidget);
     });
 
     testWidgets('has one filled OK, which closes it', (tester) async {

@@ -336,13 +336,16 @@ void main() {
   testWidgets('over the daily limit: a popup says when the next post fits, and the form stays', (tester) async {
     await openFromSettings(tester, agreed: true);
     await fillForm(tester, text: 'Totals');
-    backend.fail(status: 429, code: 'daily_limit', details: {'limit': 5, 'nextAt': '2026-12-14T13:30:00.000Z'});
+    // 07:00 on the phone's next day.
+    final next = DateTime.now().add(const Duration(days: 1));
+    final nextAt = DateTime(next.year, next.month, next.day, 7);
+    backend.fail(status: 429, code: 'daily_limit', details: {'limit': 5, 'nextAt': nextAt.toUtc().toIso8601String()});
 
     await tapAndSettle(tester, submit);
 
     expect(find.byType(DailyLimitPopup), findsOneWidget);
-    final time = DailyLimitPopup.formatTime(tester.element(find.byType(DailyLimitPopup)), DateTime.utc(2026, 12, 14, 13, 30));
-    expect(find.text("You've reached today's limit of 5 posts. You can post again at $time."), findsOneWidget);
+    final time = DailyLimitPopup.formatTime(tester.element(find.byType(DailyLimitPopup)), nextAt);
+    expect(find.text("You've reached today's limit of 5 posts. You can post again tomorrow at $time."), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
 
     await tapAndSettle(tester, find.text('OK'));
