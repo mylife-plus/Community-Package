@@ -26,9 +26,18 @@ void main() {
       const Duration(days: 1, seconds: 1),
       {'en': '2 days', 'de': '2 Tage', 'es': '2 días', 'fr': '2 jours', 'pt': '2 dias'},
     ),
+    // Rounds up to 24 hours: a whole day.
     (
       const Duration(hours: 23, minutes: 59),
-      {'en': '24 hours', 'de': '24 Stunden', 'es': '24 horas', 'fr': '24 heures', 'pt': '24 horas'},
+      {'en': '1 day', 'de': '1 Tag', 'es': '1 día', 'fr': '1 jour', 'pt': '1 dia'},
+    ),
+    (
+      const Duration(hours: 23, seconds: 1),
+      {'en': '1 day', 'de': '1 Tag', 'es': '1 día', 'fr': '1 jour', 'pt': '1 dia'},
+    ),
+    (
+      const Duration(hours: 23),
+      {'en': '23 hours', 'de': '23 Stunden', 'es': '23 horas', 'fr': '23 heures', 'pt': '23 horas'},
     ),
     (
       const Duration(hours: 4, minutes: 1),

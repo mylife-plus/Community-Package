@@ -18,15 +18,19 @@ String formatAge(CommunityLocalizations l, DateTime time, {DateTime? now}) {
 
 /// How long a block that ends at [until] still lasts, from [now] (the
 /// current time by default), rounded up: whole days from one day on, whole
-/// hours under a day, whole minutes under an hour, and at least one minute
-/// ("2 days", "1 day", "5 hours", "1 minute").
+/// hours under a day (24 of them read "1 day"), whole minutes under an
+/// hour, and at least one minute ("2 days", "1 day", "5 hours", "1 minute").
 String formatBlockLeft(CommunityLocalizations l, DateTime until, {DateTime? now}) {
   final left = until.difference(now ?? DateTime.now()).inMicroseconds;
   const day = Duration.microsecondsPerDay;
   const hour = Duration.microsecondsPerHour;
   const minute = Duration.microsecondsPerMinute;
   if (left >= day) return l.blockDays(_ceilDiv(left, day));
-  if (left >= hour) return l.blockHours(_ceilDiv(left, hour));
+  if (left >= hour) {
+    final hours = _ceilDiv(left, hour);
+    // Rounded up to a whole day: "1 day", not "24 hours".
+    return hours == 24 ? l.blockDays(1) : l.blockHours(hours);
+  }
   return l.blockMinutes(left <= 0 ? 1 : _ceilDiv(left, minute));
 }
 
