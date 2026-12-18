@@ -32,14 +32,11 @@ const LATE_COMPLETION_MS = 24 * 60 * 60_000;
 /** Stripe allows at most 100 per page. */
 const PAGE_LIMIT = 100;
 
-/** Name of a tip whose session has no line item description. */
-const FALLBACK_NAME = 'Tip';
-
 /**
- * Name of a tip of more than one item (several products, or a quantity
- * above 1): no single product name fits it.
+ * The name of every Stripe tip, whatever was bought (Johannes, round 4):
+ * the product names in the Payment Link are not shown.
  */
-export const SEVERAL_ITEMS_NAME = '🧧 Tip';
+export const TIP_NAME = '🧧 Tip';
 
 type CheckoutSession = {
   id: string;
@@ -47,9 +44,6 @@ type CheckoutSession = {
   amount_total: number | null;
   currency: string | null;
   payment_status: 'paid' | 'unpaid' | 'no_payment_required';
-  // Expanded, the first items only (https://docs.stripe.com/expand): enough
-  // to tell one item from several.
-  line_items?: { data: { description: string | null; quantity: number | null }[] };
 };
 
 type SessionPage = { data: CheckoutSession[]; has_more: boolean };
@@ -59,8 +53,8 @@ export type TipRow = { session_id: string; app_id: string; name: string; amount_
 /**
  * Reads new completed, paid sessions of one app's Payment Link from
  * Stripe, in the backend's currency (lib/currency.ts), and adds them to
- * `tips`. Only the product name, amount and time
- * are kept: nothing about the person tipping.
+ * `tips`, each named [TIP_NAME]. Only the amount and time are kept:
+ * nothing about the person tipping.
  */
 export async function syncTips(env: Env, appId: string, paymentLinkId: string, now = Date.now()): Promise<number> {
   const last = await env.DB.prepare('SELECT synced_at FROM tip_sync WHERE app_id = ?')
@@ -115,13 +109,10 @@ function toTipRow(appId: string, currency: string, session: CheckoutSession): Ti
   if (session.payment_status !== 'paid') return null;
   // All amounts are in one currency; a payment in another can't be added up.
   if (session.currency !== currency || !session.amount_total) return null;
-  const items = session.line_items?.data ?? [];
-  const several = items.length > 1 || (items[0]?.quantity ?? 1) > 1;
-  const name = several ? SEVERAL_ITEMS_NAME : items[0]?.description?.trim() || FALLBACK_NAME;
   return {
     session_id: session.id,
     app_id: appId,
-    name,
+    name: TIP_NAME,
     amount_cents: session.amount_total,
     created_at: session.created * 1000,
   };
@@ -138,8 +129,6 @@ async function listSessions(
     status: 'complete',
     limit: String(PAGE_LIMIT),
   });
-  // The product name is the line item's description.
-  params.append('expand[]', 'data.line_items');
   if (since !== null) params.set('created[gte]', String(since));
   if (startingAfter) params.set('starting_after', startingAfter);
 

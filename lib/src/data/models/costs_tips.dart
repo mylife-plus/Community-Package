@@ -63,8 +63,8 @@ abstract class Tip with _$Tip {
   const Tip._();
 
   const factory Tip({
-    /// The product's name, for example "☕️ Coffee Tip", or the manual
-    /// tip's emoji and title.
+    /// "🧧 Tip" for every Stripe tip, or the manual tip's emoji and
+    /// title.
     required String name,
     required int amountCents,
     required DateTime createdAt,

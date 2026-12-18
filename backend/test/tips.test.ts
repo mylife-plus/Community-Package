@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
-import { SEVERAL_ITEMS_NAME, syncTips, TIPS_STALE_MS } from '../src/lib/stripe';
+import { TIP_NAME, syncTips, TIPS_STALE_MS } from '../src/lib/stripe';
 
 const BASE = 'https://example.com/v1';
 const LINK = 'plink_test_inventory';
@@ -111,13 +111,13 @@ describe('syncTips', () => {
     expect(await syncTips(env, 'inventory', LINK, t * 1000)).toBe(2);
     const { results } = await env.DB.prepare('SELECT * FROM tips WHERE app_id = ? ORDER BY session_id').bind('inventory').all();
     expect(results).toEqual([
-      { session_id: 'cs_noname', app_id: 'inventory', name: 'Tip', amount_cents: 500, created_at: (t + 1) * 1000 },
-      { session_id: 'cs_paid', app_id: 'inventory', name: '☕️ Coffee Tip', amount_cents: 289, created_at: t * 1000 },
+      { session_id: 'cs_noname', app_id: 'inventory', name: '🧧 Tip', amount_cents: 500, created_at: (t + 1) * 1000 },
+      { session_id: 'cs_paid', app_id: 'inventory', name: '🧧 Tip', amount_cents: 289, created_at: t * 1000 },
     ]);
   });
 
-  // Johannes, round 3: a tip of more than one item gets one name for all.
-  it(`names a tip of more than one item "${SEVERAL_ITEMS_NAME}"; one item keeps its product name`, async () => {
+  // Johannes, round 4: every Stripe tip is named "🧧 Tip", whatever was bought.
+  it(`names every tip "${TIP_NAME}", whatever was bought`, async () => {
     await resetApp('inventory', LINK, null);
     const t = 1_790_000_000;
     fakeStripe([
@@ -129,7 +129,7 @@ describe('syncTips', () => {
         }),
         session({ id: 'cs_b_three_coffees', created: t, line_items: { data: [{ description: '☕️ Coffee Tip', quantity: 3 }] } }),
         session({ id: 'cs_c_one_cake', created: t, line_items: { data: [{ description: '🍰 Cake Tip', quantity: 1 }] } }),
-        session({ id: 'cs_d_no_quantity', created: t, line_items: { data: [{ description: '🍕 Pizza Tip', quantity: null }] } }),
+        session({ id: 'cs_d_no_items', created: t, line_items: { data: [] } }),
       ],
     ]);
     expect(await syncTips(env, 'inventory', LINK, t * 1000)).toBe(4);
@@ -139,8 +139,8 @@ describe('syncTips', () => {
     expect(results).toEqual([
       { session_id: 'cs_a_two_products', name: '🧧 Tip' },
       { session_id: 'cs_b_three_coffees', name: '🧧 Tip' },
-      { session_id: 'cs_c_one_cake', name: '🍰 Cake Tip' },
-      { session_id: 'cs_d_no_quantity', name: '🍕 Pizza Tip' },
+      { session_id: 'cs_c_one_cake', name: '🧧 Tip' },
+      { session_id: 'cs_d_no_items', name: '🧧 Tip' },
     ]);
   });
 
@@ -177,7 +177,8 @@ describe('syncTips', () => {
     expect(first.get('payment_link')).toBe(LINK);
     expect(first.get('status')).toBe('complete');
     expect(first.get('limit')).toBe('100');
-    expect(first.getAll('expand[]')).toEqual(['data.line_items']);
+    // Product names aren't used, so the line items aren't asked for.
+    expect(first.has('expand[]')).toBe(false);
     expect(first.has('created[gte]')).toBe(false);
     expect(first.has('starting_after')).toBe(false);
     expect(urls[1]!.searchParams.get('starting_after')).toBe('cs_a');
@@ -225,8 +226,8 @@ describe('GET /v1/tips', () => {
       currency: 'usd',
       totalCents: 1289,
       items: [
-        { name: '☕️ Coffee Tip', amountCents: 289, createdAt: new Date(2_000_000_000_000).toISOString() },
-        { name: 'Cake Tip', amountCents: 1000, createdAt: new Date(1_000_000_000_000).toISOString() },
+        { name: '🧧 Tip', amountCents: 289, createdAt: new Date(2_000_000_000_000).toISOString() },
+        { name: '🧧 Tip', amountCents: 1000, createdAt: new Date(1_000_000_000_000).toISOString() },
       ],
     });
     expect(JSON.stringify(body)).not.toContain('example.com');
