@@ -269,6 +269,7 @@ class _FormState extends State<_Form> {
     FocusScope.of(context).unfocus();
     final choice = await showCommunitySheet<ScreenChoice>(
       context,
+      id: ScreenPickerSheet,
       builder: (_) => ScreenPickerSheet(screens: controller.screens, selected: controller.screen),
     );
     if (choice != null) controller.chooseScreen(choice);

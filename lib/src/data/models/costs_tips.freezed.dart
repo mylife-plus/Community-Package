@@ -890,8 +890,8 @@ $CostCategoryCopyWith<$Res> get category {
 /// @nodoc
 mixin _$Tip {
 
-/// The product's name, for example "☕️ Coffee Tip", or the manual
-/// tip's emoji and title.
+/// "🧧 Tip" for every Stripe tip, or the manual tip's emoji and
+/// title.
  String get name; int get amountCents; DateTime get createdAt;/// Only on manual tips, which the admin can delete by it.
  int? get id; bool get manual;/// A manual tip's calendar day, `YYYY-MM-DD`.
  String? get date;/// A manual tip's emoji and title, which [name] joins.
@@ -1104,8 +1104,8 @@ class _Tip extends Tip {
   const _Tip({required this.name, required this.amountCents, required this.createdAt, this.id, this.manual = false, this.date, this.emoji, this.title}): super._();
   factory _Tip.fromJson(Map<String, dynamic> json) => _$TipFromJson(json);
 
-/// The product's name, for example "☕️ Coffee Tip", or the manual
-/// tip's emoji and title.
+/// "🧧 Tip" for every Stripe tip, or the manual tip's emoji and
+/// title.
 @override final  String name;
 @override final  int amountCents;
 @override final  DateTime createdAt;

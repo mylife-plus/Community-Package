@@ -132,9 +132,9 @@ final Map<String, _Open> _popups = {
       showCommunityConfirm(c, title: l.discardTitle, confirmLabel: l.discard, cancelLabel: l.cancel),
   'admin log out popup': (c, l) =>
       showCommunityConfirm(c, title: l.adminSignedIn, confirmLabel: l.logOut, cancelLabel: l.cancel),
-  'admin login popup': (c, l) => showCommunityDialog<bool>(c, builder: (_) => AdminLoginPopup(onLogin: (_, _) => _ok())),
+  'admin login popup': (c, l) => showCommunityDialog<bool>(c, id: 'test', builder: (_) => AdminLoginPopup(onLogin: (_, _) => _ok())),
   'notice popup': (c, l) => showCommunityDialog<void>(
-    c,
+    c, id: 'test',
     builder: (_) => NoticePopup(
       notice: ModerationNotice(
         reason: BlockReason.privateInfo,
@@ -147,14 +147,14 @@ final Map<String, _Open> _popups = {
     ),
   ),
   'daily limit popup': (c, l) => showCommunityDialog<void>(
-    c,
+    c, id: 'test',
     builder: (_) => DailyLimitPopup(limit: DailyLimit(limit: 5, nextAt: DateTime.utc(2026, 12, 14, 13, 30))),
   ),
   'Violation popup': (c, l) => showModerationDialog(c),
-  'privacy notice': (c, l) => showCommunitySheet<bool>(c, builder: (_) => const PrivacyNoticeSheet(anonId: _id)),
-  'rules': (c, l) => showCommunitySheet<bool>(c, builder: (_) => const RulesSheet()),
+  'privacy notice': (c, l) => showCommunitySheet<bool>(c, id: 'test', builder: (_) => const PrivacyNoticeSheet(anonId: _id)),
+  'rules': (c, l) => showCommunitySheet<bool>(c, id: 'test', builder: (_) => const RulesSheet()),
   'Edit Comment (admin, with replies)': (c, l) => showCommunitySheet<Object>(
-    c,
+    c, id: 'test',
     builder: (_) => EditCommentSheet(
       comment: FeedbackComment.fromJson(
         commentJson(4, text: 'A comment with a few words in it', replies: [commentJson(5, parentId: 4)]),
@@ -164,20 +164,20 @@ final Map<String, _Open> _popups = {
     ),
   ),
   'Edit Feedback (idea)': (c, l) => showCommunitySheet<Object>(
-    c,
+    c, id: 'test',
     builder: (_) => EditFeedbackSheet(item: FeedbackItem.fromJson(feedbackJson(3)), maxLength: 100, canDelete: true),
   ),
   'Edit Feedback (problem, all fields)': (c, l) => showCommunitySheet<Object>(
-    c,
+    c, id: 'test',
     builder: (_) => EditFeedbackSheet(item: _problem(), maxLength: 100, canDelete: true),
   ),
   'Edit Feedback (improvement with a screen)': (c, l) => showCommunitySheet<Object>(
-    c,
+    c, id: 'test',
     builder: (_) => EditFeedbackSheet(item: _improvement(), maxLength: 100, canDelete: false),
   ),
-  'admin edit sheet': (c, l) => showCommunitySheet<Object>(c, builder: (_) => AdminEditFeedbackSheet(item: _problem())),
+  'admin edit sheet': (c, l) => showCommunitySheet<Object>(c, id: 'test', builder: (_) => AdminEditFeedbackSheet(item: _problem())),
   'Timeline': (c, l) => showCommunitySheet<void>(
-    c,
+    c, id: 'test',
     builder: (_) => TimelineSheet(
       load: () async => [
         TimelineEvent(kind: TimelineKind.created, at: DateTime.utc(2026, 11, 1)),
@@ -190,7 +190,7 @@ final Map<String, _Open> _popups = {
     ),
   ),
   'Add Cost': (c, l) => showCommunitySheet<Object>(
-    c,
+    c, id: 'test',
     builder: (_) => AddCostSheet(
       currency: 'eur',
       loadCategories: () async => [_cost.category],
@@ -199,7 +199,7 @@ final Map<String, _Open> _popups = {
     ),
   ),
   'Edit Cost': (c, l) => showCommunitySheet<Object>(
-    c,
+    c, id: 'test',
     builder: (_) => AddCostSheet(
       currency: 'eur',
       loadCategories: () async => [_cost.category],
@@ -209,15 +209,15 @@ final Map<String, _Open> _popups = {
       onDelete: _ok,
     ),
   ),
-  'Add Tip': (c, l) => showCommunitySheet<Object>(c, builder: (_) => AddTipSheet(currency: 'eur', onSave: _ok)),
+  'Add Tip': (c, l) => showCommunitySheet<Object>(c, id: 'test', builder: (_) => AddTipSheet(currency: 'eur', onSave: _ok)),
   'Edit Tip': (c, l) => showCommunitySheet<Object>(
-    c,
+    c, id: 'test',
     builder: (_) => AddTipSheet(currency: 'eur', onSave: _ok, initial: _tip, onDelete: _ok),
   ),
-  'new category': (c, l) => showCommunityDialog<Object>(c, builder: (_) => const NewCategoryDialog()),
+  'new category': (c, l) => showCommunityDialog<Object>(c, id: 'test', builder: (_) => const NewCategoryDialog()),
   'emoji picker': (c, l) => showEmojiPickerSheet(c, selected: '🍕'),
   'screen picker': (c, l) => showCommunitySheet<Object>(
-    c,
+    c, id: 'test',
     builder: (_) => ScreenPickerSheet(screens: pickerScreens(const [])),
   ),
 };

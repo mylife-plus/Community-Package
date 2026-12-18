@@ -24,6 +24,9 @@ dependencies:
   freezed_annotation: ^3.1.0
   get: ">=4.6.6 <5.0.0"
   http: ^1.2.0
+  # Plural forms by the CLDR rules. Flutter's flutter_localizations pins
+  # intl, so the range follows the SDKs the apps build with.
+  intl: ">=0.19.0 <0.21.0"
   # 9 needs Android Gradle Plugin 8.12.1, like device_info_plus 12.
   package_info_plus: ">=8.0.0 <9.0.0"
   json_annotation: ^4.9.0

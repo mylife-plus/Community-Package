@@ -14,7 +14,7 @@ import 'refresh_buttons.dart';
 Future<bool> showDailyLimitFor(BuildContext context, AppError error, {DateTime? now}) async {
   final limit = dailyLimitOf(error);
   if (limit == null) return false;
-  await showCommunityDialog<void>(context, builder: (_) => DailyLimitPopup(limit: limit, now: now));
+  await showCommunityDialog<void>(context, id: 'daily limit', builder: (_) => DailyLimitPopup(limit: limit, now: now));
   return true;
 }
 

@@ -285,6 +285,18 @@ void main() {
     expect(find.text('Inventory'), findsOneWidget);
   });
 
+  testWidgets('a tap on the screen field while the picker slides away opens no second picker', (tester) async {
+    await openProblem(tester);
+    await tapAndSettle(tester, find.byType(ScreenPickerField));
+    await tester.tap(find.descendant(of: picker, matching: find.text('Settings')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(find.byType(ScreenPickerField), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(picker, findsNothing);
+    expect(find.text('Settings'), findsOneWidget);
+  });
+
   testWidgets('dragging the picker away keeps the screen as it was', (tester) async {
     await openProblem(tester);
     await pickScreen(tester, 'Settings');

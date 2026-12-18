@@ -26,6 +26,9 @@ import '../../privacy/presentation/post_gate.dart';
 import 'add_cost_tip_sheets.dart';
 import 'costs_tips_controller.dart';
 
+/// The add and edit Cost or Tip sheets: one at a time.
+const _costTipSheetId = 'cost or tip sheet';
+
 /// Costs & Tips (Settings-19, -21): the Tip button opens the app's Stripe
 /// Payment Link; the switch shows the costs (feedback with a cost set by
 /// the admin) or the tips by year and month. All amounts in the backend's
@@ -143,6 +146,7 @@ class CostsTipsScreen extends StatelessWidget {
   Future<void> _add(BuildContext context, CostsTipsController controller) {
     return showCommunitySheet<void>(
       context,
+      id: _costTipSheetId,
       barrierColor: CommunityTokens.addSheetScrim,
       builder:
           (_) =>
@@ -162,6 +166,7 @@ class CostsTipsScreen extends StatelessWidget {
   Future<void> _editCost(BuildContext context, CostsTipsController controller, ManualCost cost) {
     return showCommunitySheet<void>(
       context,
+      id: _costTipSheetId,
       barrierColor: CommunityTokens.addSheetScrim,
       builder: (_) => AddCostSheet(
         currency: controller.costs?.currency ?? defaultCurrency,
@@ -178,6 +183,7 @@ class CostsTipsScreen extends StatelessWidget {
   Future<void> _editTip(BuildContext context, CostsTipsController controller, Tip tip) {
     return showCommunitySheet<void>(
       context,
+      id: _costTipSheetId,
       barrierColor: CommunityTokens.addSheetScrim,
       builder: (_) => AddTipSheet(
         currency: controller.tips?.currency ?? defaultCurrency,

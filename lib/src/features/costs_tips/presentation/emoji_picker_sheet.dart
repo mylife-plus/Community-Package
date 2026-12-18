@@ -16,6 +16,7 @@ typedef EmojiChoice = ({String? emoji});
 Future<EmojiChoice?> showEmojiPickerSheet(BuildContext context, {String? selected}) {
   return showCommunitySheet<EmojiChoice>(
     context,
+    id: EmojiPickerSheet,
     builder: (sheetContext) => EmojiPickerSheet(selected: selected),
   );
 }

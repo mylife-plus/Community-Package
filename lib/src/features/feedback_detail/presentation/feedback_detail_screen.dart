@@ -187,6 +187,7 @@ class FeedbackDetailScreen extends StatelessWidget {
   void _openTimeline(BuildContext context, FeedbackDetailController controller) {
     showCommunitySheet<void>(
       context,
+      id: TimelineSheet,
       barrierColor: CommunityTokens.sheetScrim,
       builder: (_) => TimelineSheet(load: controller.loadTimeline),
     );
@@ -200,6 +201,7 @@ class FeedbackDetailScreen extends StatelessWidget {
     // of it.
     final result = await showCommunitySheet<AdminEditResult>(
       context,
+      id: AdminEditFeedbackSheet,
       barrierColor: CommunityTokens.sheetScrim,
       untilGone: true,
       builder: (_) => AdminEditFeedbackSheet(item: item),
@@ -232,6 +234,7 @@ class FeedbackDetailScreen extends StatelessWidget {
     if (item == null) return;
     final result = await showCommunitySheet<EditFeedbackResult>(
       context,
+      id: EditFeedbackSheet,
       barrierColor: CommunityTokens.sheetScrim,
       builder: (_) => EditFeedbackSheet(
         item: item,
@@ -326,6 +329,7 @@ class FeedbackDetailScreen extends StatelessWidget {
     // Until the sheet is gone: the loading and the message come after it.
     final result = await showCommunitySheet<EditCommentResult>(
       context,
+      id: EditCommentSheet,
       untilGone: true,
       builder: (_) => EditCommentSheet(
         comment: comment,

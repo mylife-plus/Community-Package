@@ -129,6 +129,7 @@ class _EditFeedbackSheetState extends State<EditFeedbackSheet> {
     FocusScope.of(context).unfocus();
     final choice = await showCommunitySheet<ScreenChoice>(
       context,
+      id: ScreenPickerSheet,
       builder: (_) => ScreenPickerSheet(screens: _screens, selected: _screen),
     );
     if (choice != null && mounted) setState(() => _screen = choice);

@@ -3,6 +3,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../core/errors/app_error.dart';
 import 'block_info.dart';
+import 'feedback_item.dart';
 
 part 'moderation_notice.freezed.dart';
 part 'moderation_notice.g.dart';
@@ -33,6 +34,22 @@ abstract class ModerationNotice with _$ModerationNotice {
     /// The deleted feedback's number, or the number of the feedback the
     /// deleted comment was on.
     required int feedbackNumber,
+
+    /// When the deleted feedback or comment was posted. Null on notices
+    /// from before the backend kept it; the popup then shows only the text.
+    DateTime? postedAt,
+
+    /// The deleted feedback's type; null for a comment, or a type this
+    /// version of the package doesn't know.
+    @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) FeedbackType? feedbackType,
+
+    /// A deleted Problem's fields, as on its card.
+    String? description,
+    List<String>? steps,
+    String? screenPath,
+    String? osVersion,
+    String? appVersion,
+    String? deviceModel,
   }) = _ModerationNotice;
 
   factory ModerationNotice.fromJson(Map<String, dynamic> json) => _$ModerationNoticeFromJson(json);

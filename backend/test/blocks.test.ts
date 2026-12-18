@@ -311,6 +311,7 @@ describe('a blocked user', () => {
       targetText: 'Rude words',
       feedbackNumber: feedback.number,
       note: null,
+      postedAt: new Date(T0).toISOString(),
     };
 
     const writes: [string, string, unknown][] = [
@@ -551,6 +552,88 @@ describe('the older POST /v1/admin/blocks', () => {
     const notices = await noticeRows(author);
     expect(notices).toEqual([expect.objectContaining({ target_text: 'Spam', reason: 'unrelated', note: null })]);
     expect((await blockRows(author))[0]).toMatchObject({ notice_id: notices[0]!.id, note: null });
+  });
+});
+
+describe('notices keep the deleted post as it looked', () => {
+  async function seedProblem(author: string) {
+    const number = nextNumber++;
+    const row = await env.DB.prepare(
+      `INSERT INTO feedback (app_id, number, type, text, lang, author_id, description, screen_path, steps_json,
+         os_version, app_version, device_model, created_at, updated_at, last_activity_at)
+       VALUES ('inventory', ?1, 'problem', ?2, 'en', ?3, 'It crashes', 'Inventory > Sell Item', ?4,
+         'iOS 18.2', '1.0.7', 'iPhone 15', ?5, ?5, ?5) RETURNING id`,
+    )
+      .bind(number, 'It crashes\n\n1. Tap plus\n2. Tap save', author, JSON.stringify(['Tap plus', 'Tap save']), T0)
+      .first<{ id: number }>();
+    return { id: row!.id, number };
+  }
+
+  async function unseen(author: string) {
+    const res = await request('GET', '/me/notices', { anonId: author });
+    return ((await res.json()) as { items: Record<string, unknown>[] }).items;
+  }
+
+  it('a Problem: its type, posting time, description, screen, steps and device details', async () => {
+    const author = newAuthor();
+    const problem = await seedProblem(author);
+    expect((await remove({ feedbackNumber: problem.number, reason: 'hate', days: 2 })).status).toBe(200);
+
+    const expected = {
+      feedbackType: 'problem',
+      postedAt: new Date(T0).toISOString(),
+      description: 'It crashes',
+      screenPath: 'Inventory > Sell Item',
+      steps: ['Tap plus', 'Tap save'],
+      osVersion: 'iOS 18.2',
+      appVersion: '1.0.7',
+      deviceModel: 'iPhone 15',
+    };
+    expect((await unseen(author))[0]).toMatchObject({ targetType: 'feedback', ...expected });
+
+    // The blocked error carries the same, for the popup on the next post.
+    const post = await request('POST', '/feedback', { anonId: author }, { type: 'idea', text: 'Again' });
+    expect(post.status).toBe(403);
+    expect(((await post.json()) as ErrorBody).error.details).toMatchObject(expected);
+  });
+
+  it('an Idea: its type and posting time only', async () => {
+    const author = newAuthor();
+    const idea = await seedFeedback(author, 'An idea');
+    expect((await remove({ feedbackNumber: idea.number, reason: 'unrelated' })).status).toBe(200);
+    const [notice] = await unseen(author);
+    expect(notice).toMatchObject({ feedbackType: 'idea', postedAt: new Date(T0).toISOString() });
+    expect(notice).not.toHaveProperty('steps');
+    expect(notice).not.toHaveProperty('description');
+  });
+
+  it('a comment: its posting time, no feedback type', async () => {
+    const author = newAuthor();
+    const feedback = await seedFeedback(BYSTANDER, 'A feedback');
+    const comment = await seedComment(feedback.id, 'Off topic', { author });
+    expect((await remove({ commentId: comment, reason: 'unrelated', days: 1 })).status).toBe(200);
+    const [notice] = await unseen(author);
+    expect(notice).toMatchObject({ targetType: 'comment', feedbackNumber: feedback.number, postedAt: new Date(T0).toISOString() });
+    expect(notice).not.toHaveProperty('feedbackType');
+
+    const post = await request('POST', `/feedback/${feedback.number}/comments`, { anonId: author }, { text: 'Again' });
+    expect(((await post.json()) as ErrorBody).error.details).toMatchObject({ postedAt: new Date(T0).toISOString() });
+  });
+
+  it('a notice from before it was kept, or one that can\'t be read, has none of it', async () => {
+    const author = newAuthor();
+    const idea = await seedFeedback(author, 'Old one');
+    const other = await seedFeedback(author, 'Broken one');
+    expect((await remove({ feedbackNumber: idea.number, reason: 'unrelated' })).status).toBe(200);
+    expect((await remove({ feedbackNumber: other.number, reason: 'unrelated' })).status).toBe(200);
+    await env.DB.prepare('UPDATE notices SET target_json = NULL WHERE anon_id = ?1 AND target_text = ?2').bind(author, 'Old one').run();
+    await env.DB.prepare('UPDATE notices SET target_json = ?2 WHERE anon_id = ?1 AND target_text = ?3')
+      .bind(author, '{not json', 'Broken one')
+      .run();
+    for (const notice of await unseen(author)) {
+      expect(notice).not.toHaveProperty('postedAt');
+      expect(notice).not.toHaveProperty('feedbackType');
+    }
   });
 });
 

@@ -182,7 +182,10 @@ class CommunityLocalizations {
     required this.blockNoAuthor,
     required this.blockedTitle,
     required this.blockedReason,
-    required this.blockedUntil,
+    required this.blockedFor,
+    required this.blockDays,
+    required this.blockHours,
+    required this.blockMinutes,
     required this.daysUnit,
     required this.invalidBlockDays,
     required this.blockedFeedback,
@@ -444,7 +447,10 @@ class CommunityLocalizations {
     String? blockNoAuthor,
     String? blockedTitle,
     String? blockedReason,
-    String? blockedUntil,
+    String Function(String duration)? blockedFor,
+    String Function(int n)? blockDays,
+    String Function(int n)? blockHours,
+    String Function(int n)? blockMinutes,
     String Function(int number)? blockedFeedback,
     String Function(int number)? blockedComment,
     String? typeFieldLabel,
@@ -679,7 +685,10 @@ class CommunityLocalizations {
     blockNoAuthor: blockNoAuthor ?? this.blockNoAuthor,
     blockedTitle: blockedTitle ?? this.blockedTitle,
     blockedReason: blockedReason ?? this.blockedReason,
-    blockedUntil: blockedUntil ?? this.blockedUntil,
+    blockedFor: blockedFor ?? this.blockedFor,
+    blockDays: blockDays ?? this.blockDays,
+    blockHours: blockHours ?? this.blockHours,
+    blockMinutes: blockMinutes ?? this.blockMinutes,
     blockedFeedback: blockedFeedback ?? this.blockedFeedback,
     blockedComment: blockedComment ?? this.blockedComment,
     typeFieldLabel: typeFieldLabel ?? this.typeFieldLabel,
@@ -1055,10 +1064,19 @@ class CommunityLocalizations {
   /// A blocked user's message when the block's details can't be read.
   final String blockedTitle;
 
-  /// The notice popup's rows: the broken rule, the end of the block, and
-  /// the deleted feedback or comment.
+  /// The notice popup's rows: the broken rule, how long the block still
+  /// lasts, and the deleted feedback or comment.
   final String blockedReason;
-  final String blockedUntil;
+
+  /// "Blocked for [duration]", with [duration] from [blockDays],
+  /// [blockHours] or [blockMinutes].
+  final String Function(String duration) blockedFor;
+
+  /// "[n] days", "[n] hours", "[n] minutes", in the language's plural
+  /// forms.
+  final String Function(int n) blockDays;
+  final String Function(int n) blockHours;
+  final String Function(int n) blockMinutes;
   final String Function(int number) blockedFeedback;
   final String Function(int number) blockedComment;
 
