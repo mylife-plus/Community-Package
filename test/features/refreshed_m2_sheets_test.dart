@@ -32,7 +32,7 @@ Widget _opener(WidgetBuilder builder) => Builder(
   builder: (context) => Scaffold(
     body: Center(
       child: TextButton(
-        onPressed: () => showCommunitySheet<void>(context, builder: builder),
+        onPressed: () => showCommunitySheet<void>(context, id: 'test', builder: builder),
         child: const Text('open'),
       ),
     ),
@@ -44,7 +44,7 @@ Widget _dialogOpener(WidgetBuilder builder) => Builder(
   builder: (context) => Scaffold(
     body: Center(
       child: TextButton(
-        onPressed: () => showCommunityDialog<void>(context, builder: builder),
+        onPressed: () => showCommunityDialog<void>(context, id: 'test', builder: builder),
         child: const Text('open'),
       ),
     ),

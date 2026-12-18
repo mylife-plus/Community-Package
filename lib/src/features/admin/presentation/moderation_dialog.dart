@@ -16,7 +16,7 @@ import '../../../data/models/moderation_notice.dart';
 /// Opens [ModerationDialog] for someone else's feedback or comment. Null
 /// when the admin cancels.
 Future<ModerationChoice?> showModerationDialog(BuildContext context) =>
-    showCommunityDialog<ModerationChoice>(context, builder: (_) => const ModerationDialog());
+    showCommunityDialog<ModerationChoice>(context, id: ModerationDialog, builder: (_) => const ModerationDialog());
 
 /// The Violation popup (Settings-10, refreshed look) that the admin's
 /// Delete opens on someone else's feedback or comment: the broken rule

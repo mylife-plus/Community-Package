@@ -160,6 +160,7 @@ class _AddCostSheetState extends State<AddCostSheet> {
   Future<CostCategory?> _newCategory() async {
     final entered = await showCommunityDialog<({String? emoji, String name})>(
       context,
+      id: NewCategoryDialog,
       builder: (dialogContext) => const NewCategoryDialog(),
     );
     if (entered == null || !mounted) return null;

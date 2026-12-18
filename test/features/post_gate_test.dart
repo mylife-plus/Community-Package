@@ -110,6 +110,24 @@ void main() {
     expect((await identity.load()).rulesAgreed, isTrue);
   });
 
+  testWidgets('a tap on Post while the notice slides away opens no second notice', (tester) async {
+    await tester.pumpWidget(app());
+    await tapText(tester, 'Post');
+    await tester.tap(find.text('Decline'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(notice, findsOneWidget, reason: 'still sliding away');
+    await tester.tap(find.text('Post'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(notice, findsNothing);
+    expect(rules, findsNothing);
+    expect(posts, 0);
+
+    // Once it is gone, Post asks again.
+    await tapText(tester, 'Post');
+    expect(notice, findsOneWidget);
+  });
+
   testWidgets('once agreed to both, posting asks nothing', (tester) async {
     await tester.pumpWidget(app());
     await tapText(tester, 'Post');

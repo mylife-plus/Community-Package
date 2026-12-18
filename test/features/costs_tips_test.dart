@@ -660,6 +660,44 @@ void main() {
       expect(find.text('Maintenance'), findsNothing);
     });
 
+    // Round 4: every popup on Costs & Tips ends where it should, and none
+    // opens twice.
+    testWidgets('add Cost: menu, new Category and emoji picker each return to the one below; Cancel ends on the screen', (tester) async {
+      await start(tester, admin: true);
+      await open(tester);
+      backend.answerAt('GET', '/v1/admin/cost-categories', _categories);
+      final plus = find.byTooltip('add Cost');
+      await tap(tester, plus);
+      expect(find.byType(AddCostSheet), findsOneWidget);
+
+      await tap(tester, find.text('Maintenance'));
+      await tap(tester, find.text('new Category'));
+      final dialog = find.byType(NewCategoryDialog);
+      final box = find.descendant(of: dialog, matching: find.byType(EmojiBox));
+      await tap(tester, box);
+      await tester.tap(find.text('🙂'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      // The picker slides away: a tap on the box opens no second one.
+      await tester.tap(box, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(EmojiPickerSheet), findsNothing);
+      expect(dialog, findsOneWidget);
+
+      await tap(tester, find.descendant(of: dialog, matching: find.text('Cancel')));
+      expect(dialog, findsNothing);
+      expect(find.byType(AddCostSheet), findsOneWidget);
+
+      await tester.tap(find.descendant(of: find.byType(AddCostSheet), matching: find.text('Cancel')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      // The sheet slides away: a tap on + opens no second one.
+      await tester.tap(plus, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(AddCostSheet), findsNothing);
+      expect(backend.requests.where((r) => r.method != 'GET'), isEmpty);
+    });
+
     testWidgets('a failed save keeps the sheet open with the error', (tester) async {
       await start(tester, admin: true);
       await open(tester);

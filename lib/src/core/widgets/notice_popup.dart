@@ -17,7 +17,7 @@ import 'violation_popup_parts.dart';
 Future<bool> showBlockedNoticeFor(BuildContext context, AppError error) async {
   final notice = blockedNoticeOf(error);
   if (notice == null) return false;
-  await showCommunityDialog<void>(context, builder: (_) => NoticePopup(notice: notice));
+  await showCommunityDialog<void>(context, id: (NoticePopup, notice.id), builder: (_) => NoticePopup(notice: notice));
   return true;
 }
 
@@ -31,7 +31,7 @@ Future<void> showNotices(
 }) async {
   for (final notice in notices) {
     if (!context.mounted) return;
-    await showCommunityDialog<void>(context, builder: (_) => NoticePopup(notice: notice));
+    await showCommunityDialog<void>(context, id: (NoticePopup, notice.id), builder: (_) => NoticePopup(notice: notice));
     final id = notice.id;
     if (id != null) await markSeen(id);
   }

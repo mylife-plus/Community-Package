@@ -27,7 +27,7 @@ class AdminGate {
       if (logOut) await _admin.logout();
       return;
     }
-    final loggedIn = await showCommunityDialog<bool>(context, builder: (_) => AdminLoginPopup(onLogin: _login));
+    final loggedIn = await showCommunityDialog<bool>(context, id: AdminLoginPopup, builder: (_) => AdminLoginPopup(onLogin: _login));
     if (loggedIn == true && context.mounted) showCommunitySnackBar(context, l.adminSignedIn);
   }
 

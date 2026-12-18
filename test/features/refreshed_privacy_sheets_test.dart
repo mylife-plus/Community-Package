@@ -47,7 +47,7 @@ Future<BuildContext> _pump(
 }
 
 Future<void> _open(WidgetTester tester, BuildContext context, Widget sheet) async {
-  showCommunitySheet<Object?>(context, builder: (_) => sheet);
+  showCommunitySheet<Object?>(context, id: 'test', builder: (_) => sheet);
   await tester.pumpAndSettle();
 }
 

@@ -1,12 +1,17 @@
 import 'dart:convert';
 
+import 'package:community_package/src/config/screen_node.dart';
 import 'package:community_package/src/core/navigation/community_screens.dart';
+import 'package:community_package/src/core/widgets/community_menu.dart';
 import 'package:community_package/src/data/repositories/identity_repository.dart';
 import 'package:community_package/src/features/admin/presentation/admin_edit_feedback_sheet.dart';
+import 'package:community_package/src/features/admin/presentation/moderation_dialog.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/edit_comment_sheet.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/edit_feedback_sheet.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/feedback_detail_controller.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/feedback_detail_screen.dart';
+import 'package:community_package/src/features/new_feedback/presentation/problem_fields.dart';
+import 'package:community_package/src/features/new_feedback/presentation/screen_picker_sheet.dart';
 import 'package:community_package/src/features/privacy/presentation/post_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,7 +40,7 @@ void main() {
   final editSheet = find.byType(EditFeedbackSheet);
   final commentSheet = find.byType(EditCommentSheet);
 
-  Future<void> open(WidgetTester tester, Map<String, dynamic> item) async {
+  Future<void> open(WidgetTester tester, Map<String, dynamic> item, {List<ScreenNode> screens = const []}) async {
     tester.view.physicalSize = const Size(390, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -44,7 +49,7 @@ void main() {
     final feedback = backend.repository();
     await tester.pumpWidget(
       MaterialApp(
-        builder: (context, child) => CommunityScreens(screens: const [], child: child!),
+        builder: (context, child) => CommunityScreens(screens: screens, child: child!),
         home: FeedbackDetailScreen(
           number: 3,
           createController: () => FeedbackDetailController(
@@ -127,5 +132,165 @@ void main() {
     expect(jsonDecode(backend.requests.lastWhere((r) => r.method == 'PATCH').body), {'text': 'Kept short'});
     expect(commentSheet, findsNothing);
     expect(find.text('Kept short'), findsOneWidget);
+  });
+
+  // Round 4: Johannes tapped again while the admin sheet slid away. The
+  // tap reached the ✏️ below, a second admin sheet opened under the edit
+  // sheet, and Cancel there led back to it.
+  for (final (name, item, cardText) in [
+    ('Improvement', feedbackJson(3, type: 'improvement'), 'Feedback 3'),
+    ('Idea', feedbackJson(3), 'Feedback 3'),
+    ('Problem', problemJson(isMine: false), 'It crashes'),
+  ]) {
+    testWidgets('$name: a tap on ✏️ while the admin sheet slides away opens nothing more', (tester) async {
+      await open(tester, item);
+      await tapAndSettle(tester, find.byTooltip('Edit feedback'));
+      await tester.tap(find.descendant(of: adminSheet, matching: find.text(cardText)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tap(find.byTooltip('Edit feedback'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(adminSheet, findsNothing);
+      expect(editSheet, findsOneWidget);
+
+      await tapAndSettle(tester, inEdit('Cancel'));
+      expect(editSheet, findsNothing);
+      expect(adminSheet, findsNothing);
+    });
+  }
+
+  testWidgets('the admin sheet: a tap on ✏️ while it slides away after Cancel opens no second one', (tester) async {
+    await open(tester, feedbackJson(3));
+    await tapAndSettle(tester, find.byTooltip('Edit feedback'));
+    await tester.tap(find.descendant(of: adminSheet, matching: find.text('Cancel')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(find.byTooltip('Edit feedback'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(adminSheet, findsNothing);
+
+    // Once it is gone, ✏️ opens it again.
+    await tapAndSettle(tester, find.byTooltip('Edit feedback'));
+    expect(adminSheet, findsOneWidget);
+  });
+
+  testWidgets('the admin sheet: the status menu returns to it; Save ends on the detail', (tester) async {
+    await open(tester, feedbackJson(3));
+    await tapAndSettle(tester, find.byTooltip('Edit feedback'));
+    await tapAndSettle(tester, find.bySemanticsLabel('Progress'));
+    await tapAndSettle(tester, find.byType(CommunityMenuRow).at(1));
+    expect(find.byType(CommunityMenuFrame), findsNothing);
+    expect(adminSheet, findsOneWidget);
+
+    backend.answerAt('PATCH', '/v1/admin/feedback/3', feedbackJson(3, status: 'planned'));
+    await tapAndSettle(tester, find.descendant(of: adminSheet, matching: find.text('Save')));
+    expect(adminSheet, findsNothing);
+    expect(editSheet, findsNothing);
+    expect(find.byType(FeedbackDetailScreen), findsOneWidget);
+  });
+
+  testWidgets('the admin sheet on someone else\'s feedback: the Violation popup\'s Cancel returns to the sheet', (tester) async {
+    await open(tester, feedbackJson(3));
+    await tapAndSettle(tester, find.byTooltip('Edit feedback'));
+    await tapAndSettle(tester, find.descendant(of: adminSheet, matching: find.text('Delete')));
+    expect(find.byType(ModerationDialog), findsOneWidget);
+
+    // Its reason menu returns to the popup.
+    await tapAndSettle(tester, find.bySemanticsLabel('select Violation'));
+    await tapAndSettle(tester, find.byType(CommunityMenuRow).first);
+    expect(find.byType(ModerationDialog), findsOneWidget);
+
+    await tapAndSettle(tester, find.descendant(of: find.byType(ModerationDialog), matching: find.text('Cancel')));
+    expect(find.byType(ModerationDialog), findsNothing);
+    expect(adminSheet, findsOneWidget);
+    expect(backend.requests.where((r) => r.method != 'GET'), isEmpty);
+  });
+
+  testWidgets('the admin sheet on the admin\'s own feedback: Keep returns to the sheet', (tester) async {
+    await open(tester, feedbackJson(3, isMine: true));
+    await tapAndSettle(tester, find.byTooltip('Edit feedback'));
+    await tapAndSettle(tester, find.descendant(of: adminSheet, matching: find.text('Delete')));
+    await tapAndSettle(tester, find.text('Keep'));
+    expect(find.byType(Dialog), findsNothing);
+    expect(adminSheet, findsOneWidget);
+  });
+
+  testWidgets('the edit sheet: the screen picker returns to it, and opens once', (tester) async {
+    await open(
+      tester,
+      feedbackJson(3, type: 'improvement'),
+      screens: const [
+        ScreenNode('Inventory', children: [ScreenNode('Sell Items'), ScreenNode('Edit Item')]),
+      ],
+    );
+    await openEditSheet(tester, 'Feedback 3');
+    final field = find.descendant(of: editSheet, matching: find.byType(ScreenPickerField));
+    await tapAndSettle(tester, field);
+    expect(find.byType(ScreenPickerSheet), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(ScreenPickerSheet), matching: find.text('Edit Item')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    // The picker slides away: a tap on the field opens no second one.
+    await tester.tap(field, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.byType(ScreenPickerSheet), findsNothing);
+    expect(editSheet, findsOneWidget);
+    expect(inEdit('Inventory → Edit Item'), findsOneWidget);
+
+    await tapAndSettle(tester, inEdit('Cancel'));
+    expect(editSheet, findsNothing);
+    expect(adminSheet, findsNothing);
+  });
+
+  testWidgets('the edit sheet: the type menu returns to it', (tester) async {
+    await open(tester, feedbackJson(3));
+    await openEditSheet(tester, 'Feedback 3');
+    await tapAndSettle(tester, find.bySemanticsLabel('Type'));
+    await tapAndSettle(tester, find.byType(CommunityMenuRow).first);
+    expect(find.byType(CommunityMenuFrame), findsNothing);
+    expect(editSheet, findsOneWidget);
+    expect(inEdit('edit Improvement'), findsOneWidget);
+  });
+
+  testWidgets('the edit sheet: the Violation popup\'s Cancel returns to it; its Delete closes everything', (tester) async {
+    await open(tester, problemJson(isMine: false));
+    await openEditSheet(tester, 'It crashes');
+    await tapAndSettle(tester, inEdit('Delete'));
+    await tapAndSettle(tester, find.descendant(of: find.byType(ModerationDialog), matching: find.text('Cancel')));
+    expect(editSheet, findsOneWidget);
+
+    await tapAndSettle(tester, inEdit('Delete'));
+    await tapAndSettle(tester, find.bySemanticsLabel('select Violation'));
+    await tapAndSettle(tester, find.byType(CommunityMenuRow).first);
+    backend.answerAt('POST', '/v1/admin/removals', {
+      'notice': {'id': 1},
+      'block': null,
+      'feedback': {'number': 3},
+    });
+    await tapAndSettle(tester, find.descendant(of: find.byType(ModerationDialog), matching: find.text('Delete')));
+    expect(find.byType(ModerationDialog), findsNothing);
+    expect(editSheet, findsNothing);
+    expect(adminSheet, findsNothing);
+    expect(backend.requests.where((r) => r.method == 'POST' && r.url.path == '/v1/admin/removals'), hasLength(1));
+  });
+
+  testWidgets('a comment: a tap on ✏️ while its sheet slides away opens no second one; Keep returns to it', (tester) async {
+    await open(tester, feedbackJson(3));
+    final pencil = find.byTooltip('Edit comment');
+    await tapAndSettle(tester, pencil);
+    await tester.tap(find.descendant(of: commentSheet, matching: find.text('Cancel')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(pencil, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(commentSheet, findsNothing);
+
+    // The admin's Delete on someone else's comment: the Violation popup.
+    await tapAndSettle(tester, pencil);
+    await tapAndSettle(tester, find.descendant(of: commentSheet, matching: find.text('Delete')));
+    await tapAndSettle(tester, find.descendant(of: find.byType(ModerationDialog), matching: find.text('Cancel')));
+    expect(commentSheet, findsOneWidget);
+    await tapAndSettle(tester, find.descendant(of: commentSheet, matching: find.text('Cancel')));
+    expect(commentSheet, findsNothing);
   });
 }

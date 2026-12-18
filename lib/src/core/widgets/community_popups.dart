@@ -24,8 +24,13 @@ import 'refresh_buttons.dart';
 /// still on screen, a popup on a popup. [TransitionRoute.completed] is the
 /// end of that animation (flutter/lib/src/widgets/routes.dart, "This future
 /// completes once the animation has been dismissed").
+///
+/// [id] names the sheet: while one with the same id is open or still
+/// sliding away, another is not opened and the call gives null at once
+/// (see [_claimPopup]).
 Future<T?> showCommunitySheet<T>(
   BuildContext context, {
+  required Object id,
   required WidgetBuilder builder,
   Color? barrierColor,
   bool untilGone = false,
@@ -33,6 +38,7 @@ Future<T?> showCommunitySheet<T>(
   // showModalBottomSheet's route, built here so its end can be awaited
   // (material/bottom_sheet.dart, showModalBottomSheet).
   final navigator = Navigator.of(context);
+  if (!_claimPopup(navigator, id)) return Future<T?>.value();
   final localizations = MaterialLocalizations.of(context);
   final route = ModalBottomSheetRoute<T>(
     capturedThemes: InheritedTheme.capture(from: context, to: navigator.context),
@@ -70,30 +76,61 @@ Future<T?> showCommunitySheet<T>(
     ),
   );
   final popped = navigator.push(route);
+  _releaseWhenGone(navigator, id, route);
   return untilGone ? route.completed : popped;
 }
+
+/// The ids of the popups open in each Navigator, from opening until they
+/// are gone from the screen.
+final _openPopups = Expando<Set<Object>>('community popups');
+
+/// Whether the popup [id] may open: false while one with that id is open
+/// or still closing. A popup lets taps through to the screen below while
+/// it slides or fades away (flutter/lib/src/widgets/routes.dart: the
+/// barrier ignores taps unless its animation runs forward, and the
+/// popup's content ignores them while it runs in reverse), so without
+/// this a tap at that moment could open the same popup again, under the
+/// one that comes next.
+bool _claimPopup(NavigatorState navigator, Object id) => (_openPopups[navigator] ??= <Object>{}).add(id);
+
+/// Frees [id] once [route] is gone: [TransitionRoute.completed] completes
+/// when the route is disposed, after its closing animation.
+void _releaseWhenGone(NavigatorState navigator, Object id, TransitionRoute<Object?> route) {
+  unawaited(route.completed.whenComplete(() => _openPopups[navigator]?.remove(id)));
+}
+
+/// Whether the popup [id] is open or still closing in [context]'s
+/// Navigator. For tests.
+@visibleForTesting
+bool isCommunityPopupOpen(BuildContext context, Object id) =>
+    _openPopups[Navigator.of(context)]?.contains(id) ?? false;
 
 /// A small menu that drops down from the widget [anchorContext] belongs to,
 /// like Flutter's PopupMenuButton: same overlay coordinates
 /// (material/popup_menu.dart, PopupMenuButtonState.showButtonMenu), a
 /// transparent barrier, and back or a tap outside closes it with null.
-/// [builder]'s content keeps its own size, up to the screen.
+/// [builder]'s content keeps its own size, up to the screen. One menu at a
+/// time: while one is open or fading away, another gives null at once.
 Future<T?> showCommunityDropdown<T>(BuildContext anchorContext, {required WidgetBuilder builder}) {
   final navigator = Navigator.of(anchorContext);
+  if (!_claimPopup(navigator, _dropdownId)) return Future<T?>.value();
   final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
   final button = anchorContext.findRenderObject()! as RenderBox;
   final anchor = Rect.fromPoints(
     button.localToGlobal(Offset.zero, ancestor: overlay),
     button.localToGlobal(button.size.bottomRight(Offset.zero), ancestor: overlay),
   );
-  return navigator.push(
-    _DropdownRoute<T>(
-      anchor: anchor,
-      builder: builder,
-      barrierLabel: MaterialLocalizations.of(anchorContext).modalBarrierDismissLabel,
-    ),
+  final route = _DropdownRoute<T>(
+    anchor: anchor,
+    builder: builder,
+    barrierLabel: MaterialLocalizations.of(anchorContext).modalBarrierDismissLabel,
   );
+  final popped = navigator.push(route);
+  _releaseWhenGone(navigator, _dropdownId, route);
+  return popped;
 }
+
+const _dropdownId = 'community dropdown';
 
 class _DropdownRoute<T> extends PopupRoute<T> {
   _DropdownRoute({required this.anchor, required this.builder, required this.barrierLabel});
@@ -210,15 +247,23 @@ const _snackBarBottom = 12.0;
 /// A popup (like [showCommunityConfirm]) with
 /// [builder]'s content: the sheet colour, radius 24. Tapping outside or
 /// back closes it with null. [horizontalInset] is the gap to the screen's
-/// sides; [backgroundColor] defaults to the sheet colour.
+/// sides; [backgroundColor] defaults to the sheet colour. [id] works as
+/// in [showCommunitySheet]: no second copy while one is open or closing.
 Future<T?> showCommunityDialog<T>(
   BuildContext context, {
+  required Object id,
   required WidgetBuilder builder,
   double horizontalInset = RefreshTokens.screenPadding,
   Color? backgroundColor,
 }) {
-  return showDialog<T>(
+  // showDialog's route, built here so its end can be awaited
+  // (material/dialog.dart, showDialog).
+  final navigator = Navigator.of(context);
+  if (!_claimPopup(navigator, id)) return Future<T?>.value();
+  final route = DialogRoute<T>(
     context: context,
+    themes: InheritedTheme.capture(from: context, to: navigator.context),
+    barrierColor: DialogTheme.of(context).barrierColor ?? Theme.of(context).dialogTheme.barrierColor ?? Colors.black54,
     builder: (dialogContext) => Dialog(
       backgroundColor: backgroundColor ?? RefreshColors.sheet(dialogContext),
       surfaceTintColor: Colors.transparent,
@@ -227,12 +272,16 @@ Future<T?> showCommunityDialog<T>(
       child: Builder(builder: builder),
     ),
   );
+  final popped = navigator.push(route);
+  _releaseWhenGone(navigator, id, route);
+  return popped;
 }
 
 /// Asks [title] with a [cancelLabel] (outlined, left) and a red
 /// [confirmLabel] (right), as on Edit comment. True only when the user
 /// confirms; tapping outside or back counts as cancel. [highlight], a part
-/// of [title] such as an ID, is set apart inside the sentence.
+/// of [title] such as an ID, is set apart inside the sentence. One
+/// question at a time: a second gives false at once.
 Future<bool> showCommunityConfirm(
   BuildContext context, {
   required String title,
@@ -242,6 +291,7 @@ Future<bool> showCommunityConfirm(
 }) async {
   final confirmed = await showCommunityDialog<bool>(
     context,
+    id: _confirmId,
     builder: (dialogContext) => Padding(
       padding: const EdgeInsets.all(RefreshTokens.sheetPadding),
       child: Column(
@@ -278,6 +328,8 @@ Future<bool> showCommunityConfirm(
   );
   return confirmed ?? false;
 }
+
+const _confirmId = 'community confirm';
 
 /// [text] with [part] in a monospaced face, SemiBold, in the primary colour
 /// at 4.5:1 on the popup. A break may follow each hyphen, so a long ID
