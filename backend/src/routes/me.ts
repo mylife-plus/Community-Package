@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { type AppEnv, requireAnonId } from '../lib/context';
 import { decodeCursor, encodeCursor } from '../lib/cursor';
+import { noticeTargetJson } from '../lib/blocks';
 import { ApiError } from '../lib/errors';
 import { FEEDBACK_SELECT, type FeedbackRow, UNREAD_COMMENTS, UNREAD_STATUS, feedbackJson } from '../lib/feedback';
 import { readSearchMatch } from '../lib/listQuery';
@@ -111,6 +112,7 @@ type NoticeRow = {
   note: string | null;
   until_at: number | null;
   created_at: number;
+  target_json: string | null;
 };
 
 // The caller's notices in this app that they haven't seen yet, oldest
@@ -121,7 +123,7 @@ me.get('/notices', async (c) => {
   const anonId = c.get('anonId');
   if (!anonId) return c.json({ items: [] });
   const { results } = await c.env.DB.prepare(
-    `SELECT id, target_type, feedback_number, target_text, reason, note, until_at, created_at FROM notices
+    `SELECT id, target_type, feedback_number, target_text, reason, note, until_at, created_at, target_json FROM notices
      WHERE app_id = ?1 AND anon_id = ?2 AND seen_at IS NULL
      ORDER BY id LIMIT ?3`,
   )
@@ -138,6 +140,7 @@ me.get('/notices', async (c) => {
       note: row.note,
       until: row.until_at !== null && row.until_at > now ? new Date(row.until_at).toISOString() : null,
       createdAt: new Date(row.created_at).toISOString(),
+      ...noticeTargetJson(row.target_json),
     })),
   });
 });

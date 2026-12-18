@@ -40,6 +40,7 @@ class FeedbackCard extends StatelessWidget {
     this.onEdit,
     this.showOriginal = false,
     this.onToggleOriginal,
+    this.showCounts = true,
     this.now,
   });
 
@@ -77,6 +78,10 @@ class FeedbackCard extends StatelessWidget {
 
   /// Shows the "Show original" link when there is a translation.
   final VoidCallback? onToggleOriginal;
+
+  /// The status, cost, comments and hearts row. Off for a card that only
+  /// shows what was posted (the notice of a deleted feedback).
+  final bool showCounts;
 
   /// For tests. Defaults to the current time.
   final DateTime? now;
@@ -151,7 +156,8 @@ class FeedbackCard extends StatelessWidget {
                       TranslationToggle(showingOriginal: showOriginal, onTap: onToggleOriginal)
                     else
                       const SizedBox(height: 4),
-                    _bottomRow(context),
+                    // With the padding below, 16 under the text, as at the sides.
+                    if (showCounts) _bottomRow(context) else const SizedBox(height: RefreshTokens.cardPadding - 12),
                   ],
                 ),
               ),

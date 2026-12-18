@@ -22,7 +22,43 @@ type BlockRow = {
   until_at: number;
   note: string | null;
   notice_id: number | null;
+  /** The notice's [NoticeTarget], as stored; null without one. */
+  target_json: string | null;
 };
+
+/**
+ * What a notice keeps of the deleted feedback or comment besides its text,
+ * so the author sees it as it looked. Stored as `notices.target_json`.
+ * Times are epoch milliseconds.
+ */
+export type NoticeTarget = {
+  postedAt: number;
+  /** A feedback's type; absent for a comment. */
+  feedbackType?: string;
+  description?: string;
+  steps?: string[];
+  screenPath?: string;
+  osVersion?: string;
+  appVersion?: string;
+  deviceModel?: string;
+};
+
+/**
+ * The fields a notice adds to its JSON for [stored] (`notices.target_json`):
+ * `postedAt` as ISO 8601 and the rest as kept. Empty for notices from
+ * before it was kept, or when it can't be read.
+ */
+export function noticeTargetJson(stored: string | null): Record<string, unknown> {
+  if (stored === null) return {};
+  let target: NoticeTarget;
+  try {
+    target = JSON.parse(stored) as NoticeTarget;
+  } catch {
+    return {};
+  }
+  if (typeof target !== 'object' || target === null || typeof target.postedAt !== 'number') return {};
+  return { ...target, postedAt: new Date(target.postedAt).toISOString() };
+}
 
 /**
  * Deletes the notices that have done their job: seen, and with no block or
@@ -60,9 +96,10 @@ export function blockUntil(now: number, days: number): number {
 export async function activeBlock(db: D1Database, appId: string, anonId: string, now = Date.now()): Promise<BlockRow | null> {
   return db
     .prepare(
-      `SELECT target_type, target_text, feedback_number, reason, until_at, note, notice_id FROM blocks
-       WHERE app_id = ?1 AND anon_id = ?2 AND until_at > ?3
-       ORDER BY until_at DESC LIMIT 1`,
+      `SELECT b.target_type, b.target_text, b.feedback_number, b.reason, b.until_at, b.note, b.notice_id, n.target_json
+       FROM blocks b LEFT JOIN notices n ON n.id = b.notice_id
+       WHERE b.app_id = ?1 AND b.anon_id = ?2 AND b.until_at > ?3
+       ORDER BY b.until_at DESC LIMIT 1`,
     )
     .bind(appId, anonId, now)
     .first<BlockRow>();
@@ -92,6 +129,7 @@ export const refuseBlocked = createMiddleware<AppEnv>(async (c, next) => {
         targetText: block.target_text,
         feedbackNumber: block.feedback_number,
         note: block.note,
+        ...noticeTargetJson(block.target_json),
       });
     }
   }

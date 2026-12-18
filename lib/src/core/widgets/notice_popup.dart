@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../data/models/block_info.dart';
+import '../../data/models/feedback_item.dart';
 import '../../data/models/moderation_notice.dart';
 import '../errors/app_error.dart';
 import '../l10n/community_localizations.dart';
 import '../theme/refresh_style.dart';
 import '../utils/formatters.dart';
 import 'community_popups.dart';
+import 'emoji_text.dart';
+import 'feedback_card.dart';
 import 'refresh_buttons.dart';
 import 'violation_popup_parts.dart';
 
@@ -42,16 +45,23 @@ Future<void> showNotices(
 /// blocked (if they are), and the deleted feedback or comment. Shown once
 /// when the community screens open, and again on each post, comment or
 /// heart while the block lasts.
+///
+/// The deleted feedback or comment shows as it looked, as its card without
+/// the comments and hearts: the type (💬 for a comment) and the number of
+/// the feedback at the top left, when it was posted at the top right, and
+/// the text, a Problem with its screen and steps.
 class NoticePopup extends StatelessWidget {
-  const NoticePopup({super.key, required this.notice});
+  const NoticePopup({super.key, required this.notice, this.now});
 
   final ModerationNotice notice;
+
+  /// For tests. Defaults to the current time.
+  final DateTime? now;
 
   @override
   Widget build(BuildContext context) {
     final l = CommunityLocalizations.of(context);
     final sheet = RefreshColors.sheet(context);
-    final card = RefreshColors.card(context);
     final reason = notice.reason;
     final note = notice.note;
     final until = notice.until;
@@ -76,30 +86,15 @@ class NoticePopup extends StatelessWidget {
             const SizedBox(height: _labelGap),
             Text(text, style: value),
           ],
-          if (rows.isNotEmpty) const SizedBox(height: RefreshTokens.cardPadding),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: card,
-              border: Border.all(color: RefreshColors.faintBorder(context)),
-              borderRadius: BorderRadius.circular(RefreshTokens.controlRadius),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(RefreshTokens.cardPadding),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    notice.targetType == BlockTarget.feedback
-                        ? l.blockedFeedback(notice.feedbackNumber)
-                        : l.blockedComment(notice.feedbackNumber),
-                    style: RefreshTokens.meta(context, on: card),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(notice.targetText, style: value),
-                ],
-              ),
-            ),
+          if (rows.isNotEmpty) const SizedBox(height: RefreshTokens.cardGap),
+          Text(
+            notice.targetType == BlockTarget.feedback
+                ? l.blockedFeedback(notice.feedbackNumber)
+                : l.blockedComment(notice.feedbackNumber),
+            style: label,
           ),
+          const SizedBox(height: _cardLabelGap),
+          _DeletedCard(notice: notice, now: now),
           const SizedBox(height: RefreshTokens.sheetPadding),
           RefreshButton(label: l.ok, onPressed: () => closePopup(context)),
         ],
@@ -108,6 +103,9 @@ class NoticePopup extends StatelessWidget {
   }
 
   static const _labelGap = 4.0;
+
+  /// Between the label above the card and the card.
+  static const _cardLabelGap = 8.0;
 
   /// The end of the block in the phone's time zone, with the host's date
   /// and time format (MaterialLocalizations).
@@ -121,5 +119,79 @@ class NoticePopup extends StatelessWidget {
     // The full date, because a block can end next year (formatMediumDate
     // has no year).
     return '${material.formatFullDate(local)}, $time';
+  }
+}
+
+/// The deleted feedback or comment in its card. Notices from before the
+/// backend kept the type and the posting time show only the text.
+class _DeletedCard extends StatelessWidget {
+  const _DeletedCard({required this.notice, this.now});
+
+  final ModerationNotice notice;
+  final DateTime? now;
+
+  @override
+  Widget build(BuildContext context) {
+    final postedAt = notice.postedAt;
+    final type = notice.feedbackType;
+    if (postedAt != null && notice.targetType == BlockTarget.feedback && type != null) {
+      return FeedbackCard(
+        item: FeedbackItem(
+          number: notice.feedbackNumber,
+          type: type,
+          text: notice.targetText,
+          lang: '',
+          description: notice.description,
+          steps: notice.steps,
+          screenPath: notice.screenPath,
+          osVersion: notice.osVersion,
+          appVersion: notice.appVersion,
+          deviceModel: notice.deviceModel,
+          createdAt: postedAt,
+          updatedAt: postedAt,
+        ),
+        showCounts: false,
+        now: now,
+      );
+    }
+    final l = CommunityLocalizations.of(context);
+    final card = RefreshColors.card(context);
+    final meta = RefreshTokens.meta(context, on: card);
+    final isComment = notice.targetType == BlockTarget.comment;
+    // A comment's card as in My History: 💬 and the number of the feedback
+    // it was on, and when it was posted.
+    final top = postedAt == null
+        ? null
+        : SizedBox(
+            height: RefreshTokens.minTarget,
+            child: Row(
+              children: [
+                EmojiText(isComment ? '💬' : '✍️', size: 20),
+                const SizedBox(width: 8),
+                Text('#${notice.feedbackNumber}', style: meta?.copyWith(fontWeight: FontWeight.w600)),
+                const Spacer(),
+                Text(formatAge(l, postedAt, now: now), style: meta),
+              ],
+            ),
+          );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: card,
+        border: Border.all(color: RefreshColors.faintBorder(context)),
+        borderRadius: BorderRadius.circular(RefreshTokens.cardRadius),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          RefreshTokens.cardPadding,
+          top == null ? RefreshTokens.cardPadding : 0,
+          RefreshTokens.cardPadding,
+          RefreshTokens.cardPadding,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [if (top != null) top, Text(notice.targetText, style: RefreshTokens.body(context))],
+        ),
+      ),
+    );
   }
 }

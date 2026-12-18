@@ -1,6 +1,6 @@
 import { type Context, Hono } from 'hono';
 import { login } from '../lib/admin';
-import { BLOCK_REASONS, type BlockReason, MAX_BLOCK_DAYS, MAX_NOTE_LENGTH, blockUntil } from '../lib/blocks';
+import { BLOCK_REASONS, type BlockReason, MAX_BLOCK_DAYS, MAX_NOTE_LENGTH, type NoticeTarget, blockUntil } from '../lib/blocks';
 import { type AppEnv, appContext, requireAdmin } from '../lib/context';
 import { ApiError } from '../lib/errors';
 import { FEEDBACK_SELECT, type FeedbackRow, feedbackJson } from '../lib/feedback';
@@ -231,10 +231,22 @@ async function removeForRule(c: Context<AppEnv>, removal: Removal, requireAuthor
     statements.push(
       db
         .prepare(
-          `INSERT INTO notices (app_id, anon_id, target_type, feedback_number, target_text, reason, note, until_at, created_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
+          `INSERT INTO notices (app_id, anon_id, target_type, feedback_number, target_text, reason, note, until_at, created_at,
+             target_json)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
         )
-        .bind(appId, author, target.type, content.number, content.text, removal.reason, removal.note, until, now),
+        .bind(
+          appId,
+          author,
+          target.type,
+          content.number,
+          content.text,
+          removal.reason,
+          removal.note,
+          until,
+          now,
+          JSON.stringify(content.original),
+        ),
     );
   }
   if (author !== null && until !== null) {
@@ -282,28 +294,70 @@ type Content = {
   is_admin: number;
   /** The comment, or null for a feedback. */
   comment: OwnComment | null;
+  /** What its author's notice keeps of it besides the text. */
+  original: NoticeTarget;
 };
+
+type FeedbackContentRow = Omit<Content, 'comment' | 'original'> & {
+  type: string;
+  created_at: number;
+  description: string | null;
+  steps_json: string | null;
+  screen_path: string | null;
+  os_version: string | null;
+  app_version: string | null;
+  device_model: string | null;
+};
+
+/** The steps kept as `steps_json`, or null when there are none or they can't be read. */
+function readSteps(stored: string | null): string[] | null {
+  if (stored === null) return null;
+  try {
+    const steps: unknown = JSON.parse(stored);
+    return Array.isArray(steps) ? steps.filter((step): step is string => typeof step === 'string') : null;
+  } catch {
+    return null;
+  }
+}
+
+/** [row]'s type, posting time and, when set, a Problem's fields. */
+function feedbackOriginal(row: FeedbackContentRow): NoticeTarget {
+  const original: NoticeTarget = { postedAt: row.created_at, feedbackType: row.type };
+  if (row.description !== null) original.description = row.description;
+  const steps = readSteps(row.steps_json);
+  if (steps !== null) original.steps = steps;
+  if (row.screen_path !== null) original.screenPath = row.screen_path;
+  if (row.os_version !== null) original.osVersion = row.os_version;
+  if (row.app_version !== null) original.appVersion = row.app_version;
+  if (row.device_model !== null) original.deviceModel = row.device_model;
+  return original;
+}
 
 /** [target] in this app; 404 when missing (or, for a comment, already deleted). */
 async function findContent(db: D1Database, appId: string, target: RuleTarget): Promise<Content> {
   if (target.type === 'feedback') {
     const row = await db
-      .prepare('SELECT id, number, text, author_id, is_admin FROM feedback WHERE app_id = ?1 AND number = ?2')
+      .prepare(
+        `SELECT id, number, text, author_id, is_admin, type, created_at, description, steps_json, screen_path,
+           os_version, app_version, device_model
+         FROM feedback WHERE app_id = ?1 AND number = ?2`,
+      )
       .bind(appId, target.number)
-      .first<Omit<Content, 'comment'>>();
+      .first<FeedbackContentRow>();
     if (!row) throw new ApiError('not_found', 'Feedback not found', 404);
-    return { ...row, comment: null };
+    const { id, number, text, author_id, is_admin } = row;
+    return { id, number, text, author_id, is_admin, comment: null, original: feedbackOriginal(row) };
   }
   const row = await db
     .prepare(
-      `SELECT c.id, c.feedback_id, c.parent_id, c.text, c.author_id, c.is_admin, f.number FROM comments c
+      `SELECT c.id, c.feedback_id, c.parent_id, c.text, c.author_id, c.is_admin, c.created_at, f.number FROM comments c
        JOIN feedback f ON f.id = c.feedback_id
        WHERE c.id = ?1 AND f.app_id = ?2 AND c.deleted_at IS NULL`,
     )
     .bind(target.id, appId)
-    .first<OwnComment & Omit<Content, 'comment'>>();
+    .first<OwnComment & Omit<Content, 'comment' | 'original'> & { created_at: number }>();
   if (!row) throw new ApiError('not_found', 'Comment not found', 404);
-  return { ...row, comment: row };
+  return { ...row, comment: row, original: { postedAt: row.created_at } };
 }
 
 /** Content without an author (unlinked) and the admin's own content can't be blocked. */

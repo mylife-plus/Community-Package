@@ -216,10 +216,12 @@ void main() {
       expect(popup.right - close.right, 24);
       final dialog = tester.getRect(find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first);
       expect(dialog.left, 16);
+      // The label above, the item in a card (radius 16, like every card).
+      expect(find.text('Your comment on #1234'), findsOneWidget);
       final box = tester.widget<DecoratedBox>(
-        find.ancestor(of: find.text('Your comment on #1234'), matching: find.byType(DecoratedBox)).first,
+        find.ancestor(of: find.textContaining('Call me on'), matching: find.byType(DecoratedBox)).first,
       );
-      expect((box.decoration as BoxDecoration).borderRadius, BorderRadius.circular(12));
+      expect((box.decoration as BoxDecoration).borderRadius, BorderRadius.circular(16));
     });
 
     for (final MapEntry(key: name, value: theme) in hostThemes.entries) {
