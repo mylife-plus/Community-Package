@@ -16,6 +16,23 @@ String formatAge(CommunityLocalizations l, DateTime time, {DateTime? now}) {
   return l.yearsAgo(diff.inDays ~/ 365);
 }
 
+/// How long a block that ends at [until] still lasts, from [now] (the
+/// current time by default), rounded up: whole days from one day on, whole
+/// hours under a day, whole minutes under an hour, and at least one minute
+/// ("2 days", "1 day", "5 hours", "1 minute").
+String formatBlockLeft(CommunityLocalizations l, DateTime until, {DateTime? now}) {
+  final left = until.difference(now ?? DateTime.now()).inMicroseconds;
+  const day = Duration.microsecondsPerDay;
+  const hour = Duration.microsecondsPerHour;
+  const minute = Duration.microsecondsPerMinute;
+  if (left >= day) return l.blockDays(_ceilDiv(left, day));
+  if (left >= hour) return l.blockHours(_ceilDiv(left, hour));
+  return l.blockMinutes(left <= 0 ? 1 : _ceilDiv(left, minute));
+}
+
+/// [a] / [b] rounded up, for positive numbers.
+int _ceilDiv(int a, int b) => (a + b - 1) ~/ b;
+
 /// Age of a calendar [day] that has no time, such as a cost the admin
 /// added: `today`, then whole days, months and years, like [formatAge].
 String formatDayAge(CommunityLocalizations l, DateTime day, {DateTime? now}) {

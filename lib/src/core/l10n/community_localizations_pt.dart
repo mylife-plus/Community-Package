@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 import 'community_localizations.dart';
 
 /// Portuguese as written in Portugal, like the host apps' own labels.
@@ -190,7 +192,10 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
         blockNoAuthor: 'Este conteúdo não tem um autor que possa ser bloqueado.',
         blockedTitle: 'Está bloqueado',
         blockedReason: 'Regra violada',
-        blockedUntil: 'Bloqueado até',
+        blockedFor: _blockedFor,
+        blockDays: _blockDays,
+        blockHours: _blockHours,
+        blockMinutes: _blockMinutes,
         daysUnit: 'd',
         invalidBlockDays: 'Introduza 0 a 365 dias.',
         blockedFeedback: _blockedFeedback,
@@ -279,4 +284,9 @@ class CommunityLocalizationsPt extends CommunityLocalizations {
   static String _similarFound(int n) => n == 1 ? '1 feedback semelhante' : '$n feedbacks semelhantes';
   static String _dailyLimitReached(int limit, String time, {required bool tomorrow}) =>
       'Atingiu o limite diário de ${limit == 1 ? '1 publicação' : '$limit publicações'}. Pode voltar a publicar ${tomorrow ? 'amanhã' : 'hoje'} às $time.';
+  static String _blockedFor(String duration) => 'Bloqueado por $duration';
+  // CLDR plural forms for 'pt' (package:intl).
+  static String _blockDays(int n) => Intl.pluralLogic(n, one: '$n dia', other: '$n dias', locale: 'pt');
+  static String _blockHours(int n) => Intl.pluralLogic(n, one: '$n hora', other: '$n horas', locale: 'pt');
+  static String _blockMinutes(int n) => Intl.pluralLogic(n, one: '$n minuto', other: '$n minutos', locale: 'pt');
 }

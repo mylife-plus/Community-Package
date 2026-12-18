@@ -235,7 +235,9 @@ void main() {
           final l = CommunityLocalizations.of(context);
           final popupContext = tester.element(find.byType(NoticePopup));
           final sheet = RefreshColors.sheet(popupContext);
-          final label = tester.widget<Text>(find.text(l.blockedUntil));
+          // The exact end of the block, under how long it lasts.
+          expect(find.textContaining(l.blockedFor('').trim()), findsOneWidget);
+          final label = tester.widget<Text>(find.textContaining(RegExp(r'\b20\d\d\b')));
           expect(RefreshColors.contrast(label.style!.color!, sheet), greaterThanOrEqualTo(4.5));
           final itemLabel = tester.widget<Text>(find.text(l.blockedComment(1234)));
           expect(

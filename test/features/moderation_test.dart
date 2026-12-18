@@ -533,7 +533,7 @@ void main() {
       expect(find.text('Harassment or hate speech'), findsOneWidget);
       expect(find.text('Note from the admin'), findsOneWidget);
       expect(find.text('Please stay kind.'), findsOneWidget);
-      expect(find.text('Blocked until'), findsOneWidget);
+      expect(find.textContaining('Blocked for '), findsOneWidget);
       final local = DateTime.utc(2026, 11, 17, 9, 30).toLocal();
       expect(find.textContaining('November ${local.day}, 2026'), findsOneWidget);
       expect(find.text('Your comment on #3'), findsOneWidget);
@@ -566,7 +566,7 @@ void main() {
       expect(find.text('Old post'), findsOneWidget);
       expect(find.text('Broken rule'), findsNothing);
       expect(find.text('Note from the admin'), findsNothing);
-      expect(find.text('Blocked until'), findsOneWidget);
+      expect(find.textContaining('Blocked for '), findsOneWidget);
     });
 
     testWidgets('editing a comment shows the notice too', (tester) async {
@@ -652,13 +652,13 @@ void main() {
       expect(popup, findsOneWidget);
       expect(find.text('Your feedback #12'), findsOneWidget);
       expect(find.text('Keep it about the app.'), findsOneWidget);
-      expect(find.text('Blocked until'), findsNothing);
+      expect(find.textContaining('Blocked for '), findsNothing);
 
       await tapAndSettle(tester, find.text('OK'));
       expect(seenPaths(), ['/v1/me/notices/4/seen']);
       expect(popup, findsOneWidget);
       expect(find.text('Your comment on #12'), findsOneWidget);
-      expect(find.text('Blocked until'), findsOneWidget);
+      expect(find.textContaining('Blocked for '), findsOneWidget);
 
       await tapAndSettle(tester, find.text('OK'));
       expect(seenPaths(), ['/v1/me/notices/4/seen', '/v1/me/notices/5/seen']);

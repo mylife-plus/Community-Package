@@ -67,10 +67,11 @@ class NoticePopup extends StatelessWidget {
     final until = notice.until;
     final label = RefreshTokens.meta(context, on: sheet);
     final value = RefreshTokens.body(context);
+    // A label, then its value; the block the other way round: how long it
+    // still lasts, then the exact end below it.
     final rows = [
       if (reason != null) (l.blockedReason, blockReasonLabel(l, reason)),
       if (note != null) (l.noticeNote, note),
-      if (until != null) (l.blockedUntil, _formatUntil(context, until)),
     ];
     return SingleChildScrollView(
       padding: const EdgeInsets.all(RefreshTokens.sheetPadding),
@@ -86,7 +87,13 @@ class NoticePopup extends StatelessWidget {
             const SizedBox(height: _labelGap),
             Text(text, style: value),
           ],
-          if (rows.isNotEmpty) const SizedBox(height: RefreshTokens.cardGap),
+          if (until != null) ...[
+            if (rows.isNotEmpty) const SizedBox(height: RefreshTokens.cardGap),
+            Text(l.blockedFor(formatBlockLeft(l, until, now: now)), style: value),
+            const SizedBox(height: _labelGap),
+            Text(_formatUntil(context, until), style: label),
+          ],
+          if (rows.isNotEmpty || until != null) const SizedBox(height: RefreshTokens.cardGap),
           Text(
             notice.targetType == BlockTarget.feedback
                 ? l.blockedFeedback(notice.feedbackNumber)
