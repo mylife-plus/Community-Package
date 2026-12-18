@@ -358,13 +358,7 @@ class _CostsBody extends StatelessWidget {
       case LoadingState.idle:
       case LoadingState.loading:
       case LoadingState.loadingMore:
-        return ListView.separated(
-          padding: _skeletonPadding,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: 3,
-          separatorBuilder: (_, _) => const SizedBox(height: AmountGroupHeader.rowGap),
-          itemBuilder: (_, _) => const FeedbackCardSkeleton(),
-        );
+        return const _GroupsSkeleton(row: FeedbackCardSkeleton());
       case LoadingState.error:
         return CommunityMessage(
           emoji: '📡',
@@ -422,13 +416,7 @@ class _TipsBody extends StatelessWidget {
       case LoadingState.idle:
       case LoadingState.loading:
       case LoadingState.loadingMore:
-        return ListView.separated(
-          padding: _skeletonPadding,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: 3,
-          separatorBuilder: (_, _) => const SizedBox(height: AmountGroupHeader.rowGap),
-          itemBuilder: (_, _) => const _TipRowSkeleton(),
-        );
+        return const _GroupsSkeleton(row: _TipRowSkeleton());
       case LoadingState.error:
         return CommunityMessage(
           emoji: '📡',
@@ -463,13 +451,85 @@ class _TipsBody extends StatelessWidget {
   }
 }
 
-/// Room for a year and a month header above the skeleton rows.
-const _skeletonPadding = EdgeInsets.fromLTRB(
-  RefreshTokens.screenPadding,
-  AmountGroupHeader.listTop + AmountGroupHeader.height * 2 + AmountGroupHeader.firstRowGap,
-  RefreshTokens.screenPadding,
-  0,
-);
+/// What a tab shows while it loads, in the list's own layout: a year
+/// header, a month header and three [row]s, so nothing jumps when the list
+/// comes.
+class _GroupsSkeleton extends StatelessWidget {
+  const _GroupsSkeleton({required this.row});
+
+  final Widget row;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        RefreshTokens.screenPadding,
+        AmountGroupHeader.listTop,
+        RefreshTokens.screenPadding,
+        0,
+      ),
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        const _HeaderSkeleton(labelWidth: 48),
+        const _HeaderSkeleton(labelWidth: 96),
+        const SizedBox(height: AmountGroupHeader.firstRowGap),
+        for (var i = 0; i < 3; i++) ...[
+          if (i > 0) const SizedBox(height: AmountGroupHeader.rowGap),
+          row,
+        ],
+      ],
+    );
+  }
+}
+
+/// Placeholder with the shape of an [AmountGroupHeader]: the label on the
+/// left and the total on the right, pulsing like the rows.
+class _HeaderSkeleton extends StatefulWidget {
+  const _HeaderSkeleton({required this.labelWidth});
+
+  final double labelWidth;
+
+  @override
+  State<_HeaderSkeleton> createState() => _HeaderSkeletonState();
+}
+
+class _HeaderSkeletonState extends State<_HeaderSkeleton> with SingleTickerProviderStateMixin {
+  // Same pulse as FeedbackCardSkeleton.
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+    lowerBound: 0.06,
+    upperBound: 0.14,
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: AmountGroupHeader.height,
+        child: AnimatedBuilder(
+          animation: _pulse,
+          builder: (context, _) {
+            final color = onSurface.withValues(alpha: _pulse.value);
+            Widget bar(double width) => Container(
+              width: width,
+              height: 16,
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+            );
+            return Row(children: [bar(widget.labelWidth), const Spacer(), bar(64)]);
+          },
+        ),
+      ),
+    );
+  }
+}
 
 /// [years] of [tab] as sections: the year's header, then each month's
 /// header and its [row]s, unless collapsed. Totals in [color].

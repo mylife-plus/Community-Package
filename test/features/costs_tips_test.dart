@@ -6,6 +6,7 @@ import 'package:community_package/src/core/di/community_dependencies.dart';
 import 'package:community_package/src/core/identity/admin_token_store.dart';
 import 'package:community_package/src/core/utils/formatters.dart';
 import 'package:community_package/src/core/widgets/feedback_card.dart';
+import 'package:community_package/src/core/widgets/feedback_card_skeleton.dart';
 import 'package:community_package/src/core/widgets/scroll_to_top.dart';
 import 'package:community_package/src/data/models/costs_tips.dart';
 import 'package:community_package/src/data/repositories/identity_repository.dart';
@@ -153,6 +154,41 @@ void main() {
     backend.answerAt('GET', '/v1/tips', tips ?? tipsJson([]));
     await tap(tester, find.text(sentenceCase(row)));
   }
+
+  // Asad, round 4 check: the skeleton started far below the tabs, with
+  // empty room where the headers come. It now draws the year and month
+  // headers too, and its first row sits where the first real row lands.
+  testWidgets('while loading, both tabs show header and row placeholders where the list will be', (tester) async {
+    await start(tester);
+    final costs = Completer<void>();
+    final tips = Completer<void>();
+    backend.answerAtLater('GET', '/v1/costs', costs.future, costsJson({2: 5000}));
+    backend.answerAtLater('GET', '/v1/tips', tips.future, tipsJson([tip('☕️ Coffee Tip', 289, DateTime.now())]));
+    await tester.tap(find.text('Costs & Tips'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    final costRow = find.byType(FeedbackCardSkeleton);
+    expect(costRow, findsNWidgets(3));
+    final costSkeletonTop = tester.getTopLeft(costRow.first).dy;
+
+    await tester.tap(find.text('Tips'));
+    await tester.pump(const Duration(milliseconds: 600));
+    final tipRow = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_TipRowSkeleton');
+    expect(tipRow, findsNWidgets(3));
+    final tipSkeletonTop = tester.getTopLeft(tipRow.first).dy;
+    // Two header placeholders above the rows, on each tab.
+    expect(find.byWidgetPredicate((w) => w.runtimeType.toString() == '_HeaderSkeleton'), findsNWidgets(2));
+
+    tips.complete();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byType(TipRow).first).dy, closeTo(tipSkeletonTop, 0.5));
+
+    await tester.tap(find.text('Costs'));
+    costs.complete();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byType(FeedbackCard).first).dy, closeTo(costSkeletonTop, 0.5));
+  });
 
   group('Community App rows', () {
     testWidgets('Costs & Tips and give a Tip follow follow the Progress; give a Tip opens the link', (tester) async {
