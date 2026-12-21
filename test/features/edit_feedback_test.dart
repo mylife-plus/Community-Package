@@ -370,7 +370,7 @@ void main() {
   });
 
   group('the admin', () {
-    testWidgets('opens it by tapping the card in their sheet, and may delete with a status', (tester) async {
+    testWidgets('opens it by tapping the card in their sheet, without Delete; Save returns to their sheet', (tester) async {
       await open(tester, admin: true, item: feedbackJson(3, status: 'done'));
       await tapAndSettle(tester, pencil);
       expect(find.byType(AdminEditFeedbackSheet), findsOneWidget);
@@ -380,7 +380,7 @@ void main() {
       );
       expect(find.byType(AdminEditFeedbackSheet), findsNothing);
       expect(sheet, findsOneWidget);
-      expect(deleteButton, findsOneWidget);
+      expect(deleteButton, findsNothing);
 
       await tester.enterText(sheetField, 'Clearer words');
       backend.answerAt('PATCH', _item, {...feedbackJson(3, status: 'done'), 'text': 'Clearer words'});
@@ -388,8 +388,23 @@ void main() {
       final patch = backend.requests.lastWhere((r) => r.method == 'PATCH');
       expect(patch.headers['Authorization'], 'Bearer tok');
       expect(jsonDecode(patch.body), {'text': 'Clearer words'});
-      expect(find.text('Clearer words'), findsOneWidget);
+      expect(find.byType(AdminEditFeedbackSheet), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(AdminEditFeedbackSheet), matching: find.text('Clearer words')),
+        findsOneWidget,
+      );
     });
+  });
+
+  testWidgets('the author\'s own ✏️: Delete while there is no status, and Cancel ends on the detail', (tester) async {
+    await open(tester);
+    await tapAndSettle(tester, pencil);
+    expect(sheet, findsOneWidget);
+    expect(deleteButton, findsOneWidget);
+    await tapAndSettle(tester, find.descendant(of: sheet, matching: find.text('Cancel')));
+    expect(sheet, findsNothing);
+    expect(find.byType(AdminEditFeedbackSheet), findsNothing);
+    expect(find.byType(FeedbackDetailScreen), findsOneWidget);
   });
 
   for (final (name, item) in [

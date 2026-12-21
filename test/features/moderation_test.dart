@@ -18,7 +18,6 @@ import 'package:community_package/src/features/admin/presentation/admin_edit_fee
 import 'package:community_package/src/features/admin/presentation/moderation_dialog.dart';
 import 'package:community_package/src/features/community_home/presentation/community_home_screen.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/edit_comment_sheet.dart';
-import 'package:community_package/src/features/feedback_detail/presentation/edit_feedback_sheet.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/feedback_detail_controller.dart';
 import 'package:community_package/src/features/feedback_detail/presentation/feedback_detail_screen.dart';
 import 'package:community_package/src/features/privacy/presentation/post_gate.dart';
@@ -279,29 +278,6 @@ void main() {
 
       expect(jsonDecode(backend.requests.last.body), {'feedbackNumber': 3, 'reason': 'private_info'});
       expect(find.text('Feedback deleted.'), findsOneWidget);
-    });
-
-    testWidgets('feedback from its edit sheet (the card in the admin sheet)', (tester) async {
-      await open(tester, admin: true);
-      await tapAndSettle(tester, pencil);
-      await tapAndSettle(tester, find.descendant(of: adminSheet, matching: find.text('Feedback 3')));
-      final editSheet = find.byType(EditFeedbackSheet);
-      expect(editSheet, findsOneWidget);
-
-      await tapAndSettle(tester, deleteIn(editSheet));
-      expect(dialog, findsOneWidget);
-      await fillDialog(tester, reason: 'Harassment or hate speech', days: '2');
-      backend.answerAt('POST', _removals, {
-        'notice': true,
-        'block': {'reason': 'hate', 'until': '2026-11-17T09:30:00.000Z'},
-        'feedback': null,
-      });
-      await tapAndSettle(tester, deleteIn(dialog));
-
-      expect(jsonDecode(backend.requests.last.body), {'feedbackNumber': 3, 'reason': 'hate', 'days': 2});
-      expect(editSheet, findsNothing);
-      expect(find.byType(FeedbackDetailScreen), findsNothing);
-      expect(find.text('User blocked and content deleted.'), findsOneWidget);
     });
 
     testWidgets('comment: it goes, the count follows, and only a block gets a message', (tester) async {
