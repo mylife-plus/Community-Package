@@ -38,7 +38,7 @@ void main() {
   final sendButton = find.byTooltip('Send');
   final showReplies = _semantics('Show 2 replies');
   final hideReplies = _semantics('Hide replies');
-  final replyPlus = find.widgetWithText(TextButton, 'Reply');
+  final replyPlus = find.ancestor(of: find.text('Reply'), matching: find.byWidgetPredicate((w) => w is TextButton));
 
   /// A thread (#2, the user's, with two replies, one of them the user's)
   /// and a plain comment (#1).
