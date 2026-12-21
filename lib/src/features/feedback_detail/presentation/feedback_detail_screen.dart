@@ -193,57 +193,78 @@ class FeedbackDetailScreen extends StatelessWidget {
     );
   }
 
-  /// The admin's ✏️: status, cost, GitHub link, or delete.
+  /// The admin's ✏️: status, cost, GitHub link, or delete. Tapping the card
+  /// edits the type and text; that sheet's Save or Cancel brings this one
+  /// back with the post as it is now and the values the admin had there.
   Future<void> _editAsAdmin(BuildContext context, FeedbackDetailController controller) async {
-    final item = controller.item;
-    if (item == null) return;
-    // Until the sheet is gone: the edit sheet opens after it, not on top
-    // of it.
-    final result = await showCommunitySheet<AdminEditResult>(
-      context,
-      id: AdminEditFeedbackSheet,
-      barrierColor: CommunityTokens.sheetScrim,
-      untilGone: true,
-      builder: (_) => AdminEditFeedbackSheet(item: item),
-    );
-    if (result == null || !context.mounted) return;
-    final l = CommunityLocalizations.of(context);
-    try {
-      switch (result) {
-        case SaveAdminFields(:final status, :final costCents, :final githubUrl):
-          await runWithLoading(
-            context,
-            () => controller.saveAdminFields(status: status, costCents: costCents, githubUrl: githubUrl),
-          );
-        case DeleteFeedbackEdit(:final moderation):
-          await _deleteFeedback(context, controller, moderation);
-        case EditContentEdit():
-          await _editContent(context, controller);
+    AdminEditDraft? draft;
+    while (true) {
+      final item = controller.item;
+      if (item == null || !context.mounted) return;
+      // Until the sheet is gone: the edit sheet opens after it, not on top
+      // of it.
+      final result = await showCommunitySheet<AdminEditResult>(
+        context,
+        id: AdminEditFeedbackSheet,
+        barrierColor: CommunityTokens.sheetScrim,
+        untilGone: true,
+        builder: (_) => AdminEditFeedbackSheet(item: item, draft: draft),
+      );
+      if (result == null || !context.mounted) return;
+      if (result case EditContentEdit(draft: final kept)) {
+        draft = kept;
+        if (!await _editContent(context, controller, fromAdmin: true)) return;
+        continue;
       }
-    } on AppError catch (e) {
-      if (!context.mounted) return;
-      showCommunitySnackBar(context, e.type == AppErrorType.notFound ? l.feedbackNotFound : errorMessage(l, e));
+      final l = CommunityLocalizations.of(context);
+      try {
+        switch (result) {
+          case SaveAdminFields(:final status, :final costCents, :final githubUrl):
+            await runWithLoading(
+              context,
+              () => controller.saveAdminFields(status: status, costCents: costCents, githubUrl: githubUrl),
+            );
+          case DeleteFeedbackEdit(:final moderation):
+            await _deleteFeedback(context, controller, moderation);
+          case EditContentEdit():
+            // Opened above.
+            break;
+        }
+      } on AppError catch (e) {
+        if (!context.mounted) return;
+        showCommunitySnackBar(context, e.type == AppErrorType.notFound ? l.feedbackNotFound : errorMessage(l, e));
+      }
+      return;
     }
   }
 
   /// The edit sheet: the type and the text (or a Problem's description,
-  /// screen and steps), and 🗑 while there is no status. The ✏️ on the user's own feedback; the
-  /// admin gets here by tapping the card in their sheet, and may delete any.
-  Future<void> _editContent(BuildContext context, FeedbackDetailController controller) async {
+  /// screen and steps), and 🗑 while there is no status. The ✏️ on the
+  /// user's own feedback. The admin gets here by tapping the card in their
+  /// sheet ([fromAdmin]): then only Cancel and Save, and the sheet stays
+  /// until it is gone so the admin sheet can come back after it. False when
+  /// the feedback is gone or the screen closed.
+  Future<bool> _editContent(
+    BuildContext context,
+    FeedbackDetailController controller, {
+    bool fromAdmin = false,
+  }) async {
     final item = controller.item;
-    if (item == null) return;
+    if (item == null) return false;
     final result = await showCommunitySheet<EditFeedbackResult>(
       context,
       id: EditFeedbackSheet,
       barrierColor: CommunityTokens.sheetScrim,
+      untilGone: fromAdmin,
       builder: (_) => EditFeedbackSheet(
         item: item,
         maxLength: FeedbackDetailController.maxFeedbackLength,
-        canDelete: controller.isAdmin || item.status == null,
-        moderate: controller.isAdmin && !item.isMine && !item.isAdmin,
+        canDelete: !fromAdmin && (controller.isAdmin || item.status == null),
+        moderate: !fromAdmin && controller.isAdmin && !item.isMine && !item.isAdmin,
       ),
     );
-    if (result == null || !context.mounted) return;
+    if (!context.mounted) return false;
+    if (result == null) return true;
     final l = CommunityLocalizations.of(context);
     try {
       switch (result) {
@@ -260,13 +281,16 @@ class FeedbackDetailScreen extends StatelessWidget {
           );
         case DeleteFeedbackFromEdit(:final moderation):
           await _deleteFeedback(context, controller, moderation);
+          return false;
       }
     } on AppError catch (e) {
-      if (!context.mounted || await showBlockedNoticeFor(context, e) || !context.mounted) return;
+      if (!context.mounted || await showBlockedNoticeFor(context, e) || !context.mounted) return false;
       showCommunitySnackBar(context, e.type == AppErrorType.notFound ? l.feedbackNotFound : errorMessage(l, e));
+      if (e.type == AppErrorType.notFound) return false;
       // The admin set a status meanwhile: show it, and the 🗑 goes.
       if (e.type == AppErrorType.forbidden) controller.refreshAll();
     }
+    return context.mounted;
   }
 
   /// Deletes the feedback and closes the screen. With [moderation] (the

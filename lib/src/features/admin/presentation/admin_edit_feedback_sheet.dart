@@ -40,9 +40,22 @@ class DeleteFeedbackEdit extends AdminEditResult {
 }
 
 /// Edit the type and the text in the Edit Feedback sheet, opened by
-/// tapping the card.
+/// tapping the card. [draft] holds the sheet's values as they were, saved
+/// or not, for when it opens again after the Edit Feedback sheet.
 class EditContentEdit extends AdminEditResult {
-  const EditContentEdit();
+  const EditContentEdit(this.draft);
+
+  final AdminEditDraft draft;
+}
+
+/// The values in [AdminEditFeedbackSheet], as typed: the cost and the
+/// link as their fields' text, so a half-typed value comes back as it was.
+class AdminEditDraft {
+  const AdminEditDraft({required this.status, required this.costText, required this.githubText});
+
+  final FeedbackStatus? status;
+  final String costText;
+  final String githubText;
 }
 
 /// Highest cost the backend accepts: 1,000,000 in its currency.
@@ -86,20 +99,22 @@ bool isGithubUrl(String text) {
 /// else's feedback it asks for the broken rule, a note and a block for the
 /// author (Violation popup, Settings-10); on the admin's own it only asks
 /// to confirm. Tapping the card opens the Edit Feedback sheet for its type
-/// and text.
+/// and text; with [draft] it opens with those values instead of the
+/// feedback's own.
 class AdminEditFeedbackSheet extends StatefulWidget {
-  const AdminEditFeedbackSheet({super.key, required this.item});
+  const AdminEditFeedbackSheet({super.key, required this.item, this.draft});
 
   final FeedbackItem item;
+  final AdminEditDraft? draft;
 
   @override
   State<AdminEditFeedbackSheet> createState() => _AdminEditFeedbackSheetState();
 }
 
 class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
-  late FeedbackStatus? _status = widget.item.status;
-  late final _cost = TextEditingController();
-  late final _github = TextEditingController(text: widget.item.githubUrl ?? '');
+  late FeedbackStatus? _status = widget.draft != null ? widget.draft!.status : widget.item.status;
+  late final _cost = TextEditingController(text: widget.draft?.costText);
+  late final _github = TextEditingController(text: widget.draft?.githubText ?? widget.item.githubUrl ?? '');
   bool _showErrors = false;
   bool _filled = false;
 
@@ -109,6 +124,7 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
     // The amount is written with the language's decimal mark, once.
     if (_filled) return;
     _filled = true;
+    if (widget.draft != null) return;
     final cents = widget.item.costCents;
     if (cents != null) _cost.text = costInputText(context, cents);
   }
@@ -210,7 +226,13 @@ class _AdminEditFeedbackSheetState extends State<AdminEditFeedbackSheet> {
                   style: RefreshTokens.title(context),
                 ),
                 const SizedBox(height: RefreshTokens.sheetPadding),
-                FeedbackCard(item: widget.item, onTap: () => closePopup(context, const EditContentEdit())),
+                FeedbackCard(
+                  item: widget.item,
+                  onTap: () => closePopup(
+                    context,
+                    EditContentEdit(AdminEditDraft(status: _status, costText: _cost.text, githubText: _github.text)),
+                  ),
+                ),
                 const SizedBox(height: RefreshTokens.cardGap),
                 LayoutBuilder(
                   builder: (context, constraints) {

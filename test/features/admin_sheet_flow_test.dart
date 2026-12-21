@@ -26,8 +26,8 @@ const _item = '/v1/feedback/3';
 const _comments = '/v1/feedback/3/comments';
 
 /// The admin's ✏️ sheet leads to the edit sheet (tap the card); Cancel and
-/// Save there end on the detail, and the next sheet never slides in over
-/// the one that is closing.
+/// Save there bring the admin sheet back, and the next sheet never slides
+/// in over the one that is closing.
 void main() {
   late FakeBackend backend;
 
@@ -93,17 +93,29 @@ void main() {
     ('Idea', feedbackJson(3), 'Feedback 3'),
     ('Problem', problemJson(isMine: false), 'It crashes'),
   ]) {
-    testWidgets('$name: Cancel in the edit sheet goes back to the detail', (tester) async {
+    testWidgets('$name: the edit sheet has only Cancel and Save', (tester) async {
       await open(tester, item);
       await openEditSheet(tester, cardText);
-      await tapAndSettle(tester, inEdit('Cancel'));
+      expect(inEdit('Cancel'), findsOneWidget);
+      expect(inEdit('Save'), findsOneWidget);
+      expect(inEdit('Delete'), findsNothing);
+    });
+
+    testWidgets('$name: Cancel in the edit sheet goes back to the admin sheet', (tester) async {
+      await open(tester, item);
+      await openEditSheet(tester, cardText);
+      await tester.tap(inEdit('Cancel'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(adminSheet, findsNothing, reason: 'not over the closing sheet');
+      await tester.pumpAndSettle();
       expect(editSheet, findsNothing);
-      expect(adminSheet, findsNothing);
-      expect(find.byType(FeedbackDetailScreen), findsOneWidget);
+      expect(adminSheet, findsOneWidget);
+      expect(find.descendant(of: adminSheet, matching: find.text(cardText)), findsOneWidget);
       expect(backend.requests.where((r) => r.method == 'PATCH'), isEmpty);
     });
 
-    testWidgets('$name: Save in the edit sheet saves and goes back to the detail', (tester) async {
+    testWidgets('$name: Save in the edit sheet saves and goes back to the admin sheet with the new text', (tester) async {
       await open(tester, item);
       await openEditSheet(tester, cardText);
       final field = find.descendant(of: editSheet, matching: find.byType(TextField)).first;
@@ -113,7 +125,17 @@ void main() {
       await tapAndSettle(tester, inEdit('Save'));
       expect(backend.requests.where((r) => r.method == 'PATCH'), hasLength(1));
       expect(editSheet, findsNothing);
-      expect(adminSheet, findsNothing);
+      expect(adminSheet, findsOneWidget);
+      expect(find.descendant(of: adminSheet, matching: find.text('Clearer words')), findsOneWidget);
+    });
+
+    testWidgets('$name: closing the edit sheet by tapping outside goes back to the admin sheet', (tester) async {
+      await open(tester, item);
+      await openEditSheet(tester, cardText);
+      await tester.tapAt(const Offset(195, 5));
+      await tester.pumpAndSettle();
+      expect(editSheet, findsNothing);
+      expect(adminSheet, findsOneWidget);
     });
   }
 
@@ -155,7 +177,7 @@ void main() {
 
       await tapAndSettle(tester, inEdit('Cancel'));
       expect(editSheet, findsNothing);
-      expect(adminSheet, findsNothing);
+      expect(adminSheet, findsOneWidget);
     });
   }
 
@@ -239,7 +261,7 @@ void main() {
 
     await tapAndSettle(tester, inEdit('Cancel'));
     expect(editSheet, findsNothing);
-    expect(adminSheet, findsNothing);
+    expect(adminSheet, findsOneWidget);
   });
 
   testWidgets('the edit sheet: the type menu returns to it', (tester) async {
@@ -252,26 +274,69 @@ void main() {
     expect(inEdit('edit Improvement'), findsOneWidget);
   });
 
-  testWidgets('the edit sheet: the Violation popup\'s Cancel returns to it; its Delete closes everything', (tester) async {
-    await open(tester, problemJson(isMine: false));
-    await openEditSheet(tester, 'It crashes');
-    await tapAndSettle(tester, inEdit('Delete'));
-    await tapAndSettle(tester, find.descendant(of: find.byType(ModerationDialog), matching: find.text('Cancel')));
-    expect(editSheet, findsOneWidget);
+  // Values typed in the admin sheet and not saved yet come back with it.
+  Future<void> fillAdminSheet(WidgetTester tester) async {
+    await tapAndSettle(tester, find.bySemanticsLabel('Progress'));
+    await tapAndSettle(tester, find.byType(CommunityMenuRow).at(1));
+    final fields = find.descendant(of: adminSheet, matching: find.byType(TextField));
+    await tester.enterText(fields.at(0), '12.50');
+    await tester.enterText(fields.at(1), 'https://github.com/o/r/issues/1');
+    await tester.pump();
+  }
 
-    await tapAndSettle(tester, inEdit('Delete'));
-    await tapAndSettle(tester, find.bySemanticsLabel('select Violation'));
-    await tapAndSettle(tester, find.byType(CommunityMenuRow).first);
-    backend.answerAt('POST', '/v1/admin/removals', {
-      'notice': {'id': 1},
-      'block': null,
-      'feedback': {'number': 3},
+  void expectAdminValues(WidgetTester tester) {
+    expect(find.descendant(of: adminSheet, matching: find.text('planned')), findsOneWidget);
+    final fields = find.descendant(of: adminSheet, matching: find.byType(TextField));
+    expect(tester.widget<TextField>(fields.at(0)).controller!.text, '12.50');
+    expect(tester.widget<TextField>(fields.at(1)).controller!.text, 'https://github.com/o/r/issues/1');
+  }
+
+  for (final how in ['Cancel', 'Save', 'outside']) {
+    testWidgets('the admin sheet keeps its unsaved values after the edit sheet ($how)', (tester) async {
+      await open(tester, feedbackJson(3));
+      await tapAndSettle(tester, find.byTooltip('Edit feedback'));
+      await fillAdminSheet(tester);
+      await tapAndSettle(tester, find.descendant(of: adminSheet, matching: find.text('Feedback 3')));
+      expect(editSheet, findsOneWidget);
+      switch (how) {
+        case 'Cancel':
+          await tapAndSettle(tester, inEdit('Cancel'));
+        case 'Save':
+          await tester.enterText(find.descendant(of: editSheet, matching: find.byType(TextField)).first, 'Clearer words');
+          await tester.pump();
+          backend.answerAt('PATCH', _item, {...feedbackJson(3), 'text': 'Clearer words'});
+          await tapAndSettle(tester, inEdit('Save'));
+        default:
+          await tester.tapAt(const Offset(195, 5));
+          await tester.pumpAndSettle();
+      }
+      expect(editSheet, findsNothing);
+      expect(adminSheet, findsOneWidget);
+      expectAdminValues(tester);
+      if (how == 'Save') expect(find.descendant(of: adminSheet, matching: find.text('Clearer words')), findsOneWidget);
+
+      // Saved only now, with the values kept.
+      backend.answerAt('PATCH', '/v1/admin/feedback/3', feedbackJson(3, status: 'planned'));
+      await tapAndSettle(tester, find.descendant(of: adminSheet, matching: find.text('Save')));
+      expect(jsonDecode(backend.requests.lastWhere((r) => r.url.path == '/v1/admin/feedback/3').body), {
+        'status': 'planned',
+        'costCents': 1250,
+        'githubUrl': 'https://github.com/o/r/issues/1',
+      });
+      expect(adminSheet, findsNothing);
     });
-    await tapAndSettle(tester, find.descendant(of: find.byType(ModerationDialog), matching: find.text('Delete')));
-    expect(find.byType(ModerationDialog), findsNothing);
+  }
+
+  testWidgets('a tap on ✏️ while the edit sheet slides away opens one admin sheet only', (tester) async {
+    await open(tester, feedbackJson(3));
+    await openEditSheet(tester, 'Feedback 3');
+    await tester.tap(inEdit('Cancel'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(find.byTooltip('Edit feedback'), warnIfMissed: false);
+    await tester.pumpAndSettle();
     expect(editSheet, findsNothing);
-    expect(adminSheet, findsNothing);
-    expect(backend.requests.where((r) => r.method == 'POST' && r.url.path == '/v1/admin/removals'), hasLength(1));
+    expect(adminSheet, findsOneWidget);
   });
 
   testWidgets('a comment: a tap on ✏️ while its sheet slides away opens no second one; Keep returns to it', (tester) async {
