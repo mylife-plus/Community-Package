@@ -5,7 +5,7 @@ publish_to: none
 
 environment:
   sdk: ">=3.7.0 <4.0.0"
-  flutter: ">=3.29.0"
+  flutter: ">=3.35.6"
 
 # Runtime ranges are kept wide so each host app's SDK can pick the newest
 # version it supports.
@@ -32,7 +32,8 @@ dependencies:
   json_annotation: ^4.9.0
   shared_preferences: ^2.2.2
   url_launcher: ^6.3.0
-  emoji_picker_flutter: ^4.5.4
+  # 4.5 needs Dart 3.11.5; 4.4 covers the apps on Flutter 3.35.
+  emoji_picker_flutter: ">=4.4.0 <5.0.0"
 
 dev_dependencies:
   build_runner: ^2.17.1

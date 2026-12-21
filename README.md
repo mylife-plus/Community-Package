@@ -20,7 +20,7 @@ flutter analyze lib test
 flutter test
 ```
 
-Requires Flutter 3.41.8 (Dart 3.11.5) or newer: `emoji_picker_flutter`, used for the cost and tip emoji, needs it.
+Apps need Flutter 3.35.6 or newer. Developing the package itself needs a recent Flutter: its dev tools (`build_runner`, `freezed`, `json_serializable`) need Dart 3.12+.
 
 ### Adding it to an app
 

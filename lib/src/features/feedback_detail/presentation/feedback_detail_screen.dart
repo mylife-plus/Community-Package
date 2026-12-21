@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/di/community_dependencies.dart';
@@ -529,9 +528,10 @@ class _Body extends StatelessWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           // While a comment from My History is sought, every card is built,
           // so it can be scrolled to.
-          scrollCacheExtent: controller.focusing
-              ? const ScrollCacheExtent.pixels(FeedbackDetailScreen.focusCacheExtent)
-              : null,
+          // cacheExtent, not scrollCacheExtent (Flutter 3.41+), so the
+          // package still builds on Flutter 3.35.
+          // ignore: deprecated_member_use
+          cacheExtent: controller.focusing ? FeedbackDetailScreen.focusCacheExtent : null,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           itemCount: children.length,
           // 8 around the 48 px toolbar, 12 between the comment cards.

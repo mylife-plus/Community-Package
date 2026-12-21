@@ -142,13 +142,17 @@ void main() {
 
       // Still offline: the bar stays and a snackbar says why.
       backend.offlineAt('GET', '/v1/feedback');
-      await tester.tap(find.widgetWithText(TextButton, 'Try again'));
+      await tester.tap(
+        find.ancestor(of: find.text('Try again'), matching: find.byWidgetPredicate((w) => w is TextButton)),
+      );
       await tester.pumpAndSettle();
       expect(bar, findsOneWidget);
       expect(find.text('No internet connection. Check your connection and try again.'), findsOneWidget);
 
       backend.answerAt('GET', '/v1/feedback', pageJson([3, 2, 1]));
-      await tester.tap(find.widgetWithText(TextButton, 'Try again'));
+      await tester.tap(
+        find.ancestor(of: find.text('Try again'), matching: find.byWidgetPredicate((w) => w is TextButton)),
+      );
       await tester.pumpAndSettle();
 
       expect(bar, findsNothing);
